@@ -1112,7 +1112,9 @@ export const getProductEngagement = async (req, res) => {
     // admin actually picks a range, e.g. to see what was viewed
     // yesterday. wishlist/cart counts are a current-state snapshot (see
     // the UI's own note), so they're never date-filtered regardless.
-    const viewsMatch = { path: /^\/product\// };
+    // English and Hindi product pages (/product/... and /hi/product/...):
+    // both are views of the same product (merchandising audit Phase 0).
+    const viewsMatch = { path: /^\/(hi\/)?product\// };
 
     if (hasDateFilter) {
       viewsMatch.createdAt = {};
@@ -1129,15 +1131,22 @@ export const getProductEngagement = async (req, res) => {
     const [products, viewsAgg, wishlistAgg, cartAgg] = await Promise.all([
       Product.find().select("name image price stock").lean(),
 
-      // path is "/product/:id" or "/product/:id/:slug" — split on "/" to
-      // pull the id out (index 2: "", "product", id, [slug]) rather than
-      // grouping by the raw path, which would fragment counts across a
-      // product's old and current slug after a rename.
+      // path is "/product/:id[/:slug]" or "/hi/product/:id[/:slug]" — split
+      // on "/" to pull the id out (index 2: "", "product", id, [slug]; or
+      // index 3 after "hi") rather than grouping by the raw path, which
+      // would fragment counts across a product's old and current slug
+      // after a rename, and across its two languages.
       PageVisit.aggregate([
         { $match: viewsMatch },
+        { $project: { parts: { $split: ["$path", "/"] }, visitorId: 1 } },
         {
           $project: {
-            productId: { $arrayElemAt: [{ $split: ["$path", "/"] }, 2] },
+            productId: {
+              $arrayElemAt: [
+                "$parts",
+                { $cond: [{ $eq: [{ $arrayElemAt: ["$parts", 1] }, "hi"] }, 3, 2] },
+              ],
+            },
             visitorId: 1,
           },
         },
@@ -1292,7 +1301,8 @@ export const getProductViewUsers = async (req, res) => {
     // Built from a validated ObjectId above, not raw user input, so no
     // regex-metacharacter escaping is needed here.
     const viewsMatch = {
-      path: new RegExp(`^/product/${req.params.productId}(/|$)`),
+      // English or Hindi product page (merchandising audit Phase 0).
+      path: new RegExp(`^/(hi/)?product/${req.params.productId}(/|$)`),
     };
 
     if (req.query.startDate || req.query.endDate) {

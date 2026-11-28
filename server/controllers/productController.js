@@ -1157,12 +1157,26 @@ export const getNewArrivalsByCategory = async (req, res) => {
 // GET BEST SELLERS (Public) — ranked by actual units sold, not a
 // manually curated list like "trending".
 // ============================
+const BEST_SELLER_WINDOW_DAYS = 90;
+const BEST_SELLER_MIN_UNITS = 3;
+
 export const getBestSellers = async (req, res) => {
   try {
     const limit = Math.max(parseInt(req.query.limit, 10) || 10, 1);
 
+    // Only money actually received counts as a sale (merchandising audit
+    // Phase 0): a paid online order, or a COD order once delivered --
+    // never an unpaid or undelivered order, never a cancelled one. Recent
+    // sales only, and a product needs a minimum number of units, so one
+    // order can't make a "best seller".
     const salesByProduct = await Order.aggregate([
-      { $match: { orderStatus: { $ne: "Cancelled" } } },
+      {
+        $match: {
+          orderStatus: { $ne: "Cancelled" },
+          createdAt: { $gte: new Date(Date.now() - BEST_SELLER_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+          $or: [{ isPaid: true }, { paymentMethod: "COD", orderStatus: "Delivered" }],
+        },
+      },
       { $unwind: "$orderItems" },
       {
         $group: {
@@ -1170,6 +1184,7 @@ export const getBestSellers = async (req, res) => {
           totalSold: { $sum: "$orderItems.quantity" },
         },
       },
+      { $match: { totalSold: { $gte: BEST_SELLER_MIN_UNITS } } },
       { $sort: { totalSold: -1 } },
       { $limit: limit * 2 }, // headroom for any inactive products filtered out below
     ]);

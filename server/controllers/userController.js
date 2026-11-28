@@ -148,7 +148,7 @@ export const getCustomerById = async (req, res) => {
       wishlistItems,
       cartItems: cartSnapshot?.items || [],
       recentVisits,
-      viewedAnyProduct: recentVisits.some((v) => v.path.startsWith("/product/")),
+      viewedAnyProduct: recentVisits.some((v) => /^\/(hi\/)?product\//.test(v.path)),
     });
   } catch (error) {
     console.error("Get Customer Error:", error);

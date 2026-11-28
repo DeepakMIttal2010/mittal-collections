@@ -259,8 +259,10 @@ export const getProductViewCount = async (req, res) => {
     // Prefix match, not exact — a real product URL is /product/:id/:slug
     // (see productUrl.js), so an exact "/product/:id" match was missing
     // almost every visit and undercounting this badge.
+    // Hindi product pages (/hi/product/...) count too (merchandising audit
+    // Phase 0).
     const visitorIds = await PageVisit.distinct("visitorId", {
-      path: new RegExp(`^/product/${id}(/|$)`),
+      path: new RegExp(`^/(hi/)?product/${id}(/|$)`),
       createdAt: { $gte: since },
     });
 

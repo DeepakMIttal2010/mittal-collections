@@ -192,6 +192,27 @@ export const trackSelectItem = (product, listName = "product_list", listId) => {
   });
 };
 
+// A product list was seen (merchandising audit Phase 0): which products
+// were shown, in what order, on which list -- the impressions that
+// exposure and click-through per product are measured from. Sent once per
+// list by useListImpression, never per card or per scroll.
+const VIEW_ITEM_LIST_MAX_ITEMS = 100;
+
+export const trackViewItemList = (listId, listName, products) => {
+  if (!listId || !Array.isArray(products) || products.length === 0) return;
+  trackEvent("view_item_list", {
+    item_list_id: listId,
+    item_list_name: listName || listId,
+    items: products.slice(0, VIEW_ITEM_LIST_MAX_ITEMS).map((product, index) => ({
+      item_id: product._id,
+      item_name: product.name,
+      item_category: product.category?.name || undefined,
+      price: product.price,
+      index,
+    })),
+  });
+};
+
 // Homepage sections that send select_content when one of their links
 // (a category, size, price range or "view all" link -- not a product
 // card, which uses trackSelectItem's listId) is clicked. Reported in GA4
