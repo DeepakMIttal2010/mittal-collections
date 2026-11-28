@@ -21,6 +21,7 @@ import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
 import requireFullAdmin from "../middleware/requireFullAdmin.js";
 import { getAdminAuditLog } from "../controllers/adminAuditLogController.js";
+import { getLoyaltyDetails } from "../controllers/loyaltyDetailsController.js";
 
 const router = express.Router();
 
@@ -54,6 +55,8 @@ router.put(
 );
 
 router.get("/reports", authMiddleware, adminMiddleware, reportsPerm, getReportsData);
+// SC-1: the rows behind each Loyalty & Referral tile (see the controller).
+router.get("/reports/loyalty-details", authMiddleware, adminMiddleware, reportsPerm, getLoyaltyDetails);
 
 router.get(
   "/reports/google",
