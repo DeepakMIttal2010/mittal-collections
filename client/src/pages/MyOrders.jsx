@@ -12,6 +12,7 @@ import { localizeSize } from "../utils/localizeSize";
 import ReturnRequestModal from "../components/ReturnRequestModal";
 import { handleImageError } from "../utils/imageFallback";
 import { dateLocale } from "../utils/dateLocale";
+import { refundStatusText } from "../utils/refundStatus";
 
 function getTabs(t) {
   return [
@@ -171,7 +172,13 @@ function OrderCard({ order, onBuyAgain, onPayNow, payingId }) {
             {statusInfo.headline}
             {isDelivered && deliveredDate ? ` ${deliveredDate}` : ""}
           </p>
-          <p className="text-sm text-slate-500 mb-4">{statusInfo.subtext}</p>
+          <p className={`text-sm text-slate-500 ${refundStatusText(t, order) ? "mb-1" : "mb-4"}`}>{statusInfo.subtext}</p>
+          {/* A cancelled order paid online: where its refund stands (OR-08). */}
+          {refundStatusText(t, order) && (
+            <p data-testid="refund-status" className="text-sm text-slate-700 mb-4">
+              {refundStatusText(t, order)}
+            </p>
+          )}
 
           <div className="space-y-3">
             {order.orderItems?.map((item, i) => (

@@ -6,6 +6,7 @@ import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
 import requireWriteAccess from "../middleware/requireWriteAccess.js";
 import requireCronSecret from "../middleware/requireCronSecret.js";
+import requireFullAdmin from "../middleware/requireFullAdmin.js";
 
 import {
   createOrder,
@@ -25,6 +26,7 @@ import {
   resumeRazorpayPayment,
   convertOrderToCod,
   resolvePaymentReview,
+  markRefundInitiated,
 } from "../controllers/orderController.js";
 import { getOrderCost, setOrderCost } from "../controllers/orderCostController.js";
 import { submitDeliveryFeedback } from "../controllers/deliveryFeedbackController.js";
@@ -106,6 +108,11 @@ router.put(
   canModify,
   resolvePaymentReview,
 );
+
+// OR-08: record that a cancelled, paid order was refunded in Razorpay —
+// Full Admin only (a financial record; restricted staff are refused
+// whatever their order permissions).
+router.put("/:id/refund-initiated", authMiddleware, adminMiddleware, requireFullAdmin, markRefundInitiated);
 
 // Resend Order Status Notification Email — sirf Admin (no data changes,
 // gated same as a status update since it does send a real customer email)

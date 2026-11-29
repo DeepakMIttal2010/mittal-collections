@@ -14,6 +14,7 @@ import { handleImageError } from "../utils/imageFallback";
 import { dateLocale } from "../utils/dateLocale";
 import { getSiteSettings } from "../services/settingsService";
 import { toWhatsAppNumber } from "../utils/whatsapp";
+import { refundStatusText } from "../utils/refundStatus";
 
 const STATUS_COLORS = {
   Pending: "bg-slate-100 text-slate-700",
@@ -360,6 +361,10 @@ function OrderDetails() {
             <div className="border-t border-slate-100 mt-4 pt-4 text-sm text-slate-600 space-y-1">
               <p>{t("Payment: ", "भुगतान: ")}{order.paymentMethod}</p>
               <p>{order.isPaid ? t("Paid", "भुगतान हो गया") : t("Not yet paid", "अभी भुगतान नहीं हुआ")}</p>
+              {/* A cancelled order paid online: where its refund stands (OR-08). */}
+              {refundStatusText(t, order) && (
+                <p data-testid="refund-status" className="text-slate-700">{refundStatusText(t, order)}</p>
+              )}
 
               {/* No receipt for a cancelled order (see utils/orderReceipt.js). */}
               {order.orderStatus !== "Cancelled" && (

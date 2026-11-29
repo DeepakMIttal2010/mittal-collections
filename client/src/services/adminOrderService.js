@@ -159,6 +159,33 @@ export const convertOrderToCod = async (id, { addCodCharge = false } = {}) => {
 };
 
 // ==============================
+// RECORD THAT A CANCELLED, PAID ORDER WAS REFUNDED IN RAZORPAY (OR-08)
+// ==============================
+// Full Admin only (the server refuses restricted staff). The same amount
+// again is safe: it only retries the customer email if it never went out.
+export const markRefundInitiated = async (id, { amount, reference }) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/orders/${id}/refund-initiated`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getToken()}`,
+      },
+      body: JSON.stringify(reference ? { amount, reference } : { amount }),
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Mark Refund Initiated Error:", error);
+
+    return {
+      success: false,
+      message: "Unable to record the refund",
+    };
+  }
+};
+
+// ==============================
 // CLOSE A PAYMENT REVIEW (after checking the Razorpay dashboard)
 // ==============================
 export const resolvePaymentReview = async (id, note) => {

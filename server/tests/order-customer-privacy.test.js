@@ -47,6 +47,11 @@ const INTERNAL = [
   "paymentNotices",
   "reviewNotices",
   "reviewRequestSent",
+  // OR-08: the customer sees refundAmount/refundInitiatedAt, not these.
+  "refundReference",
+  "refundInitiatedBy",
+  "refundEmailSentAt",
+  "refundEmailClaimAt",
 ];
 
 const ADMIN_STATE = {
@@ -69,6 +74,10 @@ const ADMIN_STATE = {
   paymentNotices: { reminder1: { claimedAt: new Date(), sentAt: new Date(), attempts: 1 } },
   reviewNotices: { request: { claimedAt: new Date(), sentAt: new Date(), attempts: 1 } },
   reviewRequestSent: true,
+  refundReference: "rfnd_INTERNAL123",
+  refundInitiatedBy: "665f00000000000000000003",
+  refundEmailSentAt: new Date(),
+  refundEmailClaimAt: new Date(),
 };
 
 const shippingAddress = {

@@ -100,6 +100,10 @@ export const INTERNAL_ORDER_FIELDS = Object.freeze([
   "paymentNotices",
   "reviewNotices",
   "reviewRequestSent",
+  "refundReference",
+  "refundInitiatedBy",
+  "refundEmailSentAt",
+  "refundEmailClaimAt",
 ]);
 
 // A plain copy of the order (document or already-plain object) without
@@ -276,12 +280,78 @@ const ORDER_STATUS_MESSAGES = {
     body: "Your order has been delivered. We hope you love it!",
     bodyHi: "आपका ऑर्डर डिलीवर हो गया है। हमें उम्मीद है आपको पसंद आएगा!",
   },
+  // A COD or unpaid order: no money to give back (OR-08).
   Cancelled: {
     subject: "Your order has been cancelled",
     subjectHi: "आपका ऑर्डर रद्द कर दिया गया है",
-    body: "Your order has been cancelled. If a coupon or loyalty points were used, they've been refunded to your account.",
-    bodyHi: "आपका ऑर्डर रद्द कर दिया गया है। अगर कोई कूपन या लॉयल्टी पॉइंट्स इस्तेमाल किए गए थे, तो वे आपके अकाउंट में वापस कर दिए गए हैं।",
+    body: "Your order has been cancelled. If you used loyalty points or a first-order coupon on this order, they're available in your account again.",
+    bodyHi: "आपका ऑर्डर रद्द कर दिया गया है। अगर इस ऑर्डर पर आपने लॉयल्टी पॉइंट्स या फर्स्ट-ऑर्डर कूपन इस्तेमाल किया था, तो वे आपके अकाउंट में फिर से उपलब्ध हैं।",
   },
+};
+
+// OR-08 (wording final 2026-11-29): a cancelled order the customer paid
+// for online. The refund is initiated within 1-2 days; the exact amount is
+// emailed once a Full Admin marks it initiated (REFUND_INITIATED_MESSAGE).
+const CANCELLED_PAID_MESSAGE = {
+  subject: "Your order has been cancelled",
+  subjectHi: "आपका ऑर्डर रद्द कर दिया गया है",
+  body: "Your order has been cancelled. As you paid online, we will initiate your refund within 1–2 days. Once it is initiated, we'll email you the exact refund amount, and it should reach your original payment method within 5–7 business days. If you used loyalty points or a first-order coupon on this order, they're available in your account again.",
+  bodyHi: "आपका ऑर्डर रद्द कर दिया गया है। आपने ऑनलाइन भुगतान किया था, इसलिए हम 1–2 दिनों के भीतर आपका रिफंड शुरू करेंगे। रिफंड शुरू होने पर हम आपको उसकी सही राशि ईमेल करेंगे, और राशि 5–7 कार्यदिवसों के भीतर आपके मूल भुगतान माध्यम में वापस आ जानी चाहिए। अगर इस ऑर्डर पर आपने लॉयल्टी पॉइंट्स या फर्स्ट-ऑर्डर कूपन इस्तेमाल किया था, तो वे आपके अकाउंट में फिर से उपलब्ध हैं।",
+};
+
+const formatRupees = (amount) => `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+
+const refundInitiatedMessage = (amount) => ({
+  subject: "Refund initiated for your order",
+  subjectHi: "आपके ऑर्डर का रिफंड शुरू कर दिया गया है",
+  body: `We have initiated a refund of ${formatRupees(amount)} to your original payment method for this order. It should be credited within 5–7 business days, depending on your bank or payment provider.`,
+  bodyHi: `हमने इस ऑर्डर के लिए ${formatRupees(amount)} का रिफंड आपके मूल भुगतान माध्यम में शुरू कर दिया है। आपके बैंक या भुगतान सेवा प्रदाता के अनुसार, राशि 5–7 कार्यदिवसों के भीतर वापस आ जानी चाहिए।`,
+});
+
+// The customer's email about an order, in their language. Resolves true
+// once sent, false when the customer has no email; rejects if sending
+// fails (callers decide whether to wait for it).
+const emailCustomerAboutOrder = async (order, message) => {
+  const customer = await User.findById(order.user).select("name email preferredLanguage");
+  if (!customer?.email) return false;
+
+  const isHindi = customer.preferredLanguage === "hi";
+
+  await sendEmail({
+    to: customer.email,
+    bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
+    subject: isHindi ? message.subjectHi : message.subject,
+    html: isHindi
+      ? `
+          <p>नमस्ते ${escapeHtml(customer.name || "")},</p>
+          <p>${message.bodyHi}</p>
+          <p>ऑर्डर आईडी: ${order._id}</p>
+          <p><a href="${process.env.CLIENT_URL}/my-orders/${order._id}">अपना ऑर्डर देखें</a></p>
+        `
+      : `
+          <p>Hi ${escapeHtml(customer.name || "there")},</p>
+          <p>${message.body}</p>
+          <p>Order ID: ${order._id}</p>
+          <p><a href="${process.env.CLIENT_URL}/my-orders/${order._id}">View your order</a></p>
+        `,
+  });
+  return true;
+};
+
+// An in-app notification in the customer's language (OR-08). Notifications
+// have one title/message, so the text is picked when it is created, from
+// the customer's preferredLanguage. Only the OR-08 refund messages use this
+// so far; the other status notifications stay English (OR-05).
+const notifyCustomerInLanguage = async (order, { title, titleHi, message, messageHi }) => {
+  const customer = await User.findById(order.user).select("preferredLanguage").lean();
+  const isHindi = customer?.preferredLanguage === "hi";
+  notifyUser({
+    userId: order.user,
+    type: "order_status",
+    title: isHindi ? titleHi : title,
+    message: isHindi ? messageHi : message,
+    link: `/my-orders/${order._id}`,
+  });
 };
 
 // Shared by every path that needs to tell a customer their order's status
@@ -289,45 +359,33 @@ const ORDER_STATUS_MESSAGES = {
 // bell plus an email, both keyed off ORDER_STATUS_MESSAGES. Fire-and-forget:
 // callers don't await this, matching the existing behavior at each call site.
 const sendOrderStatusNotification = (order, status) => {
-  const statusMessage = ORDER_STATUS_MESSAGES[status];
+  const statusMessage =
+    status === "Cancelled" && order.isPaid === true
+      ? CANCELLED_PAID_MESSAGE
+      : ORDER_STATUS_MESSAGES[status];
 
   if (!statusMessage) return;
 
-  notifyUser({
-    userId: order.user,
-    type: "order_status",
-    title: statusMessage.subject,
-    message: `Order ID: ${order._id}`,
-    link: `/my-orders/${order._id}`,
-  });
+  if (statusMessage === CANCELLED_PAID_MESSAGE) {
+    notifyCustomerInLanguage(order, {
+      title: statusMessage.subject,
+      titleHi: statusMessage.subjectHi,
+      message: `Refund will be initiated within 1–2 days. Order ID: ${order._id}`,
+      messageHi: `रिफंड 1–2 दिनों के भीतर शुरू किया जाएगा। ऑर्डर आईडी: ${order._id}`,
+    }).catch((error) => console.error("Order Status Notification Error:", error?.name || "Error"));
+  } else {
+    notifyUser({
+      userId: order.user,
+      type: "order_status",
+      title: statusMessage.subject,
+      message: `Order ID: ${order._id}`,
+      link: `/my-orders/${order._id}`,
+    });
+  }
 
-  User.findById(order.user)
-    .select("name email preferredLanguage")
-    .then((customer) => {
-      if (!customer?.email) return;
-
-      const isHindi = customer.preferredLanguage === "hi";
-
-      return sendEmail({
-        to: customer.email,
-        bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
-        subject: isHindi ? statusMessage.subjectHi : statusMessage.subject,
-        html: isHindi
-          ? `
-          <p>नमस्ते ${escapeHtml(customer.name || "")},</p>
-          <p>${statusMessage.bodyHi}</p>
-          <p>ऑर्डर आईडी: ${order._id}</p>
-          <p><a href="${process.env.CLIENT_URL}/my-orders/${order._id}">अपना ऑर्डर देखें</a></p>
-        `
-          : `
-          <p>Hi ${escapeHtml(customer.name || "there")},</p>
-          <p>${statusMessage.body}</p>
-          <p>Order ID: ${order._id}</p>
-          <p><a href="${process.env.CLIENT_URL}/my-orders/${order._id}">View your order</a></p>
-        `,
-      });
-    })
-    .catch((error) => console.error("Order Status Email Error:", error));
+  emailCustomerAboutOrder(order, statusMessage).catch((error) =>
+    console.error("Order Status Email Error:", error),
+  );
 };
 
 
@@ -2808,6 +2866,161 @@ export const resolvePaymentReview = async (req, res) => {
       success: false,
       message: "Server Error",
     });
+  }
+};
+
+// ============================
+// Mark a cancelled, paid order's refund as initiated (Full Admin) — OR-08
+// ============================
+// The refund itself is made by hand in the Razorpay dashboard; this records
+// the amount actually refunded there, tells the customer (email + in-app
+// notification) and closes an open "paid_order_cancelled" payment review.
+// Recorded once: the same amount again changes nothing (and retries the
+// email if it never went out); a different amount is refused.
+const REFUND_REFERENCE_PATTERN = /^rfnd_[A-Za-z0-9]{1,40}$/;
+// How long one request holds the email claim. Long enough that a slow
+// send is not overtaken by a retry (a send that takes longer than this
+// could still be repeated). Not a strict exactly-once guarantee: if the
+// email goes out but saving refundEmailSentAt then fails, a later retry
+// sends it again -- the safer side (a duplicate, never a missing email).
+const REFUND_EMAIL_CLAIM_MS = 10 * 60 * 1000;
+
+const isValidRefundAmount = (amount) =>
+  typeof amount === "number" &&
+  Number.isFinite(amount) &&
+  amount > 0 &&
+  Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6;
+
+// Sends the "refund initiated" email at most once: only the request that
+// takes the claim sends it; refundEmailSentAt is set only after it went out.
+const sendRefundInitiatedEmail = async (order) => {
+  const now = new Date();
+  const claimed = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      refundEmailSentAt: null,
+      $or: [
+        { refundEmailClaimAt: null },
+        { refundEmailClaimAt: { $lt: new Date(now.getTime() - REFUND_EMAIL_CLAIM_MS) } },
+      ],
+    },
+    { $set: { refundEmailClaimAt: now } },
+    { new: true },
+  );
+  if (!claimed) return false;
+
+  try {
+    const sent = await emailCustomerAboutOrder(claimed, refundInitiatedMessage(claimed.refundAmount));
+    if (!sent) {
+      await Order.updateOne({ _id: order._id }, { $set: { refundEmailClaimAt: null } });
+      return false;
+    }
+    await Order.updateOne({ _id: order._id }, { $set: { refundEmailSentAt: new Date() } });
+    return true;
+  } catch (error) {
+    console.error("Refund Initiated Email Error:", error?.name || "Error");
+    await Order.updateOne({ _id: order._id }, { $set: { refundEmailClaimAt: null } });
+    return false;
+  }
+};
+
+export const markRefundInitiated = async (req, res) => {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(req.params.id))) {
+      return res.status(400).json({ success: false, message: "Invalid order id" });
+    }
+
+    const { amount, reference } = req.body || {};
+    if (!isValidRefundAmount(amount)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter the refund amount shown in Razorpay (above ₹0, at most 2 decimals).",
+      });
+    }
+    const refundReference = typeof reference === "string" ? reference.trim() : "";
+    if (reference !== undefined && reference !== null && refundReference !== "" && !REFUND_REFERENCE_PATTERN.test(refundReference)) {
+      return res.status(400).json({
+        success: false,
+        message: 'The Razorpay refund id looks like "rfnd_..." (optional).',
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+    if (order.orderStatus !== "Cancelled" || order.isPaid !== true) {
+      return res.status(400).json({
+        success: false,
+        message: "Only a cancelled order that was paid online can be marked as refunded.",
+      });
+    }
+    if (amount > order.totalPrice) {
+      return res.status(400).json({
+        success: false,
+        message: `The refund can't be more than the amount paid (${formatRupees(order.totalPrice)}).`,
+      });
+    }
+
+    const now = new Date();
+    const closesReview =
+      order.paymentReviewNeeded === true && order.paymentReviewReason === "paid_order_cancelled";
+    const marked = await Order.findOneAndUpdate(
+      { _id: order._id, orderStatus: "Cancelled", isPaid: true, refundInitiatedAt: null },
+      {
+        $set: {
+          refundAmount: amount,
+          refundInitiatedAt: now,
+          refundInitiatedBy: String(req.user._id),
+          ...(refundReference ? { refundReference } : {}),
+          ...(closesReview && {
+            paymentReviewNeeded: false,
+            paymentReviewResolvedAt: now,
+            paymentReviewResolvedBy: String(req.user._id),
+            paymentReviewNote: `Refund of ${formatRupees(amount)} marked as initiated`,
+          }),
+        },
+      },
+      { new: true },
+    );
+
+    let current = marked;
+    if (!marked) {
+      current = await Order.findById(order._id);
+      if (!current?.refundInitiatedAt) {
+        return res.status(409).json({
+          success: false,
+          message: "This order changed while saving -- refresh and try again.",
+        });
+      }
+      if (current.refundAmount !== amount) {
+        return res.status(409).json({
+          success: false,
+          message: `A refund of ${formatRupees(current.refundAmount)} is already recorded for this order.`,
+        });
+      }
+    } else {
+      const message = refundInitiatedMessage(amount);
+      notifyCustomerInLanguage(marked, {
+        title: message.subject,
+        titleHi: message.subjectHi,
+        message: `Refund of ${formatRupees(amount)} initiated to your original payment method. Order ID: ${marked._id}`,
+        messageHi: `${formatRupees(amount)} का रिफंड आपके मूल भुगतान माध्यम में शुरू कर दिया गया है। ऑर्डर आईडी: ${marked._id}`,
+      }).catch((error) => console.error("Refund Notification Error:", error?.name || "Error"));
+    }
+
+    const emailSent = current.refundEmailSentAt ? true : await sendRefundInitiatedEmail(current);
+    const fresh = await Order.findById(order._id).populate("user", "name email mobile");
+
+    res.status(200).json({
+      success: true,
+      alreadyMarked: !marked,
+      emailSent: emailSent || Boolean(fresh?.refundEmailSentAt),
+      order: fresh,
+    });
+  } catch (error) {
+    console.error("Mark Refund Initiated Error:", error);
+    res.status(500).json({ success: false, message: "Server Error" });
   }
 };
 
