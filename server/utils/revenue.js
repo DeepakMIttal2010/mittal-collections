@@ -32,7 +32,11 @@ const inRange = (date, since, until) => (!since || date >= since) && (!until || 
 const rupees = (p) => p / 100;
 
 // `since`/`until` are IST day bounds; omit both for all-time.
-export const computeRevenue = async ({ since = null, until = null } = {}) => {
+// includeLines (SC-2): also return `lines` -- one entry per online sale,
+// POS sale and refund that makes up the total, built in the same loops
+// with the same rules, so they always add up to totalRevenue. Without it
+// the queries and the result are exactly as before.
+export const computeRevenue = async ({ since = null, until = null, includeLines = false } = {}) => {
   // Pre-filter only: a ship date on/after `since` needs some history entry
   // (or the updatedAt fallback) on/after it. The exact ship date is then
   // decided by shipDateOf below.
@@ -50,9 +54,13 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
 
   const [candidates, refundedReturns, posSalesAgg] = await Promise.all([
     Order.find(orderFilter)
-      .select("orderStatus isActive statusHistory updatedAt totalPrice deliveryFee codCharge discountAmount bundleDiscountAmount pointsDiscount")
+      .select(
+        `orderStatus isActive statusHistory updatedAt totalPrice deliveryFee codCharge discountAmount bundleDiscountAmount pointsDiscount${includeLines ? " user" : ""}`,
+      )
       .lean(),
-    ReturnRequest.find(refundFilter).select("order product size quantity status refundedAt updatedAt").lean(),
+    ReturnRequest.find(refundFilter)
+      .select(`order product size quantity status refundedAt updatedAt${includeLines ? " user" : ""}`)
+      .lean(),
     OfflineSale.aggregate([
       { $match: posFilter },
       {
@@ -72,6 +80,7 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
   let onlineDiscounts = 0;
   const soldOrderIds = [];
   const byDay = new Map();
+  const lines = [];
 
   for (const order of candidates) {
     if (!orderIsSold(order)) continue;
@@ -80,6 +89,21 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
 
     soldOrderIds.push(order._id);
     const amounts = orderSaleAmounts(order);
+    if (includeLines) {
+      // Every sold order is a line (it counts in the AOV denominator),
+      // even one with nothing to post.
+      const sales = amounts?.sales || 0;
+      const delivery = amounts?.delivery || 0;
+      const discount = amounts?.discounts || 0;
+      lines.push({
+        kind: "online",
+        id: String(order._id),
+        orderId: String(order._id),
+        userId: order.user ? String(order.user) : null,
+        date: shipped,
+        paise: { sales, delivery, discount, net: sales + delivery - discount },
+      });
+    }
     if (!amounts) continue;
 
     onlineSales += amounts.sales;
@@ -111,7 +135,19 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
       const amount = returnRefundPaise(rr, orderById.get(String(rr.order)) || null);
       // null: nothing posted; undefined: ambiguous line -- the books leave
       // it unposted too, so it is not taken off here either.
-      if (amount) refunds += amount;
+      if (amount) {
+        refunds += amount;
+        if (includeLines) {
+          lines.push({
+            kind: "refund",
+            id: String(rr._id),
+            orderId: String(rr.order),
+            userId: rr.user ? String(rr.user) : null,
+            date: refundDateOf(rr),
+            paise: { sales: 0, delivery: 0, discount: 0, net: -amount },
+          });
+        }
+      }
     }
   }
 
@@ -120,6 +156,27 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
   const posSales = posTotal + posDiscounts;
 
   const totalPaise = onlineSales + deliveryCodIncome - onlineDiscounts + posSales - posDiscounts - refunds;
+
+  if (includeLines) {
+    // POS lines, rounded per sale exactly like the aggregate above.
+    const posDocs = await OfflineSale.find(posFilter)
+      .select("totalAmount discountAmount createdAt customerName customerMobile customerUser")
+      .lean();
+    for (const sale of posDocs) {
+      const paid = Math.round((sale.totalAmount || 0) * 100);
+      const discount = Math.round((sale.discountAmount || 0) * 100);
+      lines.push({
+        kind: "pos",
+        id: String(sale._id),
+        saleId: String(sale._id),
+        userId: sale.customerUser ? String(sale.customerUser) : null,
+        customerName: sale.customerName || "",
+        customerMobile: sale.customerMobile || "",
+        date: sale.createdAt,
+        paise: { sales: paid + discount, delivery: 0, discount, net: paid },
+      });
+    }
+  }
 
   return {
     totalRevenue: rupees(totalPaise),
@@ -137,5 +194,6 @@ export const computeRevenue = async ({ since = null, until = null } = {}) => {
     salesByDay: [...byDay.entries()]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([day, v]) => ({ _id: day, revenue: rupees(v.revenue), orders: v.orders })),
+    ...(includeLines && { lines }),
   };
 };
