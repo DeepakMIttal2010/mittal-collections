@@ -127,6 +127,24 @@ const orderSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // A cancelled order the customer had paid for online is refunded by
+    // hand in the Razorpay dashboard; a Full Admin then records it here
+    // (OR-08) so the customer is told the actual amount. Separate from
+    // refundedAmount above, which totals item-level returns.
+    // refundAmount / refundInitiatedAt are shown to the customer;
+    // refundReference (optional Razorpay "rfnd_..." id), refundInitiatedBy
+    // and refundEmailSentAt are internal (INTERNAL_ORDER_FIELDS).
+    refundAmount: { type: Number, min: 0 },
+    refundInitiatedAt: { type: Date, default: null },
+    refundReference: { type: String },
+    refundInitiatedBy: { type: String },
+    // Set only once the "refund initiated" email has actually been sent,
+    // so marking again (same amount) can retry a failed email.
+    refundEmailSentAt: { type: Date, default: null },
+    // Taken (atomically) by the one request that sends that email, so two
+    // requests at once never send it twice; released if sending fails.
+    refundEmailClaimAt: { type: Date, default: null },
+
     deliveryFee: {
       type: Number,
       default: 0,

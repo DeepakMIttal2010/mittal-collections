@@ -10,6 +10,7 @@ import {
   resendOrderStatusEmail,
   convertOrderToCod,
   resolvePaymentReview,
+  markRefundInitiated,
   restoreOrder,
   deleteOrder,
   permanentlyDeleteOrder,
@@ -144,6 +145,12 @@ function AdminOrders() {
   // No "new" concept here — orders come from customers, not created by
   // an admin on this page.
   const canModify = hasWriteAccess(getCurrentAdminUser(), "orders", "modified");
+  // Recording a refund is Full Admin only (OR-08): an admin with no
+  // restricted staff role. The server enforces the same rule.
+  const isFullAdmin = (() => {
+    const user = getCurrentAdminUser();
+    return user?.role === "admin" && !user?.adminRole;
+  })();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const highlightId = searchParams.get("highlight");
@@ -370,6 +377,43 @@ function AdminOrders() {
       alert(response.message || "Unable to convert order to COD");
     }
 
+    setUpdatingId(null);
+  };
+
+  // OR-08: after refunding a cancelled, paid order in the Razorpay
+  // dashboard, record the amount actually refunded there. Marking again
+  // with the same amount only retries the customer email.
+  const handleMarkRefund = async (order, retryAmount) => {
+    let amount = retryAmount;
+    let reference;
+    if (amount === undefined) {
+      const amountText = window.prompt(
+        `Enter the exact refund amount shown in the Razorpay dashboard (₹, paid: ₹${order.totalPrice}). If you refunded in parts, enter the total once.`,
+      );
+      if (amountText === null) return;
+      amount = Number(amountText.trim());
+      if (!Number.isFinite(amount) || amount <= 0) {
+        alert("Please enter the refund amount as a number above 0.");
+        return;
+      }
+      // Optional: leaving it empty or cancelling this prompt just records
+      // the amount without a reference.
+      const referenceText = window.prompt('Razorpay refund id (optional, looks like "rfnd_..."; leave empty to skip)');
+      reference = referenceText?.trim() || undefined;
+    }
+
+    setUpdatingId(order._id);
+    const response = await markRefundInitiated(order._id, { amount, reference });
+    if (response.success) {
+      setOrders((prev) =>
+        prev.map((o) => (o._id === order._id ? { ...o, ...response.order, user: o.user, deliveryCheck: o.deliveryCheck } : o)),
+      );
+      if (!response.emailSent) {
+        alert("The refund is recorded, but the email to the customer could not be sent. Use \"Retry email\" to try again.");
+      }
+    } else {
+      alert(response.message || "Unable to record the refund");
+    }
     setUpdatingId(null);
   };
 
@@ -635,6 +679,51 @@ function AdminOrders() {
                     >
                       {order.stockReturnOutcome === "received" ? "Parcel received — restocked" : "Parcel lost — not restocked"}
                     </span>
+                  )}
+
+                  {/* OR-08: a cancelled order paid online -- its refund, as recorded. */}
+                  {order.orderStatus === "Cancelled" && order.isPaid === true && !order.refundInitiatedAt && (
+                    <span
+                      className="text-xs font-semibold px-3 py-1 rounded-full w-fit bg-orange-500 text-white"
+                      title="Paid online and cancelled: refund it in the Razorpay dashboard, then record the amount here."
+                    >
+                      💸 Refund due
+                    </span>
+                  )}
+                  {order.orderStatus === "Cancelled" && order.isPaid === true && !order.refundInitiatedAt && isFullAdmin && (
+                    <button
+                      type="button"
+                      disabled={updatingId === order._id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkRefund(order);
+                      }}
+                      title="Record the amount you refunded in the Razorpay dashboard (Full Admin only)"
+                      className="text-xs font-semibold text-orange-700 border border-orange-300 hover:bg-orange-50 rounded-lg px-2 py-1 whitespace-nowrap disabled:opacity-60"
+                    >
+                      Mark refund initiated
+                    </button>
+                  )}
+                  {order.refundInitiatedAt && (
+                    <span
+                      className="text-xs font-semibold px-3 py-1 rounded-full w-fit bg-slate-200 text-slate-700"
+                      title={`Recorded ${new Date(order.refundInitiatedAt).toLocaleString("en-IN")}${order.refundReference ? ` · ${order.refundReference}` : ""}`}
+                    >
+                      Refund ₹{order.refundAmount} marked · {order.refundEmailSentAt ? "email sent" : "email not sent"}
+                    </span>
+                  )}
+                  {order.refundInitiatedAt && !order.refundEmailSentAt && isFullAdmin && (
+                    <button
+                      type="button"
+                      disabled={updatingId === order._id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkRefund(order, order.refundAmount);
+                      }}
+                      className="text-xs font-semibold text-slate-700 border border-slate-300 hover:bg-slate-50 rounded-lg px-2 py-1 whitespace-nowrap disabled:opacity-60"
+                    >
+                      Retry email
+                    </button>
                   )}
 
                   {order.paymentReviewNeeded && (
