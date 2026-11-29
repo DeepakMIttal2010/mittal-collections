@@ -22,6 +22,7 @@ import requirePermission from "../middleware/requirePermission.js";
 import requireFullAdmin from "../middleware/requireFullAdmin.js";
 import { getAdminAuditLog } from "../controllers/adminAuditLogController.js";
 import { getLoyaltyDetails } from "../controllers/loyaltyDetailsController.js";
+import { getSalesDetails } from "../controllers/salesDetailsController.js";
 
 const router = express.Router();
 
@@ -57,6 +58,8 @@ router.put(
 router.get("/reports", authMiddleware, adminMiddleware, reportsPerm, getReportsData);
 // SC-1: the rows behind each Loyalty & Referral tile (see the controller).
 router.get("/reports/loyalty-details", authMiddleware, adminMiddleware, reportsPerm, getLoyaltyDetails);
+// SC-2: the records behind the Revenue, Orders and AOV tiles.
+router.get("/reports/sales-details", authMiddleware, adminMiddleware, reportsPerm, getSalesDetails);
 
 router.get(
   "/reports/google",

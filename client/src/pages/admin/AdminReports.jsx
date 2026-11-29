@@ -34,6 +34,8 @@ import {
 } from "../../services/adminService";
 import SitePathLink from "../../components/admin/SitePathLink";
 import LoyaltyDetailModal from "../../components/admin/LoyaltyDetailModal";
+import DetailListModal from "../../components/admin/DetailListModal";
+import { salesDetailProps } from "../../components/admin/salesDetailConfig";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
@@ -1146,6 +1148,8 @@ function AdminReports() {
   const [visitLogView, setVisitLogView] = useState(null);
   // SC-1: which Loyalty & Referral tile's detail list is open, if any.
   const [loyaltyDetail, setLoyaltyDetail] = useState(null); // { metric, title, range }
+  // SC-2: Revenue / Orders / AOV detail list, if open.
+  const [salesDetail, setSalesDetail] = useState(null); // { kind, range }
 
   // Clicking "7 days" then immediately "90 days" fires two overlapping
   // requests — without a stale-response guard, whichever happens to
@@ -1262,14 +1266,21 @@ function AdminReports() {
 
   // SC-1: a Loyalty & Referral tile's list starts on the same IST days as
   // the page -- the custom range, or the preset's last `days` days.
-  const openLoyaltyDetail = (metric, title) => {
-    const range = customRange
+  const pageRange = () =>
+    customRange
       ? { startDate: customRange.startDate, endDate: customRange.endDate }
       : {
           startDate: istDateString(new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000)),
           endDate: todayISO(),
         };
-    setLoyaltyDetail({ metric, title, range });
+
+  const openLoyaltyDetail = (metric, title) => {
+    setLoyaltyDetail({ metric, title, range: pageRange() });
+  };
+
+  // SC-2: kind = "revenue" | "orders" | "aov", on the page's IST days.
+  const openSalesDetail = (kind) => {
+    setSalesDetail({ kind, range: pageRange() });
   };
 
   const applyCustomRange = () => {
@@ -1575,6 +1586,7 @@ function AdminReports() {
         <StatTile
           icon={<FaRupeeSign />}
           label={`Revenue — ${rangeLabel}`}
+          onClick={() => openSalesDetail("revenue")}
           value={formatCurrency(summary.totalRevenue)}
           growth={report.growth?.revenue}
           subtext={[
@@ -1593,12 +1605,14 @@ function AdminReports() {
         <StatTile
           icon={<FaShoppingCart />}
           label={`Orders — ${rangeLabel}`}
+          onClick={() => openSalesDetail("orders")}
           value={summary.totalOrders}
           growth={report.growth?.orders}
         />
         <StatTile
           icon={<FaChartLine />}
           label="Avg. Order Value"
+          onClick={() => openSalesDetail("aov")}
           value={formatCurrency(summary.avgOrderValue)}
         />
         <StatTile
@@ -2260,6 +2274,14 @@ function AdminReports() {
         <AbandonedCartsModal onClose={() => setShowAbandonedCarts(false)} />
       )}
 
+      {salesDetail && (
+        <DetailListModal
+          key={salesDetail.kind}
+          {...salesDetailProps(salesDetail.kind)}
+          initialRange={salesDetail.range}
+          onClose={() => setSalesDetail(null)}
+        />
+      )}
       {loyaltyDetail && (
         <LoyaltyDetailModal
           metric={loyaltyDetail.metric}
