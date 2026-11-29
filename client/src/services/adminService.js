@@ -269,6 +269,44 @@ export const getLoyaltyDetails = async ({
   }
 };
 
+// SC-2: the records behind the Revenue / Orders / AOV tiles. `filters` are
+// metric-specific (type for revenue, status for orders).
+export const getSalesDetails = async ({
+  metric,
+  startDate,
+  endDate,
+  page = 1,
+  limit = 25,
+  sort = "date",
+  order = "desc",
+  search = "",
+  filters = {},
+  exportAll = false,
+} = {}) => {
+  try {
+    const params = new URLSearchParams({ metric, page, limit, sort, order });
+    if (startDate && endDate) {
+      params.set("startDate", startDate);
+      params.set("endDate", endDate);
+    }
+    if (search) params.set("search", search);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    if (exportAll) params.set("export", "1");
+
+    const response = await fetch(`${API_BASE_URL}/admin/reports/sales-details?${params}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Get Sales Details Error:", error);
+
+    return { success: false, message: "Unable to load the details" };
+  }
+};
+
 export const getGoogleReportsData = async (days = 28) => {
   try {
     const response = await fetch(
