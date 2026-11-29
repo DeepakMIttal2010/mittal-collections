@@ -262,7 +262,9 @@ export const getProductViewCount = async (req, res) => {
     // Hindi product pages (/hi/product/...) count too (merchandising audit
     // Phase 0).
     const visitorIds = await PageVisit.distinct("visitorId", {
-      path: new RegExp(`^/(hi/)?product/${id}(/|$)`),
+      // id is validated as 24 hex characters above; escaped here too, at
+      // the RegExp itself, which is where CodeQL looks for it.
+      path: new RegExp(`^/(hi/)?product/${String(id).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)`),
       createdAt: { $gte: since },
     });
 

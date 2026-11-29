@@ -1301,8 +1301,12 @@ export const getProductViewUsers = async (req, res) => {
     // Built from a validated ObjectId above, not raw user input, so no
     // regex-metacharacter escaping is needed here.
     const viewsMatch = {
-      // English or Hindi product page (merchandising audit Phase 0).
-      path: new RegExp(`^/(hi/)?product/${req.params.productId}(/|$)`),
+      // English or Hindi product page (merchandising audit Phase 0). The id
+      // is a validated ObjectId (above); escaped here too, at the RegExp
+      // itself, which is where CodeQL looks for it.
+      path: new RegExp(
+        `^/(hi/)?product/${String(req.params.productId).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)`,
+      ),
     };
 
     if (req.query.startDate || req.query.endDate) {
