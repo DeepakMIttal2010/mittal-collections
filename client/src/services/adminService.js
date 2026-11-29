@@ -235,6 +235,40 @@ export const getVisitLog = async ({
   }
 };
 
+// SC-1: the rows behind one Loyalty & Referral tile. `exportAll` asks for
+// every filtered row (the server caps it and says so via `truncated`).
+export const getLoyaltyDetails = async ({
+  metric,
+  startDate,
+  endDate,
+  page = 1,
+  limit = 25,
+  sort = "date",
+  order = "desc",
+  search = "",
+  exportAll = false,
+} = {}) => {
+  try {
+    const params = new URLSearchParams({ metric, page, limit, sort, order });
+    if (startDate && endDate) {
+      params.set("startDate", startDate);
+      params.set("endDate", endDate);
+    }
+    if (search) params.set("search", search);
+    if (exportAll) params.set("export", "1");
+
+    const response = await fetch(`${API_BASE_URL}/admin/reports/loyalty-details?${params}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Get Loyalty Details Error:", error);
+
+    return { success: false, message: "Unable to load the details" };
+  }
+};
+
 export const getGoogleReportsData = async (days = 28) => {
   try {
     const response = await fetch(

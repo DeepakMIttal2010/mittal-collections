@@ -33,6 +33,7 @@ import {
   getVisitLog,
 } from "../../services/adminService";
 import SitePathLink from "../../components/admin/SitePathLink";
+import LoyaltyDetailModal from "../../components/admin/LoyaltyDetailModal";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
@@ -1143,6 +1144,8 @@ function AdminReports() {
   // Which visitor stat tile's "View Details" is open, if any -- "all",
   // "unique", "new" or "returning" (matches getVisitLog's `view` param).
   const [visitLogView, setVisitLogView] = useState(null);
+  // SC-1: which Loyalty & Referral tile's detail list is open, if any.
+  const [loyaltyDetail, setLoyaltyDetail] = useState(null); // { metric, title, range }
 
   // Clicking "7 days" then immediately "90 days" fires two overlapping
   // requests — without a stale-response guard, whichever happens to
@@ -1256,6 +1259,18 @@ function AdminReports() {
   const rangeLabel = customRange
     ? `${new Date(customRange.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – ${new Date(customRange.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
     : `last ${days} days`;
+
+  // SC-1: a Loyalty & Referral tile's list starts on the same IST days as
+  // the page -- the custom range, or the preset's last `days` days.
+  const openLoyaltyDetail = (metric, title) => {
+    const range = customRange
+      ? { startDate: customRange.startDate, endDate: customRange.endDate }
+      : {
+          startDate: istDateString(new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000)),
+          endDate: todayISO(),
+        };
+    setLoyaltyDetail({ metric, title, range });
+  };
 
   const applyCustomRange = () => {
     if (!draftStart || !draftEnd) return;
@@ -2102,11 +2117,13 @@ function AdminReports() {
           <StatTile
             icon={<FaCoins />}
             label="Points Earned"
+            onClick={() => openLoyaltyDetail("earned", "Points Earned")}
             value={formatNumber(report.loyalty.pointsEarned)}
           />
           <StatTile
             icon={<FaWallet />}
             label="Points Redeemed"
+            onClick={() => openLoyaltyDetail("redeemed", "Points Redeemed")}
             value={
               report.loyalty.redemptionRate === null
                 ? formatNumber(report.loyalty.pointsRedeemed)
@@ -2116,11 +2133,13 @@ function AdminReports() {
           <StatTile
             icon={<FaHourglassEnd />}
             label="Points Expired"
+            onClick={() => openLoyaltyDetail("expired", "Points Expired")}
             value={formatNumber(report.loyalty.pointsExpired)}
           />
           <StatTile
             icon={<FaGift />}
             label="Referral Bonus Paid"
+            onClick={() => openLoyaltyDetail("referralBonus", "Referral Bonus Paid")}
             value={formatNumber(report.loyalty.referralPointsPaid)}
           />
         </div>
@@ -2128,11 +2147,13 @@ function AdminReports() {
           <StatTile
             icon={<FaUserPlus />}
             label={`Referral Signups — ${rangeLabel}`}
+            onClick={() => openLoyaltyDetail("referralSignups", "Referral Signups")}
             value={formatNumber(report.loyalty.referralSignups)}
           />
           <StatTile
             icon={<FaUserCheck />}
             label={`Referral Conversions — ${rangeLabel}`}
+            onClick={() => openLoyaltyDetail("referralConversions", "Referral Conversions")}
             value={formatNumber(report.loyalty.referralConversions)}
           />
         </div>
@@ -2140,26 +2161,31 @@ function AdminReports() {
           <StatTile
             icon={<FaGift />}
             label="Review Bonus Points"
+            onClick={() => openLoyaltyDetail("reviewBonus", "Review Bonus Points")}
             value={formatNumber(report.loyalty.reviewBonusPoints ?? 0)}
           />
           <StatTile
             icon={<FaGift />}
             label="Points Refunded"
+            onClick={() => openLoyaltyDetail("refunded", "Points Refunded")}
             value={formatNumber(report.loyalty.pointsRefunded ?? 0)}
           />
           <StatTile
             icon={<FaHourglassEnd />}
             label="Points Clawed Back"
+            onClick={() => openLoyaltyDetail("clawedBack", "Points Clawed Back")}
             value={formatNumber(report.loyalty.pointsClawedBack ?? 0)}
           />
           <StatTile
             icon={<FaHourglassEnd />}
             label="Pending Now (return window)"
+            onClick={() => openLoyaltyDetail("pendingNow", "Pending Now (return window)")}
             value={formatNumber(report.loyalty.pointsPendingNow ?? 0)}
           />
           <StatTile
             icon={<FaHourglassEnd />}
             label="Owed Now (after clawbacks)"
+            onClick={() => openLoyaltyDetail("owedNow", "Owed Now (after clawbacks)")}
             value={formatNumber(report.loyalty.pointsOwedNow ?? 0)}
           />
         </div>
@@ -2234,6 +2260,14 @@ function AdminReports() {
         <AbandonedCartsModal onClose={() => setShowAbandonedCarts(false)} />
       )}
 
+      {loyaltyDetail && (
+        <LoyaltyDetailModal
+          metric={loyaltyDetail.metric}
+          title={loyaltyDetail.title}
+          initialRange={loyaltyDetail.range}
+          onClose={() => setLoyaltyDetail(null)}
+        />
+      )}
       {visitLogView && (
         <VisitLogModal
           view={visitLogView}
