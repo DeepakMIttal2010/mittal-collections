@@ -20,6 +20,7 @@ import { sanitizeDescriptionHtml } from "../utils/sanitizeDescriptionHtml";
 import { handleImageError } from "../utils/imageFallback";
 import { toast } from "react-toastify";
 import { trackViewItem } from "../utils/analytics";
+import { useListImpression } from "../hooks/useListImpression";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation, Link, Navigate } from "react-router-dom";
 import {
@@ -121,6 +122,13 @@ function ProductDetails() {
 
   const relatedScrollRef = useRef(null);
   const bundleScrollRef = useRef(null);
+  // GA4 impressions for "You may also like", once per product page.
+  const relatedListRef = useListImpression({
+    listId: "product_related",
+    listName: "product_related",
+    products: relatedProducts,
+    resetKey: id,
+  });
 
   const { addToCart } = useCartActions();
   const { toggleCompare, isInCompare } = useCompare();
@@ -1600,7 +1608,7 @@ function ProductDetails() {
       )}
 
       {relatedProducts.length > 0 && (
-        <div className="mt-16">
+        <div className="mt-16" ref={relatedListRef}>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-3xl font-bold text-slate-900">
               {t("You may also like", "आपको ये भी पसंद आ सकते हैं")}

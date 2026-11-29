@@ -20,6 +20,7 @@ import { subcategorySeoName } from "../utils/subcategorySeoName";
 import { useLanguage } from "../context/LanguageContext";
 import { FaGift, FaFilter, FaTimes } from "react-icons/fa";
 import { trackFilter } from "../utils/analytics";
+import { useListImpression } from "../hooks/useListImpression";
 import { isHindiPath } from "../utils/hindiPath";
 import { imgUrl } from "../services/api";
 import { friendlyGroupLabel, friendlyGroupLabelHi } from "../utils/groupLabels";
@@ -244,8 +245,6 @@ function CategoryPage() {
   // existing single-select navigate-to-a-URL behaviour unchanged.
   const [selectedFacetIds, setSelectedFacetIds] = useState(new Set());
   const [draftFacetIds, setDraftFacetIds] = useState(new Set());
-  const [minRating, setMinRating] = useState(null);
-  const [draftMinRating, setDraftMinRating] = useState(null);
 
   // Removes render.js's server-rendered prepaint (a plain DOM sibling of
   // #root, never inside it) synchronously before the browser's next
@@ -479,27 +478,34 @@ function CategoryPage() {
         return false;
       }
 
-      if (minRating !== null && (p.rating || 0) < minRating) return false;
-
+      // No rating filter (merchandising audit Phase 0): Product.rating is
+      // a static default (5 on every product), not real reviews, so a
+      // "4★ & above" filter removed nothing and implied ratings that don't
+      // exist.
       return matchesFacets(p);
     });
     // matchesFacets closes over facetGroups/selectedFacetIds, both listed
     // below, so it doesn't need to be a dependency itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, isPriceActive, priceMin, priceMax, minRating, selectedFacetIds, facetGroups]);
+  }, [products, isPriceActive, priceMin, priceMax, selectedFacetIds, facetGroups]);
 
   const sortedProducts = useMemo(
     () => sortProducts(filteredProducts, sortBy, language),
     [filteredProducts, sortBy, language],
   );
 
-  const activeFilterCount =
-    (isPriceActive ? 1 : 0) + (minRating !== null ? 1 : 0) + selectedFacetIds.size;
+  // GA4 impressions for this listing, once, in the order shown.
+  const productListRef = useListImpression({
+    listId: subcategorySlug ? `subcategory_${categorySlug}_${subcategorySlug}` : `category_${categorySlug}`,
+    listName: "category_page",
+    products: sortedProducts,
+  });
+
+  const activeFilterCount = (isPriceActive ? 1 : 0) + selectedFacetIds.size;
 
   const openFilterPanel = () => {
     setDraftPriceRange(priceRange);
     setDraftFacetIds(new Set(selectedFacetIds));
-    setDraftMinRating(minRating);
     setIsFilterOpen(true);
   };
 
@@ -517,7 +523,6 @@ function CategoryPage() {
 
     setPriceRange(draftPriceRange);
     setSelectedFacetIds(new Set(draftFacetIds));
-    setMinRating(draftMinRating);
     setIsFilterOpen(false);
 
     const draftItemNames = facetGroups
@@ -527,7 +532,6 @@ function CategoryPage() {
     if (draftItemNames.length > 0) {
       trackFilter("facets", draftItemNames.join(", "));
     }
-    if (draftMinRating) trackFilter("min_rating", String(draftMinRating));
     if (draftPriceRange) {
       trackFilter("price_range", `${draftPriceRange[0]}-${draftPriceRange[1]}`);
     }
@@ -538,8 +542,6 @@ function CategoryPage() {
     setPriceRange(null);
     setDraftFacetIds(new Set());
     setSelectedFacetIds(new Set());
-    setDraftMinRating(null);
-    setMinRating(null);
     setIsFilterOpen(false);
 
     if (activeSubcategoryIsFacet) {
@@ -966,7 +968,7 @@ function CategoryPage() {
             instantly instead of the sheet's draft+Apply flow — see
             toggleSidebarFacet's comment for why that's the right call for
             an always-visible panel. Reuses every bit of existing filter
-            state/logic (priceRange, selectedFacetIds, minRating) — same
+            state/logic (priceRange, selectedFacetIds) — same
             source of truth as the mobile panel, so switching between
             screen widths never desyncs the two. */}
         <aside className="hidden lg:block w-64 shrink-0 sticky top-24 self-start">
@@ -1032,26 +1034,6 @@ function CategoryPage() {
                 </div>
               </div>
             ))}
-
-            <div>
-              <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
-                {t("Rating", "रेटिंग")}
-              </h3>
-
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={minRating === 4}
-                  onChange={() =>
-                    setMinRating((prev) => (prev === 4 ? null : 4))
-                  }
-                  className="w-4 h-4 accent-amber-600"
-                />
-                <span className="text-sm text-slate-700">
-                  ⭐⭐⭐⭐ {t("4★ & above", "4★ और ऊपर")}
-                </span>
-              </label>
-            </div>
           </div>
         </aside>
 
@@ -1110,17 +1092,6 @@ function CategoryPage() {
                 </button>
               )}
 
-              {minRating !== null && (
-                <button
-                  type="button"
-                  onClick={() => setMinRating(null)}
-                  className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium rounded-full pl-3 pr-2 py-1.5"
-                >
-                  {minRating}★ {t("& above", "और ऊपर")}
-                  <FaTimes className="text-[10px]" />
-                </button>
-              )}
-
               {facetGroups.flatMap((group) =>
                 group.items
                   .filter((item) => selectedFacetIds.has(item._id))
@@ -1139,7 +1110,9 @@ function CategoryPage() {
             </div>
           )}
 
-          <ProductGrid products={sortedProducts} />
+          <div ref={productListRef}>
+            <ProductGrid products={sortedProducts} />
+          </div>
         </div>
       </div>
 
@@ -1224,26 +1197,6 @@ function CategoryPage() {
                   </div>
                 </div>
               ))}
-
-              <div>
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
-                  {t("Rating", "रेटिंग")}
-                </h3>
-
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draftMinRating === 4}
-                    onChange={() =>
-                      setDraftMinRating((prev) => (prev === 4 ? null : 4))
-                    }
-                    className="w-4 h-4 accent-amber-600"
-                  />
-                  <span className="text-sm text-slate-700">
-                    ⭐⭐⭐⭐ {t("4★ & above", "4★ और ऊपर")}
-                  </span>
-                </label>
-              </div>
             </div>
 
             <div className="flex gap-3 px-5 py-4 border-t border-slate-100">
