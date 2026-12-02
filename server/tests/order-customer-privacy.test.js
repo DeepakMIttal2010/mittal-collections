@@ -52,6 +52,7 @@ const INTERNAL = [
   "refundInitiatedBy",
   "refundEmailSentAt",
   "refundEmailClaimAt",
+  "refundEmailSkippedAt",
 ];
 
 const ADMIN_STATE = {
@@ -78,6 +79,7 @@ const ADMIN_STATE = {
   refundInitiatedBy: "665f00000000000000000003",
   refundEmailSentAt: new Date(),
   refundEmailClaimAt: new Date(),
+  refundEmailSkippedAt: new Date(),
 };
 
 const shippingAddress = {
