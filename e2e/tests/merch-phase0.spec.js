@@ -126,3 +126,34 @@ test("P0-E4 guard (Option a): the homepage sends no view_item_list", async ({ pa
   await page.waitForTimeout(1500);
   expect(await listEvents(page)).toEqual([]);
 });
+
+// Phase 0 CTR fix (2026-12-02): a click on a product in a list carries the
+// same item_list_id as that list's impression, so GA4 can relate clicks to
+// impressions per list (itemsClickedInList). item_list_name stays the
+// existing "product_list" so earlier reports keep working.
+const selectEvents = (page) =>
+  page.evaluate(() => window.__ga.filter((a) => a[0] === "event" && a[1] === "select_item").map((a) => a[2]));
+
+test("P0-E5 a click on a category product sends select_item with the list's item_list_id", async ({ page }) => {
+  await setup(page);
+  await page.goto("/category/bedsheets");
+  await expect(page.getByText("Test Bedsheet 2").first()).toBeVisible({ timeout: 60_000 });
+  await page.getByText("Test Bedsheet 2").first().click();
+  await expect.poll(async () => (await selectEvents(page)).length).toBeGreaterThan(0);
+  const [event] = await selectEvents(page);
+  expect(event.item_list_id).toBe("category_bedsheets");
+  expect(event.item_list_name).toBe("product_list");
+  expect(event.items[0].item_id).toBe("p2");
+});
+
+test("P0-E6 a click on a 'You may also like' product sends select_item with item_list_id product_related", async ({ page }) => {
+  await setup(page);
+  await page.goto("/product/p1/test-bedsheet-1");
+  await expect(page.getByText("You may also like")).toBeVisible({ timeout: 60_000 });
+  const related = page.locator("div.mt-16", { has: page.getByText("You may also like") });
+  await related.getByText("Test Bedsheet 3").first().click();
+  await expect.poll(async () => (await selectEvents(page)).length).toBeGreaterThan(0);
+  const [event] = await selectEvents(page);
+  expect(event.item_list_id).toBe("product_related");
+  expect(event.items[0].item_id).toBe("p3");
+});
