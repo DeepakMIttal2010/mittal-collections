@@ -494,9 +494,12 @@ function CategoryPage() {
     [filteredProducts, sortBy, language],
   );
 
-  // GA4 impressions for this listing, once, in the order shown.
+  // GA4 impressions for this listing, once, in the order shown. Clicks on
+  // its products carry the same list id (Phase 0 CTR fix), so GA4 can
+  // relate clicks to impressions per list.
+  const productListId = subcategorySlug ? `subcategory_${categorySlug}_${subcategorySlug}` : `category_${categorySlug}`;
   const productListRef = useListImpression({
-    listId: subcategorySlug ? `subcategory_${categorySlug}_${subcategorySlug}` : `category_${categorySlug}`,
+    listId: productListId,
     listName: "category_page",
     products: sortedProducts,
   });
@@ -1111,7 +1114,7 @@ function CategoryPage() {
           )}
 
           <div ref={productListRef}>
-            <ProductGrid products={sortedProducts} />
+            <ProductGrid products={sortedProducts} listId={productListId} />
           </div>
         </div>
       </div>
