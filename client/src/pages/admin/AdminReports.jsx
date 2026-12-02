@@ -33,7 +33,7 @@ import {
   getVisitLog,
 } from "../../services/adminService";
 import SitePathLink from "../../components/admin/SitePathLink";
-import LoyaltyDetailModal from "../../components/admin/LoyaltyDetailModal";
+import { loyaltyDetailProps } from "../../components/admin/loyaltyDetailConfig";
 import DetailListModal from "../../components/admin/DetailListModal";
 import { salesDetailProps } from "../../components/admin/salesDetailConfig";
 
@@ -154,7 +154,8 @@ function BarTrendChart({ data, valueKey, formatValue, emptyText }) {
   );
 }
 
-function OrdersByStatus({ data }) {
+// onSelect (SC-3a): each status row opens the Orders placed list for it.
+function OrdersByStatus({ data, onSelect }) {
   const total = data.reduce((sum, d) => sum + d.count, 0);
 
   if (total === 0) {
@@ -170,8 +171,16 @@ function OrdersByStatus({ data }) {
       {data.map((d) => {
         const pct = (d.count / total) * 100;
         const color = STATUS_COLORS[d._id] || "#94A3B8";
+        const Row = onSelect ? "button" : "div";
+        const rowProps = onSelect
+          ? {
+              type: "button",
+              onClick: () => onSelect(d._id),
+              className: "w-full text-left rounded-lg px-1 -mx-1 hover:bg-slate-50 cursor-pointer",
+            }
+          : {};
         return (
-          <div key={d._id}>
+          <Row key={d._id} {...rowProps}>
             <div className="flex items-center justify-between text-sm mb-1">
               <span className="font-medium text-slate-700">{d._id}</span>
               <span className="text-slate-500">{d.count}</span>
@@ -182,7 +191,7 @@ function OrdersByStatus({ data }) {
                 style={{ width: `${pct}%`, backgroundColor: color }}
               />
             </div>
-          </div>
+          </Row>
         );
       })}
     </div>
@@ -254,7 +263,8 @@ function ConversionFunnel({ funnel }) {
 
 // linkLabel: the label is a storefront path (e.g. GA top pages) -> render
 // it as a new-tab link to that page.
-function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, linkLabel = false }) {
+// onSelect (SC-3a): when given, each row is a button that opens its detail list.
+function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, linkLabel = false, onSelect }) {
   if (items.length === 0) {
     return (
       <p className="text-sm text-slate-400 py-8 text-center">{emptyText}</p>
@@ -265,8 +275,17 @@ function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, link
 
   return (
     <div className="flex flex-col gap-3">
-      {items.map((item, index) => (
-        <div key={item._id || index}>
+      {items.map((item, index) => {
+        const Row = onSelect ? "button" : "div";
+        const rowProps = onSelect
+          ? {
+              type: "button",
+              onClick: () => onSelect(item),
+              className: "w-full text-left rounded-lg px-1 -mx-1 hover:bg-slate-50 cursor-pointer",
+            }
+          : {};
+        return (
+        <Row key={item._id || index} {...rowProps}>
           <div className="flex items-center justify-between text-sm mb-1">
             {linkLabel ? (
               <SitePathLink path={item[labelKey]} className="font-medium truncate pr-2" />
@@ -285,8 +304,9 @@ function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, link
               style={{ width: `${(item[valueKey] / max) * 100}%` }}
             />
           </div>
-        </div>
-      ))}
+        </Row>
+        );
+      })}
     </div>
   );
 }
@@ -1279,8 +1299,10 @@ function AdminReports() {
   };
 
   // SC-2: kind = "revenue" | "orders" | "aov", on the page's IST days.
-  const openSalesDetail = (kind) => {
-    setSalesDetail({ kind, range: pageRange() });
+  // SC-3a: options = { status } for a status row, { productId | categoryId,
+  // title } for a product / category row.
+  const openSalesDetail = (kind, options = {}) => {
+    setSalesDetail({ kind, options, range: pageRange() });
   };
 
   const applyCustomRange = () => {
@@ -1956,7 +1978,7 @@ function AdminReports() {
           <h3 className="font-semibold text-slate-800 mb-4">
             Orders by Status
           </h3>
-          <OrdersByStatus data={report.ordersByStatus} />
+          <OrdersByStatus data={report.ordersByStatus} onSelect={(status) => openSalesDetail("orders", { status })} />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -1999,6 +2021,7 @@ function AdminReports() {
             labelKey="name"
             valueKey="revenue"
             formatValue={formatCurrency}
+            onSelect={(p) => p._id && openSalesDetail("items", { productId: String(p._id), title: p.name })}
             emptyText="No product sales yet."
           />
         </div>
@@ -2012,6 +2035,7 @@ function AdminReports() {
             labelKey="name"
             valueKey="revenue"
             formatValue={formatCurrency}
+            onSelect={(c) => openSalesDetail("items", { categoryId: c._id ? String(c._id) : "none", title: c.name })}
             emptyText="No category sales yet."
           />
         </div>
@@ -2276,16 +2300,16 @@ function AdminReports() {
 
       {salesDetail && (
         <DetailListModal
-          key={salesDetail.kind}
-          {...salesDetailProps(salesDetail.kind)}
+          key={`${salesDetail.kind}:${JSON.stringify(salesDetail.options)}`}
+          {...salesDetailProps(salesDetail.kind, salesDetail.options)}
           initialRange={salesDetail.range}
           onClose={() => setSalesDetail(null)}
         />
       )}
       {loyaltyDetail && (
-        <LoyaltyDetailModal
-          metric={loyaltyDetail.metric}
-          title={loyaltyDetail.title}
+        <DetailListModal
+          key={`loyalty:${loyaltyDetail.metric}`}
+          {...loyaltyDetailProps(loyaltyDetail.metric, loyaltyDetail.title)}
           initialRange={loyaltyDetail.range}
           onClose={() => setLoyaltyDetail(null)}
         />

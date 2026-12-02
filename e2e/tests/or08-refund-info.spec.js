@@ -105,7 +105,12 @@ async function adminSetup(page, user, orders) {
       const body = req.postDataJSON();
       calls.push({ id: refund[1], body });
       const order = orders.find((o) => o._id === refund[1]);
-      Object.assign(order, { refundAmount: body.amount, refundInitiatedAt: new Date().toISOString(), refundEmailSentAt: new Date().toISOString() });
+      const silent = body.notifyCustomer === false;
+      Object.assign(order, {
+        refundAmount: body.amount,
+        refundInitiatedAt: body.refundedOn ? `${body.refundedOn}T06:30:00.000Z` : new Date().toISOString(),
+        ...(silent ? { refundEmailSkippedAt: new Date().toISOString() } : { refundEmailSentAt: new Date().toISOString() }),
+      });
       return route.fulfill({ json: { success: true, alreadyMarked: false, emailSent: true, order } });
     }
     if (req.method() !== "GET") return route.abort();
@@ -141,6 +146,31 @@ test.describe("OR-08 admin", () => {
     });
     await page.getByRole("button", { name: "Mark refund initiated" }).first().click();
     await expect.poll(() => calls).toEqual([{ id: orders[0]._id, body: { amount: 999 } }]);
+  });
+
+  // C′: a refund made weeks earlier, recorded with its real date and no
+  // customer email.
+  test("R-E6 a past refund: date entered, 'send email?' cancelled -> refundedOn + notifyCustomer:false, row says no email", async ({ page }) => {
+    const orders = [cancelledOrder({ user: { _id: "u1", name: "Asha", email: "a@example.invalid" } })];
+    const calls = await adminSetup(page, FULL_ADMIN, orders);
+    await page.goto("/admin/orders");
+    const answers = ["999", "rfnd_ABC123", "2026-10-31"];
+    let confirmText = "";
+    page.on("dialog", (dialog) => {
+      if (dialog.type() === "prompt") return dialog.accept(answers.shift());
+      if (dialog.type() === "confirm") {
+        confirmText = dialog.message();
+        return dialog.dismiss();
+      }
+      return dialog.accept();
+    });
+    await page.getByRole("button", { name: "Mark refund initiated" }).first().click();
+    await expect.poll(() => calls).toEqual([
+      { id: orders[0]._id, body: { amount: 999, reference: "rfnd_ABC123", refundedOn: "2026-10-31", notifyCustomer: false } },
+    ]);
+    expect(confirmText).toMatch(/email/i);
+    await expect(page.getByText(/Refund ₹999 marked · no email/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry email" })).toHaveCount(0);
   });
 
   test("R-E5 restricted staff see the refund status but no button", async ({ page }) => {

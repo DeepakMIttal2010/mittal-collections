@@ -386,6 +386,8 @@ function AdminOrders() {
   const handleMarkRefund = async (order, retryAmount) => {
     let amount = retryAmount;
     let reference;
+    let refundedOn;
+    let notifyCustomer;
     if (amount === undefined) {
       const amountText = window.prompt(
         `Enter the exact refund amount shown in the Razorpay dashboard (₹, paid: ₹${order.totalPrice}). If you refunded in parts, enter the total once.`,
@@ -400,15 +402,27 @@ function AdminOrders() {
       // the amount without a reference.
       const referenceText = window.prompt('Razorpay refund id (optional, looks like "rfnd_..."; leave empty to skip)');
       reference = referenceText?.trim() || undefined;
+      // C′: a refund made earlier keeps its real date, and the customer
+      // need not be emailed about it now.
+      const dateText = window.prompt("Refund date shown in Razorpay (YYYY-MM-DD). Leave empty for today.");
+      refundedOn = dateText?.trim() || undefined;
+      if (refundedOn && !/^\d{4}-\d{2}-\d{2}$/.test(refundedOn)) {
+        alert("Please enter the date as YYYY-MM-DD, e.g. 2026-10-31.");
+        return;
+      }
+      const sendEmail = window.confirm(
+        "Email the customer about this refund now?\n\nOK = send the email.\nCancel = record it without telling the customer (e.g. the refund was made weeks ago).",
+      );
+      if (!sendEmail) notifyCustomer = false;
     }
 
     setUpdatingId(order._id);
-    const response = await markRefundInitiated(order._id, { amount, reference });
+    const response = await markRefundInitiated(order._id, { amount, reference, refundedOn, notifyCustomer });
     if (response.success) {
       setOrders((prev) =>
         prev.map((o) => (o._id === order._id ? { ...o, ...response.order, user: o.user, deliveryCheck: o.deliveryCheck } : o)),
       );
-      if (!response.emailSent) {
+      if (!response.emailSent && notifyCustomer !== false && !response.order?.refundEmailSkippedAt) {
         alert("The refund is recorded, but the email to the customer could not be sent. Use \"Retry email\" to try again.");
       }
     } else {
@@ -709,10 +723,15 @@ function AdminOrders() {
                       className="text-xs font-semibold px-3 py-1 rounded-full w-fit bg-slate-200 text-slate-700"
                       title={`Recorded ${new Date(order.refundInitiatedAt).toLocaleString("en-IN")}${order.refundReference ? ` · ${order.refundReference}` : ""}`}
                     >
-                      Refund ₹{order.refundAmount} marked · {order.refundEmailSentAt ? "email sent" : "email not sent"}
+                      Refund ₹{order.refundAmount} marked ·{" "}
+                      {order.refundEmailSkippedAt
+                        ? "no email (recorded later)"
+                        : order.refundEmailSentAt
+                          ? "email sent"
+                          : "email not sent"}
                     </span>
                   )}
-                  {order.refundInitiatedAt && !order.refundEmailSentAt && isFullAdmin && (
+                  {order.refundInitiatedAt && !order.refundEmailSentAt && !order.refundEmailSkippedAt && isFullAdmin && (
                     <button
                       type="button"
                       disabled={updatingId === order._id}
