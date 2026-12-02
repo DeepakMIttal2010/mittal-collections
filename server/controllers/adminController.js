@@ -20,6 +20,7 @@ import {
   istDaysAgoString,
 } from "../utils/istDate.js";
 import { computeRevenue } from "../utils/revenue.js";
+import { computeSoldItems } from "../utils/soldItems.js";
 
 // Matches the customer-facing "Only X left in stock!" threshold in
 // client/src/utils/stock.js — kept in sync manually since one lives on
@@ -396,7 +397,9 @@ export const getReportsData = async (req, res) => {
       computeRevenue({ since, until }),
       computeRevenue({ since: prevSince, until: prevUntil }),
     ]);
-    const soldInRange = { _id: { $in: revenue.soldOrderIds } };
+    // SC-3a: Top Selling Products and Revenue by Category come from the
+    // same calculation as their drill-down lists (utils/soldItems.js).
+    const soldItemsPromise = computeSoldItems(revenue.soldOrderIds);
 
     const [
       totalOrders,
@@ -441,72 +444,9 @@ export const getReportsData = async (req, res) => {
         { $group: { _id: "$orderStatus", count: { $sum: 1 } } },
       ]),
 
-      Order.aggregate([
-        { $match: soldInRange },
-        { $unwind: "$orderItems" },
-        {
-          $group: {
-            _id: "$orderItems.product",
-            name: { $first: "$orderItems.name" },
-            unitsSold: { $sum: "$orderItems.quantity" },
-            revenue: {
-              $sum: { $multiply: ["$orderItems.price", "$orderItems.quantity"] },
-            },
-          },
-        },
-        { $sort: { revenue: -1 } },
-        { $limit: 10 },
-      ]),
+      soldItemsPromise.then((sold) => sold.topProducts),
 
-      Order.aggregate([
-        { $match: soldInRange },
-        { $unwind: "$orderItems" },
-        {
-          $lookup: {
-            from: "products",
-            localField: "orderItems.product",
-            foreignField: "_id",
-            as: "productInfo",
-          },
-        },
-        // preserveNullAndEmptyArrays matters here specifically: a plain
-        // $unwind silently DROPS the whole order-item document when the
-        // $lookup finds no match (e.g. the product was later deleted —
-        // this catalog has had real product/category churn), so that
-        // item's revenue would vanish from this category breakdown
-        // while still being counted in totalRevenue/topProducts, which
-        // key off orderItems' own denormalized product/name fields, not
-        // a live join (deep bug sweep, 2026-10-19). Falls through to
-        // the same "Uncategorized" bucket the downstream categoryInfo
-        // lookup below already uses for a missing category.
-        { $unwind: { path: "$productInfo", preserveNullAndEmptyArrays: true } },
-        {
-          $group: {
-            _id: "$productInfo.category",
-            revenue: {
-              $sum: {
-                $multiply: ["$orderItems.price", "$orderItems.quantity"],
-              },
-            },
-          },
-        },
-        {
-          $lookup: {
-            from: "categories",
-            localField: "_id",
-            foreignField: "_id",
-            as: "categoryInfo",
-          },
-        },
-        { $unwind: { path: "$categoryInfo", preserveNullAndEmptyArrays: true } },
-        {
-          $project: {
-            name: { $ifNull: ["$categoryInfo.name", "Uncategorized"] },
-            revenue: 1,
-          },
-        },
-        { $sort: { revenue: -1 } },
-      ]),
+      soldItemsPromise.then((sold) => sold.revenueByCategory),
 
       PageVisit.countDocuments({ createdAt: dateRange }),
 

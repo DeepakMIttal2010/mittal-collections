@@ -1,6 +1,7 @@
 import Order from "../models/Order.js";
 import User from "../models/User.js";
 import { computeRevenue } from "../utils/revenue.js";
+import { computeSoldItems, soldItemLinesFor } from "../utils/soldItems.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { istDayStart, istDayEnd, istDaysAgoString, istTodayString } from "../utils/istDate.js";
 
@@ -27,6 +28,7 @@ const PAGE_SIZES = new Set([25, 50, 100]);
 const EXPORT_CAP = 5000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TYPES = new Set(["online", "pos", "refund"]);
+const OBJECT_ID_RE = /^[a-f0-9]{24}$/i;
 const STATUSES = new Set(Order.schema.path("orderStatus").enumValues);
 
 const hasPermission = (user, key) => !user.adminRole || (user.adminRole.permissions || []).includes(key);
@@ -120,6 +122,53 @@ const revenueDetails = async ({ range, query, piiAllowed }) => {
   return { shaped, totals };
 };
 
+// SC-3a: the item lines behind a "Top Selling Products" or "Revenue by
+// Category" row -- computeSoldItems is the very calculation those sections
+// use, over the same sold orders, so the totals match the row exactly.
+const itemDetails = async ({ range, query, piiAllowed, productId, categoryId }) => {
+  const { soldOrderIds } = await computeRevenue(range);
+  const { lines } = await computeSoldItems(soldOrderIds);
+  let rows = soldItemLinesFor(lines, { productId, categoryId });
+
+  const userIds = [...new Set(rows.map((l) => l.userId).filter(Boolean))];
+  const users = await User.find({ _id: { $in: userIds } }).select("name email mobile").lean();
+  const userById = new Map(users.map((u) => [String(u._id), u]));
+  rows = rows.map((line) => ({ ...line, customer: customerOf(userById.get(line.userId), piiAllowed) }));
+
+  const search = String(query.search || "").trim().toLowerCase().slice(0, 100);
+  if (search) {
+    rows = rows.filter((row) => {
+      if (row.orderId.toLowerCase().includes(search)) return true;
+      if (row.productName.toLowerCase().includes(search)) return true;
+      const c = row.customer;
+      return [c.name, ...(piiAllowed ? [c.email, c.mobile] : [])].some((v) => String(v || "").toLowerCase().includes(search));
+    });
+  }
+
+  const direction = query.order === "asc" ? 1 : -1;
+  const byAmount = query.sort === "amount";
+  rows.sort((a, b) => {
+    const diff = byAmount ? a.lineTotal - b.lineTotal : new Date(a.date) - new Date(b.date);
+    return (diff || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) * direction;
+  });
+
+  const totals = {
+    revenue: rows.reduce((sum, row) => sum + row.lineTotal, 0),
+    units: rows.reduce((sum, row) => sum + row.quantity, 0),
+  };
+  const shaped = rows.map((row) => ({
+    id: row.id,
+    orderId: row.orderId,
+    date: row.date,
+    customer: row.customer,
+    productName: row.productName,
+    quantity: row.quantity,
+    unitPrice: row.unitPrice,
+    lineTotal: row.lineTotal,
+  }));
+  return { shaped, totals };
+};
+
 const orderDetails = async ({ range, query, piiAllowed, exporting, pageNo, limit }) => {
   const match = { createdAt: { $gte: range.since, $lte: range.until } };
   if (query.status) match.orderStatus = query.status;
@@ -176,7 +225,7 @@ const orderDetails = async ({ range, query, piiAllowed, exporting, pageNo, limit
 export const getSalesDetails = async (req, res) => {
   try {
     const metric = String(req.query.metric || "");
-    if (metric !== "revenue" && metric !== "orders") {
+    if (metric !== "revenue" && metric !== "orders" && metric !== "items") {
       return res.status(400).json({ success: false, message: "Unknown metric" });
     }
     const limit = req.query.limit === undefined ? 25 : Number(req.query.limit);
@@ -185,6 +234,12 @@ export const getSalesDetails = async (req, res) => {
     }
     if (req.query.type && !TYPES.has(String(req.query.type))) {
       return res.status(400).json({ success: false, message: "Type must be online, pos or refund" });
+    }
+    if (req.query.productId && !OBJECT_ID_RE.test(String(req.query.productId))) {
+      return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+    if (req.query.categoryId && req.query.categoryId !== "none" && !OBJECT_ID_RE.test(String(req.query.categoryId))) {
+      return res.status(400).json({ success: false, message: "Invalid category ID" });
     }
     if (req.query.status && !STATUSES.has(String(req.query.status))) {
       return res.status(400).json({ success: false, message: "Unknown order status" });
@@ -209,6 +264,15 @@ export const getSalesDetails = async (req, res) => {
     let body;
     if (metric === "revenue") {
       const { shaped, totals } = await revenueDetails({ range, query, piiAllowed });
+      body = { ...page(shaped, { exporting, pageNo, limit }), totals };
+    } else if (metric === "items") {
+      const { shaped, totals } = await itemDetails({
+        range,
+        query,
+        piiAllowed,
+        productId: req.query.productId ? String(req.query.productId).toLowerCase() : "",
+        categoryId: req.query.categoryId ? String(req.query.categoryId).toLowerCase() : "",
+      });
       body = { ...page(shaped, { exporting, pageNo, limit }), totals };
     } else {
       body = await orderDetails({ range, query, piiAllowed, exporting, pageNo, limit });
