@@ -16,14 +16,32 @@ import Papa from "papaparse";
 //   sortOptions: [{ value: "field:asc|desc", label }]
 //   summary(result) -> node shown under the title
 //   note: node shown above the table
+//   initialFilters: filter values to start with (e.g. a chosen status)
+//   snapshot: a "right now" list -- From/To are disabled
 //   csvName: file name stem
 
 const PAGE_SIZES = [25, 50, 100];
 
+// "1 record", "2 records" (SC-3a singular fix).
+export const countLabel = (n, word) => `${Number(n || 0).toLocaleString("en-IN")} ${word}${n === 1 ? "" : "s"}`;
+
 const inputClass = "border border-slate-300 rounded-lg px-2 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400";
 
-function DetailListModal({ title, initialRange, load, columns, filters = [], sortOptions, summary, note, csvName, onClose }) {
-  const emptyFilters = Object.fromEntries(filters.map((f) => [f.key, ""]));
+function DetailListModal({
+  title,
+  initialRange,
+  load,
+  columns,
+  filters = [],
+  initialFilters = {},
+  snapshot = false,
+  sortOptions,
+  summary,
+  note,
+  csvName,
+  onClose,
+}) {
+  const emptyFilters = Object.fromEntries(filters.map((f) => [f.key, initialFilters[f.key] || ""]));
   const [draft, setDraft] = useState({ ...initialRange, search: "" });
   const [applied, setApplied] = useState({ ...initialRange, search: "" });
   const [filterValues, setFilterValues] = useState(emptyFilters);
@@ -130,11 +148,11 @@ function DetailListModal({ title, initialRange, load, columns, filters = [], sor
         <form onSubmit={apply} className="flex flex-wrap items-end gap-3 px-5 py-3 border-b border-slate-100">
           <label className="text-xs text-slate-600 flex flex-col gap-1">
             From
-            <input type="date" className={inputClass} value={draft.startDate || ""} onChange={set("startDate")} />
+            <input type="date" className={inputClass} value={draft.startDate || ""} onChange={set("startDate")} disabled={snapshot} />
           </label>
           <label className="text-xs text-slate-600 flex flex-col gap-1">
             To
-            <input type="date" className={inputClass} value={draft.endDate || ""} onChange={set("endDate")} />
+            <input type="date" className={inputClass} value={draft.endDate || ""} onChange={set("endDate")} disabled={snapshot} />
           </label>
           <label className="text-xs text-slate-600 flex flex-col gap-1">
             Search
@@ -243,7 +261,7 @@ function DetailListModal({ title, initialRange, load, columns, filters = [], sor
         <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 text-sm text-slate-600">
           <span>
             Page {page} of {totalPages}
-            {result ? ` · ${result.total.toLocaleString("en-IN")} records` : ""}
+            {result ? ` · ${countLabel(result.total, "record")}` : ""}
           </span>
           <div className="flex gap-2">
             <button

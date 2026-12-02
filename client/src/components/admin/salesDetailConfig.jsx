@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { getSalesDetails } from "../../services/adminService";
+import { countLabel } from "./DetailListModal";
 
 // SC-2: what the shared DetailListModal shows for the Revenue, Orders and
 // Avg. Order Value tiles. Email/phone columns appear only when the server
@@ -91,18 +92,48 @@ const STATUS_FILTER = {
   ],
 };
 
-const loader = (metric) => (query) => getSalesDetails({ metric, ...query });
+// SC-3a: the order-item lines behind a Top Selling Products / Revenue by
+// Category row.
+const itemColumns = (result) => [
+  { key: "date", header: "Shipped", render: (row) => formatDate(row.date), csv: (row) => (row.date ? new Date(row.date).toISOString() : "") },
+  { key: "ref", header: "Order", render: orderCell(result), csv: (row) => row.orderId },
+  { key: "customer", header: "Customer", render: (row) => row.customer?.name || "—", csv: (row) => row.customer?.name || "" },
+  ...contactColumns(result),
+  { key: "product", header: "Product", render: (row) => row.productName || "—", csv: (row) => row.productName || "" },
+  { key: "qty", header: "Qty", align: "right", render: (row) => row.quantity, csv: (row) => row.quantity },
+  { key: "unit", header: "Unit price", align: "right", render: (row) => money(row.unitPrice), csv: (row) => row.unitPrice },
+  { key: "line", header: "Line total", align: "right", render: (row) => money(row.lineTotal), csv: (row) => row.lineTotal },
+];
 
-export const salesDetailProps = (kind) => {
+const loader = (metric, fixed = {}) => (query) =>
+  getSalesDetails({ metric, ...query, filters: { ...(query.filters || {}), ...fixed } });
+
+// kind: "revenue" | "aov" | "orders" | "items"
+// options: { status } for orders; { productId | categoryId, title } for items.
+export const salesDetailProps = (kind, options = {}) => {
+  if (kind === "items") {
+    const fixed = options.productId ? { productId: options.productId } : { categoryId: options.categoryId || "none" };
+    return {
+      title: options.title || "Items sold",
+      load: loader("items", fixed),
+      columns: itemColumns,
+      sortOptions: SORTS,
+      csvName: options.productId ? "product-sales" : "category-sales",
+      summary: (result) =>
+        `${countLabel(result.totals?.units ?? 0, "unit")} · ${money(result.totals?.revenue)} (shipped, before discounts)`,
+      note: "Items of online orders that shipped in this range, at their price before discounts; POS sales are not included — the same basis as the section.",
+    };
+  }
   if (kind === "orders") {
     return {
       title: "Orders placed",
       load: loader("orders"),
       columns: orderColumns,
       filters: [STATUS_FILTER],
+      initialFilters: options.status ? { status: options.status } : {},
       sortOptions: SORTS,
       csvName: "orders-placed",
-      summary: (result) => `${(result.totals?.count ?? result.total).toLocaleString("en-IN")} orders placed`,
+      summary: (result) => `${countLabel(result.totals?.count ?? result.total, "order")} placed`,
       note:
         "Orders placed in this range, in any status (including cancelled and unpaid) — a different basis from Revenue, which counts an order when it ships.",
     };
@@ -117,8 +148,8 @@ export const salesDetailProps = (kind) => {
     csvName: "revenue-lines",
     summary: (result) =>
       aov
-        ? `${money(result.totals?.net)} ÷ ${result.totals?.salesCount ?? 0} sales = ${money(result.totals?.aov)} (refunds are not sales)`
-        : `${result.total.toLocaleString("en-IN")} lines · Net ${money(result.totals?.net)}`,
+        ? `${money(result.totals?.net)} ÷ ${countLabel(result.totals?.salesCount ?? 0, "sale")} = ${money(result.totals?.aov)} (refunds are not sales)`
+        : `${countLabel(result.total, "line")} · Net ${money(result.totals?.net)}`,
     note: "Online orders count on their ship date, POS sales on their sale date and refunds (negative) on their refund date — the same rules as the Revenue tile.",
   };
 };
