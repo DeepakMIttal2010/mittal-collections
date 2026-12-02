@@ -163,7 +163,7 @@ export const convertOrderToCod = async (id, { addCodCharge = false } = {}) => {
 // ==============================
 // Full Admin only (the server refuses restricted staff). The same amount
 // again is safe: it only retries the customer email if it never went out.
-export const markRefundInitiated = async (id, { amount, reference }) => {
+export const markRefundInitiated = async (id, { amount, reference, refundedOn, notifyCustomer }) => {
   try {
     const response = await fetch(`${API_BASE_URL}/orders/${id}/refund-initiated`, {
       method: "PUT",
@@ -171,7 +171,14 @@ export const markRefundInitiated = async (id, { amount, reference }) => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${getToken()}`,
       },
-      body: JSON.stringify(reference ? { amount, reference } : { amount }),
+      // Optional fields are sent only when set, so a normal mark sends
+      // exactly { amount[, reference] } as before (C′).
+      body: JSON.stringify({
+        amount,
+        ...(reference ? { reference } : {}),
+        ...(refundedOn ? { refundedOn } : {}),
+        ...(notifyCustomer === false ? { notifyCustomer: false } : {}),
+      }),
     });
 
     return await response.json();
