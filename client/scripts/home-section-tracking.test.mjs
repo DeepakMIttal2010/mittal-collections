@@ -140,7 +140,11 @@ test("Recently Viewed: home_recently_viewed only on the homepage, product page u
   assert.match(read("pages/Home.jsx"), /<RecentlyViewed listId="home_recently_viewed"\s*\/>/);
   const pd = read("pages/ProductDetails.jsx");
   assert.match(pd, /<RecentlyViewed\b/);
-  assert.doesNotMatch(pd, /listId=/);
+  // The product page's Recently Viewed carries no list id (home-only id).
+  assert.doesNotMatch(pd, /<RecentlyViewed\b[^>]*listId=/);
+  // Its "You may also like" cards do, since the Phase 0 CTR fix
+  // (2026-12-02): the same id as that list's impression.
+  assert.match(pd, /<ProductCard product=\{relatedProduct\} listId="product_related" \/>/);
 });
 
 test("ProductGrid/ProductCard pass listId through and keep the old default", () => {
