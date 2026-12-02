@@ -144,6 +144,10 @@ const orderSchema = new mongoose.Schema(
     // Taken (atomically) by the one request that sends that email, so two
     // requests at once never send it twice; released if sending fails.
     refundEmailClaimAt: { type: Date, default: null },
+    // Set when a Full Admin recorded the refund without telling the
+    // customer (a refund made earlier, OR-08 C′): no email is ever sent
+    // for it.
+    refundEmailSkippedAt: { type: Date, default: null },
 
     deliveryFee: {
       type: Number,
