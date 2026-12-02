@@ -104,6 +104,7 @@ export const INTERNAL_ORDER_FIELDS = Object.freeze([
   "refundInitiatedBy",
   "refundEmailSentAt",
   "refundEmailClaimAt",
+  "refundEmailSkippedAt",
 ]);
 
 // A plain copy of the order (document or already-plain object) without
@@ -2885,6 +2886,17 @@ const REFUND_REFERENCE_PATTERN = /^rfnd_[A-Za-z0-9]{1,40}$/;
 // sends it again -- the safer side (a duplicate, never a missing email).
 const REFUND_EMAIL_CLAIM_MS = 10 * 60 * 1000;
 
+// "YYYY-MM-DD" as a real calendar day -> that day at 12:00 IST (so the date
+// reads the same in UTC and IST); null if it isn't a real day.
+const istDateFrom = (day) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = new Date(`${day}T12:00:00+05:30`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null;
+  return date;
+};
+const istDayString = (date) =>
+  new Date(new Date(date).getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const isValidRefundAmount = (amount) =>
   typeof amount === "number" &&
   Number.isFinite(amount) &&
@@ -2930,7 +2942,7 @@ export const markRefundInitiated = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid order id" });
     }
 
-    const { amount, reference } = req.body || {};
+    const { amount, reference, refundedOn, notifyCustomer } = req.body || {};
     if (!isValidRefundAmount(amount)) {
       return res.status(400).json({
         success: false,
@@ -2943,6 +2955,15 @@ export const markRefundInitiated = async (req, res) => {
         success: false,
         message: 'The Razorpay refund id looks like "rfnd_..." (optional).',
       });
+    }
+    // C′: a refund made earlier can be recorded with its real date and
+    // without telling the customer now (notifyCustomer: false).
+    if (notifyCustomer !== undefined && typeof notifyCustomer !== "boolean") {
+      return res.status(400).json({ success: false, message: "notifyCustomer must be true or false." });
+    }
+    const hasRefundedOn = refundedOn !== undefined && refundedOn !== null && refundedOn !== "";
+    if (hasRefundedOn && (typeof refundedOn !== "string" || !istDateFrom(refundedOn))) {
+      return res.status(400).json({ success: false, message: "The refund date must be a real date as YYYY-MM-DD." });
     }
 
     const order = await Order.findById(req.params.id);
@@ -2961,8 +2982,21 @@ export const markRefundInitiated = async (req, res) => {
         message: `The refund can't be more than the amount paid (${formatRupees(order.totalPrice)}).`,
       });
     }
+    if (hasRefundedOn) {
+      // Compared as IST calendar days: not after today, not before the order.
+      const todayIst = istDayString(new Date());
+      const orderDayIst = istDayString(order.createdAt);
+      if (refundedOn > todayIst || refundedOn < orderDayIst) {
+        return res.status(400).json({
+          success: false,
+          message: `The refund date must be between the order date (${orderDayIst}) and today.`,
+        });
+      }
+    }
+    const skipCustomerNotice = notifyCustomer === false;
 
     const now = new Date();
+    const refundInitiatedAt = hasRefundedOn ? istDateFrom(refundedOn) : now;
     const closesReview =
       order.paymentReviewNeeded === true && order.paymentReviewReason === "paid_order_cancelled";
     const marked = await Order.findOneAndUpdate(
@@ -2970,9 +3004,10 @@ export const markRefundInitiated = async (req, res) => {
       {
         $set: {
           refundAmount: amount,
-          refundInitiatedAt: now,
+          refundInitiatedAt,
           refundInitiatedBy: String(req.user._id),
           ...(refundReference ? { refundReference } : {}),
+          ...(skipCustomerNotice && { refundEmailSkippedAt: now }),
           ...(closesReview && {
             paymentReviewNeeded: false,
             paymentReviewResolvedAt: now,
@@ -2999,7 +3034,7 @@ export const markRefundInitiated = async (req, res) => {
           message: `A refund of ${formatRupees(current.refundAmount)} is already recorded for this order.`,
         });
       }
-    } else {
+    } else if (!skipCustomerNotice) {
       const message = refundInitiatedMessage(amount);
       notifyCustomerInLanguage(marked, {
         title: message.subject,
@@ -3009,7 +3044,12 @@ export const markRefundInitiated = async (req, res) => {
       }).catch((error) => console.error("Refund Notification Error:", error?.name || "Error"));
     }
 
-    const emailSent = current.refundEmailSentAt ? true : await sendRefundInitiatedEmail(current);
+    // Recorded without telling the customer (C′): never email for it later.
+    const emailSent = current.refundEmailSkippedAt
+      ? false
+      : current.refundEmailSentAt
+        ? true
+        : await sendRefundInitiatedEmail(current);
     const fresh = await Order.findById(order._id).populate("user", "name email mobile");
 
     res.status(200).json({
