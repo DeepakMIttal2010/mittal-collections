@@ -1640,7 +1640,8 @@ function ProductDetails() {
           >
             {relatedProducts.map((relatedProduct) => (
               <div key={relatedProduct._id} className="w-64 shrink-0">
-                <ProductCard product={relatedProduct} />
+                {/* Same list id as the impression (Phase 0 CTR fix). */}
+                <ProductCard product={relatedProduct} listId="product_related" />
               </div>
             ))}
           </div>
