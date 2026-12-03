@@ -23,6 +23,7 @@ import requireFullAdmin from "../middleware/requireFullAdmin.js";
 import { getAdminAuditLog } from "../controllers/adminAuditLogController.js";
 import { getLoyaltyDetails } from "../controllers/loyaltyDetailsController.js";
 import { getSalesDetails } from "../controllers/salesDetailsController.js";
+import { getTrafficDetails } from "../controllers/trafficDetailsController.js";
 
 const router = express.Router();
 
@@ -60,6 +61,9 @@ router.get("/reports", authMiddleware, adminMiddleware, reportsPerm, getReportsD
 router.get("/reports/loyalty-details", authMiddleware, adminMiddleware, reportsPerm, getLoyaltyDetails);
 // SC-2: the records behind the Revenue, Orders and AOV tiles.
 router.get("/reports/sales-details", authMiddleware, adminMiddleware, reportsPerm, getSalesDetails);
+// SC-3b: the records behind the traffic sections (funnel, pages, devices,
+// locations, searches). No visitor identity is ever returned.
+router.get("/reports/traffic-details", authMiddleware, adminMiddleware, reportsPerm, getTrafficDetails);
 
 router.get(
   "/reports/google",
