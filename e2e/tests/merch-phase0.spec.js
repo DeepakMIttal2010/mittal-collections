@@ -47,6 +47,8 @@ async function setup(page, { lang = "en" } = {}) {
       return json({ loyalty: { earnRate: 20, redeemValue: 1, maxRedeemPercent: 0.1, pointsValidityDays: 365 }, referral: { referrerPoints: 100, refereePoints: 50 } });
     }
     if (p === "/api/products/p1") return json({ product: PRODUCTS[0] });
+    // "You may also like" (PDP PR-1): the server never returns p1 itself.
+    if (p === "/api/products/p1/related") return json({ products: PRODUCTS.slice(1) });
     if (p.startsWith("/api/reviews/product/")) return json({ reviews: [], totalReviews: 0, averageRating: 0 });
     if (p === "/api/products") return json({ products: PRODUCTS });
     return json({ products: [], categories: [], subcategories: [], banners: [], articles: [], reviews: [], questions: [], sections: [] });

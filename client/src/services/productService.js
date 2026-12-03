@@ -370,6 +370,46 @@ export const getProductsByCategory = async (categoryId, { page } = {}) => {
 };
 
 // ==========================
+// "You may also like": at most 8 same-category products, ranked on the
+// server (same size, ±30% price, pattern/colour, newest). PDP audit
+// 2026-12-02 PR-1: replaces fetching the whole category.
+// ==========================
+export const getRelatedProducts = async (productId) => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/products/${encodeURIComponent(productId)}/related`,
+    );
+    if (!response.ok) throw new Error("Failed to fetch related products");
+    const data = await response.json();
+    return { success: data.success, products: data.products || [] };
+  } catch (error) {
+    console.error("Get Related Products Error:", error);
+    return { success: false, products: [] };
+  }
+};
+
+// ==========================
+// Several products in one call (Recently Viewed), in the given order.
+// The server accepts at most 10 ids and skips hidden or unknown ones.
+// ==========================
+export const PRODUCTS_BATCH_MAX = 10;
+
+export const getProductsByIds = async (ids) => {
+  const list = (ids || []).filter(Boolean).slice(0, PRODUCTS_BATCH_MAX);
+  if (list.length === 0) return { success: true, products: [] };
+  try {
+    const params = new URLSearchParams({ ids: list.join(",") });
+    const response = await fetch(`${API_BASE_URL}/products/batch?${params}`);
+    if (!response.ok) throw new Error("Failed to fetch products");
+    const data = await response.json();
+    return { success: data.success, products: data.products || [] };
+  } catch (error) {
+    console.error("Get Products By Ids Error:", error);
+    return { success: false, products: [] };
+  }
+};
+
+// ==========================
 // Get Products By Subcategory
 // ==========================
 export const getProductsBySubcategory = async (subcategoryId) => {

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import { istDayStart, istDayEnd } from "../utils/istDate.js";
 import NewArrivalsSection from "../models/NewArrivalsSection.js";
@@ -348,6 +349,164 @@ export const subscribeStockAlert = async (req, res) => {
 // ============================
 // GET ALL PRODUCTS
 // ============================
+// Real review stats, not the static Product.rating placeholder
+// (defaults to 5 for every product) — same source of truth as the
+// product detail page's rating line, batched for a whole list in one
+// aggregation instead of a per-product query. Takes lean products.
+const withReviewStats = async (products) => {
+  if (products.length === 0) return products;
+  const reviewStats = await Review.aggregate([
+    {
+      $match: publicReviewFilter({
+        product: { $in: products.map((p) => p._id) },
+      }),
+    },
+    {
+      $group: {
+        _id: "$product",
+        averageRating: { $avg: "$rating" },
+        totalReviews: { $sum: 1 },
+      },
+    },
+  ]);
+  const statsByProductId = new Map(
+    reviewStats.map((s) => [s._id.toString(), s]),
+  );
+  return products.map((p) => {
+    const stats = statsByProductId.get(p._id.toString());
+    return {
+      ...p,
+      averageRating: stats ? stats.averageRating : 0,
+      totalReviews: stats ? stats.totalReviews : 0,
+    };
+  });
+};
+
+// Full listing-card shape (same as getProducts): Compare and ProductCard
+// read fabric/gsm/description/variants/category from it.
+const findCards = (filter) =>
+  Product.find(filter)
+    .select(COST_FIELDS)
+    .populate("category", "name nameHi slug image")
+    .populate("subcategories", "name nameHi slug")
+    .lean();
+
+const RELATED_LIMIT = 8;
+const RELATED_PRICE_BAND = 0.3;
+const BATCH_MAX_IDS = 10;
+
+const sizesOf = (p) =>
+  new Set(
+    [p.size, ...(p.variants || []).map((v) => v.size)]
+      .filter((s) => typeof s === "string" && s.trim())
+      .map((s) => s.trim().toLowerCase()),
+  );
+
+const sameText = (a, b) =>
+  typeof a === "string" && typeof b === "string" && a.trim() !== "" &&
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// ============================
+// GET RELATED PRODUCTS ("You may also like", PDP audit 2026-12-02 PR-1)
+// ============================
+// Same category, in stock, at most 8, never padded from other
+// categories. Ranked: same size (any of this product's sizes), then a
+// price within ±30% (a ranking signal, not a filter), then the same
+// pattern or colour, then newest.
+export const getRelatedProducts = async (req, res) => {
+  try {
+    const base = await Product.findById(req.params.id)
+      .select("category size variants.size price pattern color isActive visibility")
+      .lean();
+    if (!base || !base.isActive || base.visibility === "offline") {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    const candidates = await Product.find({
+      _id: { $ne: base._id },
+      isActive: true,
+      visibility: { $ne: "offline" },
+      stock: { $gt: 0 },
+      $or: [{ category: base.category }, { additionalCategories: base.category }],
+    })
+      .select("size variants.size price pattern color createdAt")
+      .lean();
+
+    const baseSizes = sizesOf(base);
+    // A missing or 0 base price has no meaningful band: skip that signal
+    // instead of ranking only other 0-price products first.
+    const hasPrice = Number.isFinite(base.price) && base.price > 0;
+    const low = base.price * (1 - RELATED_PRICE_BAND);
+    const high = base.price * (1 + RELATED_PRICE_BAND);
+    const score = (p) => {
+      const sizes = sizesOf(p);
+      return [
+        [...sizes].some((s) => baseSizes.has(s)) ? 1 : 0,
+        hasPrice && p.price >= low && p.price <= high ? 1 : 0,
+        sameText(p.pattern, base.pattern) || sameText(p.color, base.color) ? 1 : 0,
+      ];
+    };
+    const ranked = candidates
+      .map((p) => ({ p, s: score(p) }))
+      .sort((a, b) => {
+        for (let i = 0; i < a.s.length; i++) {
+          if (a.s[i] !== b.s[i]) return b.s[i] - a.s[i];
+        }
+        const byDate = new Date(b.p.createdAt) - new Date(a.p.createdAt);
+        if (byDate) return byDate;
+        return a.p._id < b.p._id ? 1 : a.p._id > b.p._id ? -1 : 0;
+      })
+      .slice(0, RELATED_LIMIT)
+      .map(({ p }) => p._id.toString());
+
+    const cards = await findCards({ _id: { $in: ranked } });
+    const byId = new Map(cards.map((c) => [c._id.toString(), c]));
+    const products = await withReviewStats(ranked.map((id) => byId.get(id)).filter(Boolean));
+
+    res.json({ success: true, count: products.length, products });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// ============================
+// GET PRODUCTS BY IDS (Recently Viewed, one call instead of one per id)
+// ============================
+// Returns active, online products in the requested order. Out-of-stock
+// products are kept, as the single product page shows them too. Unknown,
+// hidden and malformed ids are skipped.
+export const getProductsByIds = async (req, res) => {
+  try {
+    const { ids } = req.query;
+    if (typeof ids !== "string" || !ids.trim()) {
+      return res.status(400).json({ success: false, message: "ids is required" });
+    }
+    const requested = ids.split(",").map((s) => s.trim()).filter(Boolean);
+    if (requested.length > BATCH_MAX_IDS) {
+      return res.status(400).json({
+        success: false,
+        message: `At most ${BATCH_MAX_IDS} ids`,
+      });
+    }
+    const valid = [...new Set(requested.filter((id) => mongoose.Types.ObjectId.isValid(id)))]
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    const cards = valid.length
+      ? await findCards({ _id: { $in: valid }, isActive: true, visibility: { $ne: "offline" } })
+      : [];
+    const byId = new Map(cards.map((c) => [c._id.toString(), c]));
+    const products = await withReviewStats(
+      valid.map((id) => byId.get(id.toString())).filter(Boolean),
+    );
+
+    res.json({ success: true, count: products.length, products });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
 export const getProducts = async (req, res) => {
   try {
     const filter = {
@@ -460,35 +619,7 @@ export const getProducts = async (req, res) => {
       products = products.slice(0, parsedLimit);
     }
 
-    // Real review stats, not the static Product.rating placeholder
-    // (defaults to 5 for every product) — same source of truth as the
-    // product detail page's rating line, just batched for a whole list
-    // in one aggregation instead of a per-product query.
-    const reviewStats = await Review.aggregate([
-      {
-        $match: publicReviewFilter({
-          product: { $in: products.map((p) => p._id) },
-        }),
-      },
-      {
-        $group: {
-          _id: "$product",
-          averageRating: { $avg: "$rating" },
-          totalReviews: { $sum: 1 },
-        },
-      },
-    ]);
-    const statsByProductId = new Map(
-      reviewStats.map((s) => [s._id.toString(), s]),
-    );
-    products = products.map((p) => {
-      const stats = statsByProductId.get(p._id.toString());
-      return {
-        ...p,
-        averageRating: stats ? stats.averageRating : 0,
-        totalReviews: stats ? stats.totalReviews : 0,
-      };
-    });
+    products = await withReviewStats(products);
 
     res.status(200).json({
       success: true,
