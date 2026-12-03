@@ -18,6 +18,7 @@ import Papa from "papaparse";
 //   note: node shown above the table
 //   initialFilters: filter values to start with (e.g. a chosen status)
 //   snapshot: a "right now" list -- From/To are disabled
+//   searchable: false hides the Search box (lists with nothing to search, SC-3b)
 //   csvName: file name stem
 
 const PAGE_SIZES = [25, 50, 100];
@@ -35,6 +36,7 @@ function DetailListModal({
   filters = [],
   initialFilters = {},
   snapshot = false,
+  searchable = true,
   sortOptions,
   summary,
   note,
@@ -154,16 +156,18 @@ function DetailListModal({
             To
             <input type="date" className={inputClass} value={draft.endDate || ""} onChange={set("endDate")} disabled={snapshot} />
           </label>
-          <label className="text-xs text-slate-600 flex flex-col gap-1">
-            Search
-            <input
-              type="search"
-              className={inputClass}
-              placeholder={result?.piiAllowed ? "Order ID, name, email or phone" : "Order ID or customer name"}
-              value={draft.search}
-              onChange={set("search")}
-            />
-          </label>
+          {searchable && (
+            <label className="text-xs text-slate-600 flex flex-col gap-1">
+              Search
+              <input
+                type="search"
+                className={inputClass}
+                placeholder={result?.piiAllowed ? "Order ID, name, email or phone" : "Order ID or customer name"}
+                value={draft.search}
+                onChange={set("search")}
+              />
+            </label>
+          )}
           <button type="submit" className="bg-blue-900 text-white text-sm font-semibold rounded-lg px-3 py-1.5">
             Apply
           </button>

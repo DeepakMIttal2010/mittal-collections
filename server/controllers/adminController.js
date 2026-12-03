@@ -21,6 +21,7 @@ import {
 } from "../utils/istDate.js";
 import { computeRevenue } from "../utils/revenue.js";
 import { computeSoldItems } from "../utils/soldItems.js";
+import { funnelStepMatch } from "../utils/funnelSteps.js";
 
 // Matches the customer-facing "Only X left in stock!" threshold in
 // client/src/utils/stock.js — kept in sync manually since one lives on
@@ -549,19 +550,21 @@ export const getReportsData = async (req, res) => {
       // are tracked by an anonymous visitorId, not linked to a user
       // account, so this can't be joined precisely to Orders).
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange, path: /^\/product\// } },
+        // Step paths come from utils/funnelSteps.js (shared with the
+        // drill-down lists); "product" includes Hindi pages (FN-01).
+        { $match: { createdAt: dateRange, ...funnelStepMatch("product") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange, path: "/cart" } },
+        { $match: { createdAt: dateRange, ...funnelStepMatch("cart") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange, path: "/checkout" } },
+        { $match: { createdAt: dateRange, ...funnelStepMatch("checkout") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
@@ -747,6 +750,9 @@ export const getReportsData = async (req, res) => {
       city: entry.city || "Unknown",
       visits: entry.visits,
       uniqueVisitors: entry.uniqueVisitors,
+      // SC-3b: the stored values behind the labels above (null = not
+      // recorded), so a row's drill-down filters on exactly what it grouped.
+      key: { country: entry.country ?? null, region: entry.region ?? null, city: entry.city ?? null },
     }));
 
     const funnel = {
