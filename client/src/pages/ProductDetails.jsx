@@ -56,6 +56,7 @@ import {
 import {
   getProductById,
   getProductsByCategory,
+  getRelatedProducts,
 } from "../services/productService";
 import { useCartActions } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
@@ -275,17 +276,17 @@ function ProductDetails() {
           // Independent of each other — fetch together instead of
           // waterfalling, and only chain the bundle-partner fetch after
           // since it needs settingsRes's matched rule first.
+          // Related: max 8, ranked on the server (PDP audit PR-1), not
+          // the whole category. The server never returns this product.
           const [relatedRes, settingsRes] = await Promise.all([
-            getProductsByCategory(categoryId),
+            getRelatedProducts(id),
             getSiteSettings(),
           ]);
 
           if (cancelled) return;
 
           if (relatedRes.success) {
-            setRelatedProducts(
-              relatedRes.products.filter((p) => p._id !== id),
-            );
+            setRelatedProducts(relatedRes.products);
           }
 
           const matchedRule = (settingsRes.settings?.bundleRules || [])

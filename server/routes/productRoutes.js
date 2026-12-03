@@ -24,6 +24,8 @@ import {
   getBigSavingsProducts,
   getSearchSuggestions,
   getProductById,
+  getRelatedProducts,
+  getProductsByIds,
   addProduct,
   updateProduct,
   restoreProduct,
@@ -61,7 +63,10 @@ router.get(
   decodeProductNumberController,
 );
 
+// Before "/:id", or "batch" would be read as a product id.
+router.get("/batch", getProductsByIds);
 router.get("/:id", getProductById);
+router.get("/:id/related", getRelatedProducts);
 router.get("/:id/admin", authMiddleware, adminMiddleware, perm, getProductByIdAdmin);
 // Reuses emailTriggerLimiter (see its own header comment) -- this stores
 // an alert for a FUTURE back-in-stock email rather than sending one

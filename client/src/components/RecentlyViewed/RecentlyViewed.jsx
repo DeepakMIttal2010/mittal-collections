@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 
-import { getProductById } from "../../services/productService";
+import { getProductsByIds } from "../../services/productService";
 import { getRecentlyViewed } from "../../utils/recentlyViewed";
 import ProductCard from "../ProductCard/ProductCard";
 import { useLanguage } from "../../context/LanguageContext";
@@ -23,13 +23,11 @@ function RecentlyViewed({ excludeId, listId }) {
         return;
       }
 
-      const responses = await Promise.all(ids.map((id) => getProductById(id)));
+      // One call for all of them (PDP audit PR-1), in the remembered
+      // order; the server skips hidden, offline and deleted products.
+      const res = await getProductsByIds(ids);
 
-      const found = responses
-        .filter((r) => r.success && r.product?.isActive)
-        .map((r) => r.product);
-
-      setProducts(found);
+      setProducts(res.products.filter((p) => p?.isActive));
       setLoading(false);
     };
 
