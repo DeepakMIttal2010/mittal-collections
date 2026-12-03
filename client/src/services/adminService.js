@@ -307,6 +307,41 @@ export const getSalesDetails = async ({
   }
 };
 
+// SC-3b: the records behind the traffic sections. `filters` names the row
+// (step / path / device / country+region+city, or query [+ zero]).
+export const getTrafficDetails = async ({
+  metric,
+  startDate,
+  endDate,
+  page = 1,
+  limit = 25,
+  order = "desc",
+  filters = {},
+  exportAll = false,
+} = {}) => {
+  try {
+    const params = new URLSearchParams({ metric, page, limit, order });
+    if (startDate && endDate) {
+      params.set("startDate", startDate);
+      params.set("endDate", endDate);
+    }
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== "") params.set(key, value);
+    }
+    if (exportAll) params.set("export", "1");
+
+    const response = await fetch(`${API_BASE_URL}/admin/reports/traffic-details?${params}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Get Traffic Details Error:", error);
+
+    return { success: false, message: "Unable to load the details" };
+  }
+};
+
 export const getGoogleReportsData = async (days = 28) => {
   try {
     const response = await fetch(

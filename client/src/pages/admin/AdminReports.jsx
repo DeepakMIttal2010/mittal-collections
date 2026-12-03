@@ -36,6 +36,7 @@ import SitePathLink from "../../components/admin/SitePathLink";
 import { loyaltyDetailProps } from "../../components/admin/loyaltyDetailConfig";
 import DetailListModal from "../../components/admin/DetailListModal";
 import { salesDetailProps } from "../../components/admin/salesDetailConfig";
+import { trafficDetailProps, TRAFFIC_NONE } from "../../components/admin/trafficDetailConfig";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
@@ -198,13 +199,15 @@ function OrdersByStatus({ data, onSelect }) {
   );
 }
 
-function ConversionFunnel({ funnel }) {
+// onSelect (SC-3b): each stage opens its list (step key; "orders" = the
+// Orders placed list).
+function ConversionFunnel({ funnel, onSelect }) {
   const stages = [
-    { label: "Website Visitors", value: funnel.visitors },
-    { label: "Viewed a Product", value: funnel.productViewers },
-    { label: "Viewed Cart", value: funnel.cartViewers },
-    { label: "Reached Checkout", value: funnel.checkoutViewers },
-    { label: "Placed an Order", value: funnel.ordersPlaced },
+    { key: "visitors", label: "Website Visitors", value: funnel.visitors },
+    { key: "product", label: "Viewed a Product", value: funnel.productViewers },
+    { key: "cart", label: "Viewed Cart", value: funnel.cartViewers },
+    { key: "checkout", label: "Reached Checkout", value: funnel.checkoutViewers },
+    { key: "orders", label: "Placed an Order", value: funnel.ordersPlaced },
   ];
 
   const max = Math.max(stages[0].value, 1);
@@ -227,8 +230,16 @@ function ConversionFunnel({ funnel }) {
             ? (((prevValue - stage.value) / prevValue) * 100).toFixed(0)
             : null;
 
+        const Row = onSelect ? "button" : "div";
+        const rowProps = onSelect
+          ? {
+              type: "button",
+              onClick: () => onSelect(stage),
+              className: "w-full text-left rounded-lg px-1 -mx-1 hover:bg-slate-50 cursor-pointer",
+            }
+          : {};
         return (
-          <div key={stage.label}>
+          <Row key={stage.label} {...rowProps}>
             <div className="flex items-center justify-between text-sm mb-1">
               <span className="font-medium text-slate-700">
                 {stage.label}
@@ -248,7 +259,7 @@ function ConversionFunnel({ funnel }) {
                 style={{ width: `${widthPct}%` }}
               />
             </div>
-          </div>
+          </Row>
         );
       })}
 
@@ -276,8 +287,11 @@ function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, link
   return (
     <div className="flex flex-col gap-3">
       {items.map((item, index) => {
-        const Row = onSelect ? "button" : "div";
-        const rowProps = onSelect
+        // A row whose label is a link (SC-3b, Most Visited Pages) can't itself
+        // be a button, so only its value opens the list there.
+        const rowClickable = onSelect && !linkLabel;
+        const Row = rowClickable ? "button" : "div";
+        const rowProps = rowClickable
           ? {
               type: "button",
               onClick: () => onSelect(item),
@@ -291,12 +305,22 @@ function RankedBarList({ items, labelKey, valueKey, formatValue, emptyText, link
               <SitePathLink path={item[labelKey]} className="font-medium truncate pr-2" />
             ) : (
               <span className="font-medium text-slate-700 truncate pr-2">
-                {item[labelKey]}
+                {item[labelKey] ?? "Not recorded"}
               </span>
             )}
-            <span className="text-slate-500 shrink-0">
-              {formatValue(item[valueKey], item)}
-            </span>
+            {onSelect && linkLabel ? (
+              <button
+                type="button"
+                onClick={() => onSelect(item)}
+                className="text-blue-700 hover:underline shrink-0"
+              >
+                {formatValue(item[valueKey], item)}
+              </button>
+            ) : (
+              <span className="text-slate-500 shrink-0">
+                {formatValue(item[valueKey], item)}
+              </span>
+            )}
           </div>
           <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
@@ -1169,7 +1193,9 @@ function AdminReports() {
   // SC-1: which Loyalty & Referral tile's detail list is open, if any.
   const [loyaltyDetail, setLoyaltyDetail] = useState(null); // { metric, title, range }
   // SC-2: Revenue / Orders / AOV detail list, if open.
-  const [salesDetail, setSalesDetail] = useState(null); // { kind, range }
+  const [salesDetail, setSalesDetail] = useState(null);
+  // SC-3b: traffic section list (funnel / pages / devices / locations / searches), if open.
+  const [trafficDetail, setTrafficDetail] = useState(null); // { kind, options, range } // { kind, range }
 
   // Clicking "7 days" then immediately "90 days" fires two overlapping
   // requests — without a stale-response guard, whichever happens to
@@ -1301,6 +1327,11 @@ function AdminReports() {
   // SC-2: kind = "revenue" | "orders" | "aov", on the page's IST days.
   // SC-3a: options = { status } for a status row, { productId | categoryId,
   // title } for a product / category row.
+  // SC-3b: kind = "visits" | "searches"; see trafficDetailConfig for options.
+  const openTrafficDetail = (kind, options) => {
+    setTrafficDetail({ kind, options, range: pageRange() });
+  };
+
   const openSalesDetail = (kind, options = {}) => {
     setSalesDetail({ kind, options, range: pageRange() });
   };
@@ -1753,7 +1784,14 @@ function AdminReports() {
         <h3 className="font-semibold text-slate-800 mb-4">
           Conversion Funnel — {rangeLabel}
         </h3>
-        <ConversionFunnel funnel={report.funnel} />
+        <ConversionFunnel
+          funnel={report.funnel}
+          onSelect={(stage) =>
+            stage.key === "orders"
+              ? openSalesDetail("orders")
+              : openTrafficDetail("visits", { filters: { step: stage.key }, title: stage.label })
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -1772,9 +1810,11 @@ function AdminReports() {
           ) : (
             <div className="flex flex-col gap-2">
               {report.search.topSearches.map((s) => (
-                <div
+                <button
+                  type="button"
                   key={s.query}
-                  className="flex items-center justify-between text-sm border-b border-slate-50 pb-2"
+                  onClick={() => openTrafficDetail("searches", { query: s.query, title: `Searches — "${s.query}"` })}
+                  className="w-full text-left flex items-center justify-between text-sm border-b border-slate-50 pb-2 hover:bg-slate-50 cursor-pointer"
                 >
                   <span className="font-medium text-slate-700">
                     {s.query}
@@ -1782,7 +1822,7 @@ function AdminReports() {
                   <span className="text-slate-500">
                     {s.count} searches · {s.avgResults} avg results
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -1803,13 +1843,17 @@ function AdminReports() {
           ) : (
             <div className="flex flex-col gap-2">
               {report.search.zeroResultSearches.map((s) => (
-                <div
+                <button
+                  type="button"
                   key={s.query}
-                  className="flex items-center justify-between text-sm border-b border-slate-50 pb-2"
+                  onClick={() =>
+                    openTrafficDetail("searches", { query: s.query, zero: true, title: `Zero-result searches — "${s.query}"` })
+                  }
+                  className="w-full text-left flex items-center justify-between text-sm border-b border-slate-50 pb-2 hover:bg-slate-50 cursor-pointer"
                 >
                   <span className="font-medium text-red-700">{s.query}</span>
                   <span className="text-slate-500">{s.count}×</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -1990,6 +2034,7 @@ function AdminReports() {
           </p>
           <RankedBarList
             items={report.topPages}
+            onSelect={(p) => openTrafficDetail("visits", { filters: { path: p._id }, title: p._id })}
             labelKey="_id"
             valueKey="visits"
             formatValue={(v) => `${formatNumber(v)} visits`}
@@ -2003,6 +2048,12 @@ function AdminReports() {
           </h3>
           <RankedBarList
             items={report.deviceBreakdown}
+            onSelect={(d) =>
+              openTrafficDetail("visits", {
+                filters: { device: d._id ?? TRAFFIC_NONE },
+                title: `Visits — ${d._id || "device not recorded"}`,
+              })
+            }
             labelKey="_id"
             valueKey="count"
             formatValue={(v) => `${formatNumber(v)} visits`}
@@ -2263,7 +2314,28 @@ function AdminReports() {
               <tbody className="divide-y divide-slate-100">
                 {report.locationBreakdown.map((loc, index) => (
                   <tr key={index}>
-                    <td className="px-4 py-2.5 text-slate-700">{loc.city}</td>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      {loc.key ? (
+                        <button
+                          type="button"
+                          className="text-blue-700 hover:underline text-left"
+                          onClick={() =>
+                            openTrafficDetail("visits", {
+                              filters: {
+                                country: loc.key.country ?? TRAFFIC_NONE,
+                                region: loc.key.region ?? TRAFFIC_NONE,
+                                city: loc.key.city ?? TRAFFIC_NONE,
+                              },
+                              title: `Visits — ${loc.city}, ${loc.region}`,
+                            })
+                          }
+                        >
+                          {loc.city}
+                        </button>
+                      ) : (
+                        loc.city
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-slate-700">
                       {loc.region}
                     </td>
@@ -2298,6 +2370,14 @@ function AdminReports() {
         <AbandonedCartsModal onClose={() => setShowAbandonedCarts(false)} />
       )}
 
+      {trafficDetail && (
+        <DetailListModal
+          key={`traffic:${JSON.stringify(trafficDetail.options)}`}
+          {...trafficDetailProps(trafficDetail.kind, trafficDetail.options)}
+          initialRange={trafficDetail.range}
+          onClose={() => setTrafficDetail(null)}
+        />
+      )}
       {salesDetail && (
         <DetailListModal
           key={`${salesDetail.kind}:${JSON.stringify(salesDetail.options)}`}
