@@ -291,8 +291,11 @@ function ProductDetails() {
                 ? matchedRule.categoryB
                 : matchedRule.categoryA;
 
+            // Only 8 are shown: ask for 8 instead of the whole partner
+            // category (Bedsheets alone is 64 cards, 484 KB).
             const bundleRes = await getProductsByCategory(
               partnerCategory._id,
+              { limit: 8 },
             );
 
             if (cancelled) return;
