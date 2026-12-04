@@ -45,9 +45,14 @@ const MAX_REVIEW_IMAGES = 3;
 // Must match REVIEW_CONTENT_MAX_LENGTH in server/models/Review.js.
 const MAX_REVIEW_LENGTH = 2000;
 
-function ProductReviews({ productId }) {
+// onLoaded({ averageRating, totalReviews }): the product page shows the
+// rating under the title from this one fetch instead of fetching the same
+// reviews a second time (PDP audit PR-2).
+function ProductReviews({ productId, onLoaded }) {
   const { isLoggedIn } = useAuth();
   const { t, language } = useLanguage();
+  // A slow answer for the previous product must not overwrite this one.
+  const latestProductId = useRef(productId);
 
   const [reviews, setReviews] = useState([]);
   const [totalReviews, setTotalReviews] = useState(0);
@@ -80,17 +85,30 @@ function ProductReviews({ productId }) {
 
     const response = await getProductReviews(productId);
 
+    if (latestProductId.current !== productId) return;
+
     if (response.success) {
       setReviews(response.reviews);
       setTotalReviews(response.totalReviews);
       setAverageRating(response.averageRating);
+      onLoaded?.({
+        averageRating: response.averageRating,
+        totalReviews: response.totalReviews,
+      });
     }
 
     setLoading(false);
   };
 
   useEffect(() => {
+    latestProductId.current = productId;
     loadReviews();
+    // On unmount or product change, a still-pending answer must not reach
+    // the page: the page resets its rating/FAQ for the new product, and a
+    // late answer for the old one would put them back.
+    return () => {
+      latestProductId.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 
