@@ -340,10 +340,14 @@ export const getProductsByMaxPrice = async (maxPrice, { page } = {}) => {
 // ==========================
 // Get Products By Category
 // ==========================
-export const getProductsByCategory = async (categoryId, { page } = {}) => {
+// limit (optional): the server keeps the first N after its usual sort, so
+// the cards and their order are the same as the first N of the full list.
+// Without it the whole category is returned, as before.
+export const getProductsByCategory = async (categoryId, { page, limit } = {}) => {
   try {
     const params = new URLSearchParams({ category: categoryId });
     if (page) params.set("page", page);
+    if (limit) params.set("limit", limit);
 
     const response = await fetch(`${API_BASE_URL}/products?${params}`);
 
