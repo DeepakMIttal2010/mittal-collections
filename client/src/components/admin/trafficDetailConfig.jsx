@@ -61,7 +61,8 @@ export const trafficDetailProps = (kind, options = {}) => {
   }
   return {
     title: options.title,
-    load: (query) => getTrafficDetails({ metric: "visits", ...query, filters: options.filters || {} }),
+    // traffic: the Reports page switch ("all" | "human") when the list was opened.
+    load: (query) => getTrafficDetails({ metric: "visits", ...query, filters: options.filters || {}, traffic: options.traffic }),
     columns: visitColumns,
     searchable: false,
     sortOptions: SORTS,
