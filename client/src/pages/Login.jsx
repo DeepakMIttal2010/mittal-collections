@@ -6,6 +6,7 @@ import { loginUser } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import PasswordInput from "../components/PasswordInput";
 import CompleteMobileModal from "../components/CompleteMobileModal";
 import Seo from "../components/Seo";
 
@@ -104,20 +105,26 @@ function Login() {
             type="email"
             name="email"
             placeholder={t("Email", "ईमेल")}
+            aria-label={t("Email", "ईमेल")}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             value={formData.email}
             onChange={handleChange}
             required
-            className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-4 outline-none text-sm text-slate-800 placeholder:text-slate-500"
+            className="w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500 mb-4"
           />
 
-          <input
-            type="password"
+          <PasswordInput
             name="password"
             placeholder={t("Password", "पासवर्ड")}
+            aria-label={t("Password", "पासवर्ड")}
+            autoComplete="current-password"
             value={formData.password}
             onChange={handleChange}
             required
-            className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-4 outline-none text-sm text-slate-800 placeholder:text-slate-500"
+            wrapperClassName="mb-4"
+            className="w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500"
           />
 
           <Link
