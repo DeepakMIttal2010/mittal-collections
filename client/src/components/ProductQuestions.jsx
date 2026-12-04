@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaQuestionCircle } from "react-icons/fa";
 
@@ -10,9 +10,15 @@ import {
 } from "../services/questionService";
 import { dateLocale } from "../utils/dateLocale";
 
-function ProductQuestions({ productId }) {
+// onLoaded(questions): the product page builds its FAQ structured data from
+// this one fetch instead of fetching the same questions a second time
+// (PDP audit PR-2). Called for an empty list too, so a previous product's
+// FAQ never stays on the next product.
+function ProductQuestions({ productId, onLoaded }) {
   const { isLoggedIn } = useAuth();
   const { t, language } = useLanguage();
+  // A slow answer for the previous product must not overwrite this one.
+  const latestProductId = useRef(productId);
 
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,13 +32,25 @@ function ProductQuestions({ productId }) {
 
     const response = await getProductQuestions(productId);
 
-    if (response.success) setQuestions(response.questions);
+    if (latestProductId.current !== productId) return;
+
+    if (response.success) {
+      setQuestions(response.questions);
+      onLoaded?.(response.questions);
+    }
 
     setLoading(false);
   };
 
   useEffect(() => {
+    latestProductId.current = productId;
     loadQuestions();
+    // On unmount or product change, a still-pending answer must not reach
+    // the page: the page resets its rating/FAQ for the new product, and a
+    // late answer for the old one would put them back.
+    return () => {
+      latestProductId.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 

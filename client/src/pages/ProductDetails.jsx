@@ -10,7 +10,6 @@ import { buildBreadcrumbJsonLd } from "../utils/breadcrumbJsonLd";
 import { SITE_URL } from "../utils/siteUrl";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { subscribeStockAlert } from "../services/productService";
-import { getProductQuestions } from "../services/questionService";
 import { getSiteSettings } from "../services/settingsService";
 import { calculateDeliveryFee } from "../utils/shipping";
 import { toWhatsAppNumber } from "../utils/whatsapp";
@@ -66,7 +65,6 @@ import ProductCard from "../components/ProductCard/ProductCard";
 import RecentlyViewed from "../components/RecentlyViewed/RecentlyViewed";
 import { addRecentlyViewed } from "../utils/recentlyViewed";
 import { getProductViewCount } from "../services/analyticsService";
-import { getProductReviews } from "../services/reviewService";
 import { getPublicRewardsInfo } from "../services/rewardsService";
 import AutoCompareTable from "../components/AutoCompareTable";
 import BuyingGuides from "../components/BuyingGuides";
@@ -105,10 +103,10 @@ function ProductDetails() {
   const [bundleCategory, setBundleCategory] = useState(null);
   const [bundleDiscountPercent, setBundleDiscountPercent] = useState(0);
   const [viewCount, setViewCount] = useState(0);
+  // Filled by <ProductReviews onLoaded>: one reviews fetch, shared (PDP-02).
   const [reviewStats, setReviewStats] = useState({
     averageRating: 0,
     totalReviews: 0,
-    reviews: [],
   });
 
   const [descExpanded, setDescExpanded] = useState(false);
@@ -177,12 +175,6 @@ function ProductDetails() {
   }, [user]);
 
   useEffect(() => {
-    getProductQuestions(id).then((response) => {
-      if (response.success) setFaqItems(response.questions);
-    });
-  }, [id]);
-
-  useEffect(() => {
     getSiteSettings().then((response) => {
       if (!response.success) return;
 
@@ -219,6 +211,12 @@ function ProductDetails() {
       setBundleProducts([]);
       setBundleCategory(null);
       setBundleDiscountPercent(0);
+      // The rating line and FAQ data come from <ProductReviews>/<ProductQuestions>
+      // (onLoaded) and are only replaced when the new product's request
+      // succeeds: without this reset a failed request left the previous
+      // product's rating and FAQ on the next product.
+      setReviewStats({ averageRating: 0, totalReviews: 0 });
+      setFaqItems([]);
 
       const response = await getProductById(id);
 
@@ -253,16 +251,6 @@ function ProductDetails() {
 
         getProductViewCount(response.product._id).then((viewRes) => {
           if (!cancelled && viewRes.success) setViewCount(viewRes.count);
-        });
-
-        getProductReviews(response.product._id).then((reviewRes) => {
-          if (!cancelled && reviewRes.success) {
-            setReviewStats({
-              averageRating: reviewRes.averageRating,
-              totalReviews: reviewRes.totalReviews,
-              reviews: reviewRes.reviews || [],
-            });
-          }
         });
 
         const initialIndex = response.product.images?.indexOf(
@@ -1657,8 +1645,11 @@ function ProductDetails() {
         isHindi={isHindi}
       />
 
-      <ProductReviews productId={id} />
-      <ProductQuestions productId={id} />
+      {/* product._id, not the route id: while the next product is loading the
+          route id is already the new one but the page still shows the old
+          product, which fetched the new reviews/questions twice. */}
+      <ProductReviews productId={product._id} onLoaded={setReviewStats} />
+      <ProductQuestions productId={product._id} onLoaded={setFaqItems} />
 
       <RecentlyViewed excludeId={id} />
 
