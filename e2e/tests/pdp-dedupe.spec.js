@@ -6,8 +6,12 @@ import { test, expect } from "@playwright/test";
 // report to the page through onLoaded; the page's rating line and FAQ
 // JSON-LD read from that.
 //
-// Run against a production build (vite preview): dev React StrictMode runs
-// every effect twice, which would hide the "exactly one call" claim.
+// Runs against the vite dev server (CI) and against a production build
+// (vite preview). Dev React StrictMode mounts every component, runs its
+// effects, cleans up and runs them again, so each component fetches twice in
+// dev and once in production: fetchesPerMount() gives the number to expect.
+// The old page-level duplicate fetch would make it 4 in dev and 2 in
+// production, so the claim "no duplicate fetch" holds in both.
 // All API calls are mocked; every non-GET is aborted.
 
 test.setTimeout(120_000);
@@ -103,6 +107,9 @@ async function setup(page, { failIds = [], holdIds = [] } = {}) {
 }
 
 const count = (calls, re) => calls.filter((c) => re.test(c)).length;
+// Call after page.goto(): the dev server serves /@vite/client, a build does not.
+const fetchesPerMount = (page) =>
+  page.evaluate(() => (document.querySelector('script[src*="/@vite/client"]') ? 2 : 1));
 const jsonLdTypes = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join("\n"),
@@ -115,8 +122,9 @@ test("PR2-E1 reviews and questions are each fetched exactly once", async ({ page
   await expect(page.getByText("Is it machine washable?").first()).toBeVisible();
   // Nothing more is requested once the page is idle, then count.
   await page.waitForLoadState("networkidle");
-  expect(count(calls, /^\/api\/reviews\/product\/p1$/)).toBe(1);
-  expect(count(calls, /^\/api\/questions\/product\/p1$/)).toBe(1);
+  const n = await fetchesPerMount(page);
+  expect(count(calls, /^\/api\/reviews\/product\/p1$/)).toBe(n);
+  expect(count(calls, /^\/api\/questions\/product\/p1$/)).toBe(n);
 });
 
 test("PR2-E2 the rating line under the title still shows the reviews' average and count", async ({ page }) => {
@@ -141,9 +149,10 @@ test("PR2-E4 product A to product B: one fetch each, and B shows its own rating"
   await expect(page.getByText("3.0 (1)")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("4.5 (2)")).toHaveCount(0);
   await page.waitForLoadState("networkidle");
+  const n = await fetchesPerMount(page);
   for (const id of ["p1", "p3"]) {
-    expect(count(calls, new RegExp(`^/api/reviews/product/${id}$`))).toBe(1);
-    expect(count(calls, new RegExp(`^/api/questions/product/${id}$`))).toBe(1);
+    expect(count(calls, new RegExp(`^/api/reviews/product/${id}$`))).toBe(n);
+    expect(count(calls, new RegExp(`^/api/questions/product/${id}$`))).toBe(n);
   }
   // B has no questions: A's FAQ must not leak onto B's structured data.
   await expect.poll(async () => await jsonLdTypes(page)).not.toContain("Is it machine washable?");
@@ -168,20 +177,24 @@ test("PR2-E5 product A to product B when B's reviews and questions FAIL: nothing
 test("PR2-E6 A's slow answers arriving after B is open (and B failed) leave nothing of A on B", async ({ page }) => {
   const calls = await setup(page, { failIds: ["p3"], holdIds: ["p1"] });
   await page.goto("/product/p1/test-bedsheet-1");
-  // A's reviews and questions are requested but held (slow network).
-  await expect.poll(() => count(calls, /^\/api\/reviews\/product\/p1$/)).toBe(1);
-  await expect.poll(() => count(calls, /^\/api\/questions\/product\/p1$/)).toBe(1);
+  const n = await fetchesPerMount(page);
+  // A's reviews and questions are requested but held (slow network): n each
+  // (2 each in dev StrictMode, so 4 held requests there).
+  await expect.poll(() => count(calls, /^\/api\/reviews\/product\/p1$/)).toBe(n);
+  await expect.poll(() => count(calls, /^\/api\/questions\/product\/p1$/)).toBe(n);
   const related = page.locator("div.mt-16", { has: page.getByText("You may also like") });
   await related.getByText("Test Bedsheet 3").first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Test Bedsheet 3" })).toBeVisible({ timeout: 60_000 });
   // B is open and both of its requests have been answered (with errors).
   await expect.poll(() => count(calls, /^\/api\/reviews\/product\/p3$/)).toBeGreaterThan(0);
   await expect.poll(() => count(calls, /^\/api\/questions\/product\/p3$/)).toBeGreaterThan(0);
-  // Only now do A's slow answers arrive.
-  const aReviews = page.waitForResponse((r) => /\/api\/reviews\/product\/p1$/.test(new URL(r.url()).pathname));
-  const aQuestions = page.waitForResponse((r) => /\/api\/questions\/product\/p1$/.test(new URL(r.url()).pathname));
+  // Only now do ALL of A's held answers arrive; wait for every one of them.
+  let aAnswered = 0;
+  page.on("response", (r) => {
+    if (/\/api\/(reviews|questions)\/product\/p1$/.test(new URL(r.url()).pathname)) aAnswered++;
+  });
   calls.release();
-  await Promise.all([aReviews, aQuestions]);
+  await expect.poll(() => aAnswered).toBe(2 * n);
   // Let React commit whatever those answers set.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(page.getByText("4.5 (2)")).toHaveCount(0);
