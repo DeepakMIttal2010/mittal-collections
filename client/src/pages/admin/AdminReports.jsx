@@ -543,7 +543,27 @@ const VISIT_LOG_TITLES = {
 // verify it instead of trusting the aggregate (round-tripped through
 // getVisitLog's `view` param, which classifies new/returning/unique
 // identically to how the tile's own number was computed).
-function VisitLogModal({ view, days, customRange, onClose }) {
+// Traffic quality switch (owner decision 2026-12-03). The rule itself lives
+// in server/utils/trafficQuality.js; this is only its wording.
+const LIKELY_AUTOMATED_RULE =
+  "Likely automated: a visit from outside India, on a desktop browser, with no city recorded. Suspected, not proven.";
+const TRAFFIC_OPTIONS = [
+  { value: "all", label: "All traffic", title: "Every recorded visit" },
+  { value: "human", label: "Exclude likely automated", title: LIKELY_AUTOMATED_RULE },
+];
+
+// The other side of the switch under a visits/visitors tile.
+const trafficNote = (quality, kind) => {
+  if (!quality) return null;
+  if (quality.mode === "human") {
+    const n = kind === "Visits" ? quality.allVisits : quality.allVisitors;
+    return `${formatNumber(n)} including likely automated`;
+  }
+  const n = kind === "Visits" ? quality.humanVisits : quality.humanVisitors;
+  return `${formatNumber(n)} excluding likely automated`;
+};
+
+function VisitLogModal({ view, days, customRange, traffic, onClose }) {
   const [visits, setVisits] = useState([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
@@ -563,6 +583,7 @@ function VisitLogModal({ view, days, customRange, onClose }) {
         page,
         limit,
         q,
+        traffic,
         ...(customRange
           ? { startDate: customRange.startDate, endDate: customRange.endDate }
           : { days }),
@@ -578,7 +599,7 @@ function VisitLogModal({ view, days, customRange, onClose }) {
     };
 
     load();
-  }, [view, page, q, days, customRange]);
+  }, [view, page, q, days, customRange, traffic]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -604,6 +625,7 @@ function VisitLogModal({ view, days, customRange, onClose }) {
       view,
       page: 1,
       limit: 100000,
+      traffic,
       ...(customRange
         ? { startDate: customRange.startDate, endDate: customRange.endDate }
         : { days }),
@@ -1117,6 +1139,9 @@ function AdminReports() {
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(30);
   const [customRange, setCustomRange] = useState(null); // { startDate, endDate } | null
+  // "all" or "human": leave likely-automated visits out of the visit-based
+  // numbers and the lists behind them (server/utils/trafficQuality.js).
+  const [trafficMode, setTrafficMode] = useState("all");
   const [showCustomPicker, setShowCustomPicker] = useState(false);
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState(todayISO());
@@ -1209,7 +1234,7 @@ function AdminReports() {
       setLoading(true);
 
       const response = await getReportsData(
-        customRange ? customRange : { days },
+        customRange ? { ...customRange, traffic: trafficMode } : { days, traffic: trafficMode },
       );
 
       if (cancelled) return;
@@ -1226,7 +1251,7 @@ function AdminReports() {
     return () => {
       cancelled = true;
     };
-  }, [days, customRange]);
+  }, [days, customRange, trafficMode]);
 
   useEffect(() => {
     // Google Analytics / Search Console only support the preset day
@@ -1329,7 +1354,7 @@ function AdminReports() {
   // title } for a product / category row.
   // SC-3b: kind = "visits" | "searches"; see trafficDetailConfig for options.
   const openTrafficDetail = (kind, options) => {
-    setTrafficDetail({ kind, options, range: pageRange() });
+    setTrafficDetail({ kind, options: { ...options, traffic: trafficMode }, range: pageRange() });
   };
 
   const openSalesDetail = (kind, options = {}) => {
@@ -1362,6 +1387,7 @@ function AdminReports() {
     const blocks = [];
 
     blocks.push(`Mittal Collections Report — ${rangeLabel}`);
+    blocks.push(`Traffic: ${TRAFFIC_OPTIONS.find((o) => o.value === trafficMode).label}`);
     blocks.push("");
 
     blocks.push("Summary");
@@ -1382,6 +1408,11 @@ function AdminReports() {
           "Unique Visitors": summary.uniqueVisitors,
           "New Visitors": summary.newVisitors,
           "Returning Visitors": summary.returningVisitors,
+          "Likely Automated Visits": report.trafficQuality?.likelyAutomatedVisits ?? "",
+          "Visits excluding likely automated": report.trafficQuality?.humanVisits ?? "",
+          "Visitors excluding likely automated": report.trafficQuality?.humanVisitors ?? "",
+          "Visits including likely automated": report.trafficQuality?.allVisits ?? "",
+          "Visitors including likely automated": report.trafficQuality?.allVisitors ?? "",
           "Revenue Growth %": report.growth?.revenue?.toFixed(1) ?? "",
           "Orders Growth %": report.growth?.orders?.toFixed(1) ?? "",
           "Currently Abandoned Carts": report.cartAbandonment.abandonedCount,
@@ -1518,6 +1549,7 @@ function AdminReports() {
       Country: l.country,
       Visits: l.visits,
       "Unique Visitors": l.uniqueVisitors,
+      "Likely Automated Visits": l.likelyAutomatedVisits ?? 0,
     }));
 
     const blob = new Blob([blocks.join("\n")], {
@@ -1556,6 +1588,22 @@ function AdminReports() {
         </div>
 
         <div className="relative flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-1">
+            {TRAFFIC_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={trafficMode === opt.value}
+                title={opt.title}
+                onClick={() => setTrafficMode(opt.value)}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                  trafficMode === opt.value ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg p-1">
             {RANGE_OPTIONS.map((opt) => (
               <button
@@ -1680,12 +1728,14 @@ function AdminReports() {
           icon={<FaEye />}
           label={`Website Visits — ${rangeLabel}`}
           value={formatNumber(summary.totalVisits)}
+          subtext={trafficNote(report.trafficQuality, "Visits")}
           onClick={() => setVisitLogView("all")}
         />
         <StatTile
           icon={<FaUserFriends />}
           label={`Unique Visitors — ${rangeLabel}`}
           value={formatNumber(summary.uniqueVisitors)}
+          subtext={trafficNote(report.trafficQuality, "Visitors")}
           onClick={() => setVisitLogView("unique")}
         />
         <StatTile
@@ -2335,6 +2385,13 @@ function AdminReports() {
                       ) : (
                         loc.city
                       )}
+                      {loc.likelyAutomatedVisits > 0 && (
+                        <span className="ml-2 inline-block rounded bg-amber-100 text-amber-800 text-xs px-1.5 py-0.5" title={LIKELY_AUTOMATED_RULE}>
+                          {loc.likelyAutomatedVisits === loc.visits
+                            ? "Likely automated"
+                            : `${formatNumber(loc.likelyAutomatedVisits)} likely automated`}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-slate-700">
                       {loc.region}
@@ -2399,6 +2456,7 @@ function AdminReports() {
           view={visitLogView}
           days={days}
           customRange={customRange}
+          traffic={trafficMode}
           onClose={() => setVisitLogView(null)}
         />
       )}

@@ -22,6 +22,7 @@ import {
 import { computeRevenue } from "../utils/revenue.js";
 import { computeSoldItems } from "../utils/soldItems.js";
 import { funnelStepMatch } from "../utils/funnelSteps.js";
+import { LIKELY_AUTOMATED_EXPR, LIKELY_AUTOMATED_MATCH, HUMAN_MATCH, parseTrafficMode, trafficMatch } from "../utils/trafficQuality.js";
 
 // Matches the customer-facing "Only X left in stock!" threshold in
 // client/src/utils/stock.js — kept in sync manually since one lives on
@@ -355,6 +356,13 @@ export const markAllNotificationsRead = async (req, res) => {
 
 export const getReportsData = async (req, res) => {
   try {
+    // Traffic quality switch: "all" (default) or "human" (likely-automated
+    // visits left out of every visit-based number; utils/trafficQuality.js).
+    const trafficMode = parseTrafficMode(req.query.traffic);
+    if (!trafficMode) {
+      return res.status(400).json({ success: false, message: "traffic must be all or human" });
+    }
+
     // Either an explicit ?startDate=&endDate= (YYYY-MM-DD) custom range,
     // or the older ?days= preset — custom range wins if both are given.
     let since;
@@ -383,6 +391,8 @@ export const getReportsData = async (req, res) => {
     }
 
     const dateRange = { $gte: since, $lte: until };
+    // Every PageVisit query in range uses this (orders and searches do not).
+    const visitMatch = { createdAt: dateRange, ...trafficMatch(trafficMode) };
 
     // Previous period of equal length immediately before `since`, used
     // to compute growth % against the currently selected range.
@@ -449,16 +459,16 @@ export const getReportsData = async (req, res) => {
 
       soldItemsPromise.then((sold) => sold.revenueByCategory),
 
-      PageVisit.countDocuments({ createdAt: dateRange }),
+      PageVisit.countDocuments(visitMatch),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         {
           $group: {
             _id: {
@@ -482,16 +492,16 @@ export const getReportsData = async (req, res) => {
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         { $group: { _id: "$path", visits: { $sum: 1 } } },
-        { $sort: { visits: -1 } },
+        { $sort: { visits: -1, _id: 1 } },
         { $limit: 8 },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         { $group: { _id: "$device", count: { $sum: 1 } } },
-        { $sort: { count: -1 } },
+        { $sort: { count: -1, _id: 1 } },
       ]),
 
       // Distinct IST days per visitor -- a visitor who came back on a
@@ -499,7 +509,7 @@ export const getReportsData = async (req, res) => {
       // seen before the range started (which alone made this always 0
       // whenever the range reached back past the first recorded visit).
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         {
           $group: {
             _id: "$visitorId",
@@ -518,19 +528,22 @@ export const getReportsData = async (req, res) => {
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: { $lt: since } } },
+        { $match: { createdAt: { $lt: since }, ...trafficMatch(trafficMode) } },
         { $group: { _id: "$visitorId" } },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange } },
+        { $match: visitMatch },
         {
           $group: {
             _id: { country: "$country", region: "$region", city: "$city" },
             visits: { $sum: 1 },
             visitors: { $addToSet: "$visitorId" },
+            likelyAutomatedVisits: { $sum: { $cond: [LIKELY_AUTOMATED_EXPR, 1, 0] } },
           },
         },
+        { $sort: { visits: -1, "_id.country": 1, "_id.region": 1, "_id.city": 1 } },
+        { $limit: 20 },
         {
           $project: {
             _id: 0,
@@ -539,10 +552,9 @@ export const getReportsData = async (req, res) => {
             city: "$_id.city",
             visits: 1,
             uniqueVisitors: { $size: "$visitors" },
+            likelyAutomatedVisits: 1,
           },
         },
-        { $sort: { visits: -1 } },
-        { $limit: 20 },
       ]),
 
       // Approximate conversion funnel — based on distinct visitors who
@@ -552,19 +564,19 @@ export const getReportsData = async (req, res) => {
       PageVisit.aggregate([
         // Step paths come from utils/funnelSteps.js (shared with the
         // drill-down lists); "product" includes Hindi pages (FN-01).
-        { $match: { createdAt: dateRange, ...funnelStepMatch("product") } },
+        { $match: { ...visitMatch, ...funnelStepMatch("product") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange, ...funnelStepMatch("cart") } },
+        { $match: { ...visitMatch, ...funnelStepMatch("cart") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
 
       PageVisit.aggregate([
-        { $match: { createdAt: dateRange, ...funnelStepMatch("checkout") } },
+        { $match: { ...visitMatch, ...funnelStepMatch("checkout") } },
         { $group: { _id: "$visitorId" } },
         { $count: "count" },
       ]),
@@ -750,10 +762,36 @@ export const getReportsData = async (req, res) => {
       city: entry.city || "Unknown",
       visits: entry.visits,
       uniqueVisitors: entry.uniqueVisitors,
+      // How many of this row's visits match the likely-automated rule
+      // (always 0 in human mode, where they are left out).
+      likelyAutomatedVisits: entry.likelyAutomatedVisits || 0,
       // SC-3b: the stored values behind the labels above (null = not
       // recorded), so a row's drill-down filters on exactly what it grouped.
       key: { country: entry.country ?? null, region: entry.region ?? null, city: entry.city ?? null },
     }));
+
+    // Both sides of the switch, whatever the mode, so the page can show the
+    // original and the adjusted numbers together. No visitor IDs leave here.
+    const distinctVisitors = (match) =>
+      PageVisit.aggregate([{ $match: match }, { $group: { _id: "$visitorId" } }, { $count: "count" }]).then((r) => r[0]?.count || 0);
+    const automatedMatch = { createdAt: dateRange, ...LIKELY_AUTOMATED_MATCH };
+    const humanMatch = { createdAt: dateRange, ...HUMAN_MATCH };
+    const [likelyAutomatedVisits, likelyAutomatedVisitors, humanVisits, humanVisitors, allVisitors] = await Promise.all([
+      PageVisit.countDocuments(automatedMatch),
+      distinctVisitors(automatedMatch),
+      PageVisit.countDocuments(humanMatch),
+      distinctVisitors(humanMatch),
+      distinctVisitors({ createdAt: dateRange }),
+    ]);
+    const trafficQuality = {
+      mode: trafficMode,
+      allVisits: likelyAutomatedVisits + humanVisits,
+      allVisitors,
+      likelyAutomatedVisits,
+      likelyAutomatedVisitors,
+      humanVisits,
+      humanVisitors,
+    };
 
     const funnel = {
       visitors: uniqueVisitors,
@@ -820,6 +858,7 @@ export const getReportsData = async (req, res) => {
       },
       growth,
       funnel,
+      trafficQuality,
       cartAbandonment,
       search: {
         totalSearches,
@@ -855,6 +894,11 @@ export const getReportsData = async (req, res) => {
 
 export const getVisitLog = async (req, res) => {
   try {
+    // Follows the Reports traffic switch so each tile's list totals its number.
+    const trafficMode = parseTrafficMode(req.query.traffic);
+    if (!trafficMode) {
+      return res.status(400).json({ success: false, message: "traffic must be all or human" });
+    }
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.max(parseInt(req.query.limit, 10) || 25, 1);
 
@@ -873,7 +917,7 @@ export const getVisitLog = async (req, res) => {
       until = istDayEnd(istTodayString());
     }
 
-    const filter = { createdAt: { $gte: since, $lte: until } };
+    const filter = { createdAt: { $gte: since, $lte: until }, ...trafficMatch(trafficMode) };
 
     // Optional free-text search across path/visitorId — lets an admin
     // verifying a suspicious-looking number jump straight to, say, one
@@ -932,7 +976,7 @@ export const getVisitLog = async (req, res) => {
             },
           ]),
           PageVisit.aggregate([
-            { $match: { createdAt: { $lt: since } } },
+            { $match: { createdAt: { $lt: since }, ...trafficMatch(trafficMode) } },
             { $group: { _id: "$visitorId" } },
           ]),
         ]);
