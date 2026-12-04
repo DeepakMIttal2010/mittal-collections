@@ -22,12 +22,15 @@ export const getDashboardData = async () => {
   }
 };
 
-export const getReportsData = async ({ days, startDate, endDate } = {}) => {
+// traffic: "all" (default, sent as nothing) or "human" -- leaves likely-
+// automated visits out of the visit-based numbers (server/utils/trafficQuality.js).
+export const getReportsData = async ({ days, startDate, endDate, traffic } = {}) => {
   try {
-    const params =
+    let params =
       startDate && endDate
         ? `startDate=${startDate}&endDate=${endDate}`
         : `days=${days || 30}`;
+    if (traffic === "human") params += "&traffic=human";
 
     const response = await fetch(`${API_BASE_URL}/admin/reports?${params}`, {
       headers: {
@@ -212,9 +215,11 @@ export const getVisitLog = async ({
   limit = 25,
   q = "",
   view = "all",
+  traffic = "all",
 } = {}) => {
   try {
     const params = new URLSearchParams({ page, limit, view });
+    if (traffic === "human") params.set("traffic", "human");
     if (startDate && endDate) {
       params.set("startDate", startDate);
       params.set("endDate", endDate);
@@ -317,10 +322,12 @@ export const getTrafficDetails = async ({
   limit = 25,
   order = "desc",
   filters = {},
+  traffic = "all",
   exportAll = false,
 } = {}) => {
   try {
     const params = new URLSearchParams({ metric, page, limit, order });
+    if (traffic === "human") params.set("traffic", "human");
     if (startDate && endDate) {
       params.set("startDate", startDate);
       params.set("endDate", endDate);

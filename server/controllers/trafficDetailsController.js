@@ -2,6 +2,7 @@ import PageVisit from "../models/PageVisit.js";
 import SearchLog from "../models/SearchLog.js";
 import { istDayStart, istDayEnd, istDaysAgoString, istTodayString } from "../utils/istDate.js";
 import { funnelStepMatch, isFunnelStep } from "../utils/funnelSteps.js";
+import { parseTrafficMode, trafficMatch } from "../utils/trafficQuality.js";
 
 // SC-3b: the records behind the Reports page's traffic sections.
 // GET /api/admin/reports/traffic-details
@@ -62,6 +63,9 @@ export const getTrafficDetails = async (req, res) => {
     if (!PAGE_SIZES.has(limit)) {
       return res.status(400).json({ success: false, message: "Rows per page must be 25, 50 or 100" });
     }
+    // Reports traffic switch (utils/trafficQuality.js); visits only.
+    const trafficMode = parseTrafficMode(req.query.traffic);
+    if (!trafficMode) return res.status(400).json({ success: false, message: "traffic must be all or human" });
     const range = parseRange(req.query);
     if (!range) return res.status(400).json({ success: false, message: "Dates must be YYYY-MM-DD" });
 
@@ -80,7 +84,7 @@ export const getTrafficDetails = async (req, res) => {
       const filter = visitsFilter(req.query);
       if (filter === "bad-step") return res.status(400).json({ success: false, message: "Unknown funnel step" });
       if (!filter) return res.status(400).json({ success: false, message: "Choose a page, device, location or funnel step" });
-      const match = { createdAt: range, ...filter };
+      const match = { createdAt: range, ...filter, ...trafficMatch(trafficMode) };
       const [docs, count, visitorsAgg] = await Promise.all([
         PageVisit.find(match).sort(sort).skip(skip).limit(take).select("createdAt path device country region city").lean(),
         PageVisit.countDocuments(match),
