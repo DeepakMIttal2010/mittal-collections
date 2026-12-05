@@ -30,6 +30,15 @@ const waitForEntries = async (count, timeoutMs = 3000) => {
   return entries;
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+// What MongoDB answers when another writer changed a document after this
+// transaction read it: WriteConflict (112), labelled TransientTransactionError.
+const transientWriteConflict = () =>
+  new mongoose.mongo.MongoServerError({
+    message: "WriteConflict (test: another writer changed this document)",
+    code: 112,
+    codeName: "WriteConflict",
+    errorLabels: ["TransientTransactionError"],
+  });
 
 const saveForm = (token, loaded, overrides = {}) =>
   request(app)
@@ -64,28 +73,25 @@ describe("PR-9b1: transaction retry", () => {
     await auditCollection().deleteMany({});
     const loaded = await Product.findById(product._id);
 
-    // First attempt: another writer sets featured=true just before the
-    // save writes, outside the transaction -> write conflict -> retry.
-    // The retry reads featured=true, so only its diff shows featured
-    // true -> false; the first attempt's diff (no featured change) must
-    // not be what gets logged.
-    const realSave = Product.prototype.save;
-    let firstAttemptError;
-    const saveSpy = vi.spyOn(Product.prototype, "save").mockImplementationOnce(async function (...args) {
+    // First attempt: another writer sets featured=true between this
+    // attempt's read and its write, and the attempt fails the way MongoDB
+    // reports that (a TransientTransactionError), so withTransaction re-runs
+    // the whole edit. The retry reads featured=true, so only its diff shows
+    // featured true -> false; the first attempt's diff (no featured change)
+    // must not be what gets logged.
+    // Deterministic on purpose (2026-12-05): the first attempt's transaction
+    // is ended BEFORE the other write, so the test never waits on a write
+    // while a transaction is still open (that wait hung CI intermittently).
+    const saveSpy = vi.spyOn(Product.prototype, "save").mockImplementationOnce(async function () {
+      const session = this.$session();
+      expect(session?.inTransaction()).toBe(true);
+      await session.abortTransaction();
       await Product.collection.updateOne({ _id: this._id }, { $set: { featured: true } });
-      try {
-        return await realSave.apply(this, args);
-      } catch (error) {
-        firstAttemptError = error;
-        throw error;
-      }
+      throw transientWriteConflict();
     });
 
     const res = await saveForm(token, loaded, { price: 250, featured: false });
     expect(res.status).toBe(200);
-    expect(firstAttemptError?.errorLabels ?? [...(firstAttemptError?.errorLabelSet ?? [])]).toContain(
-      "TransientTransactionError",
-    );
     expect(saveSpy.mock.calls.length).toBe(2);
 
     await waitForEntries(1);

@@ -5,6 +5,7 @@ import { FaArrowLeft } from "react-icons/fa";
 import { resetPassword } from "../services/authService";
 import { useLanguage } from "../context/LanguageContext";
 import Seo from "../components/Seo";
+import PasswordInput from "../components/PasswordInput";
 
 function ResetPassword() {
   const { token } = useParams();
@@ -52,22 +53,26 @@ function ResetPassword() {
         </p>
 
         <form onSubmit={handleSubmit}>
-          <input
-            type="password"
+          <PasswordInput
             placeholder={t("New Password", "नया पासवर्ड")}
+            aria-label={t("New Password", "नया पासवर्ड")}
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-4 outline-none text-sm text-slate-800 placeholder:text-slate-500"
+            wrapperClassName="mb-4"
+            className="w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500"
           />
 
-          <input
-            type="password"
+          <PasswordInput
             placeholder={t("Confirm Password", "पासवर्ड की पुष्टि करें")}
+            aria-label={t("Confirm Password", "पासवर्ड की पुष्टि करें")}
+            autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-6 outline-none text-sm text-slate-800 placeholder:text-slate-500"
+            wrapperClassName="mb-6"
+            className="w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500"
           />
 
           <button

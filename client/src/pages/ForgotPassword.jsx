@@ -54,10 +54,14 @@ function ForgotPassword() {
           <input
             type="email"
             placeholder={t("Email", "ईमेल")}
+            aria-label={t("Email", "ईमेल")}
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-6 outline-none text-sm text-slate-800 placeholder:text-slate-500"
+            className="w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500 mb-6"
           />
 
           <button
