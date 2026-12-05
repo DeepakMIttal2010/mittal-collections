@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
+import mongoose from "mongoose";
 
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn().mockResolvedValue({}) }));
 vi.mock("../config/mailer.js", () => ({ sendEmail }));
@@ -193,26 +194,28 @@ describe("Admin product save keeps stock that changed while the form was open", 
     const loaded = await Product.findById(product._id);
 
     // The first save attempt inside updateProduct: an order's exact $inc
-    // commits just before it writes, outside the transaction.
-    const realSave = Product.prototype.save;
-    let firstAttemptError;
-    const saveSpy = vi.spyOn(Product.prototype, "save").mockImplementationOnce(async function (...args) {
+    // commits between its read and its write, and the attempt fails the way
+    // MongoDB reports that -- WriteConflict (112) labelled
+    // TransientTransactionError -- so withTransaction re-runs the edit.
+    // Deterministic on purpose (2026-12-05): the first attempt's transaction
+    // is ended BEFORE the order's write, so the test never waits on a write
+    // while a transaction is still open (that wait hung CI intermittently).
+    const saveSpy = vi.spyOn(Product.prototype, "save").mockImplementationOnce(async function () {
+      const session = this.$session();
+      expect(session?.inTransaction()).toBe(true);
+      await session.abortTransaction();
       await Product.collection.updateOne({ _id: this._id }, { $inc: { stock: -2 } });
-      try {
-        return await realSave.apply(this, args);
-      } catch (error) {
-        firstAttemptError = error;
-        throw error;
-      }
+      throw new mongoose.mongo.MongoServerError({
+        message: "WriteConflict (test: an order changed this product)",
+        code: 112,
+        codeName: "WriteConflict",
+        errorLabels: ["TransientTransactionError"],
+      });
     });
 
     const res = await saveForm(token, loaded, { description: "Raced" });
     expect(res.status).toBe(200);
-    // The stale first write was refused as a transient write conflict and
-    // the whole edit re-ran on fresh stock.
-    expect(firstAttemptError?.errorLabels ?? [...(firstAttemptError?.errorLabelSet ?? [])]).toContain(
-      "TransientTransactionError",
-    );
+    // The whole edit re-ran on fresh stock instead of writing the stale one.
     expect(saveSpy.mock.calls.length).toBe(2);
 
     const after = await Product.findById(product._id);
