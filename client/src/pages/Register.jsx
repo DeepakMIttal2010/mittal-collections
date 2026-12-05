@@ -7,6 +7,7 @@ import { subscribeToNewsletter } from "../services/newsletterService";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import PasswordInput from "../components/PasswordInput";
 import CompleteMobileModal from "../components/CompleteMobileModal";
 import Seo from "../components/Seo";
 
@@ -142,8 +143,10 @@ function Register() {
     setResending(false);
   };
 
-  const inputClass =
-    "w-full bg-slate-100 rounded-lg px-5 py-4 mb-4 outline-none text-sm text-slate-800 placeholder:text-slate-500";
+  // 16px on a phone (iOS Safari zooms below 16px), 14px from md up as before.
+  const inputBox =
+    "w-full bg-slate-100 rounded-lg px-5 py-4 outline-none text-base md:text-sm text-slate-800 placeholder:text-slate-500";
+  const inputClass = `${inputBox} mb-4`;
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center py-16 px-4">
@@ -170,6 +173,8 @@ function Register() {
               type="text"
               inputMode="numeric"
               placeholder={t("Enter 6-digit code", "6 अंकों का कोड दर्ज करें")}
+              aria-label={t("Enter 6-digit code", "6 अंकों का कोड दर्ज करें")}
+              autoComplete="one-time-code"
               value={otp}
               onChange={(e) =>
                 setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
@@ -177,7 +182,7 @@ function Register() {
               maxLength={6}
               required
               autoFocus
-              className={`${inputClass} text-center text-lg tracking-[0.5em]`}
+              className="w-full bg-slate-100 rounded-lg px-5 py-4 mb-4 outline-none text-slate-800 placeholder:text-slate-500 text-center text-lg tracking-[0.5em]"
             />
 
             <button
@@ -225,6 +230,8 @@ function Register() {
                 type="text"
                 name="name"
                 placeholder={t("Full Name", "पूरा नाम")}
+                aria-label={t("Full Name", "पूरा नाम")}
+                autoComplete="name"
                 value={formData.name}
                 onChange={handleChange}
                 required
@@ -235,6 +242,10 @@ function Register() {
                 type="email"
                 name="email"
                 placeholder={t("Email", "ईमेल")}
+                aria-label={t("Email", "ईमेल")}
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -245,6 +256,8 @@ function Register() {
                 type="tel"
                 name="mobile"
                 placeholder={t("Mobile Number", "मोबाइल नंबर")}
+                aria-label={t("Mobile Number", "मोबाइल नंबर")}
+                autoComplete="tel-national"
                 value={formData.mobile}
                 onChange={handleChange}
                 maxLength={10}
@@ -253,31 +266,37 @@ function Register() {
                 className={inputClass}
               />
 
-              <input
-                type="password"
+              <PasswordInput
                 name="password"
                 placeholder={t("Password (min. 6 characters)", "पासवर्ड (कम से कम 6 अक्षर)")}
+                aria-label={t("Password (min. 6 characters)", "पासवर्ड (कम से कम 6 अक्षर)")}
+                autoComplete="new-password"
                 value={formData.password}
                 onChange={handleChange}
                 minLength={6}
                 required
-                className={inputClass}
+                wrapperClassName="mb-4"
+                className={inputBox}
               />
 
-              <input
-                type="password"
+              <PasswordInput
                 name="confirmPassword"
                 placeholder={t("Confirm Password", "पासवर्ड की पुष्टि करें")}
+                aria-label={t("Confirm Password", "पासवर्ड की पुष्टि करें")}
+                autoComplete="new-password"
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 required
-                className={inputClass}
+                wrapperClassName="mb-4"
+                className={inputBox}
               />
 
               <input
                 type="text"
                 name="referralCode"
                 placeholder={t("Referral Code (optional)", "रेफरल कोड (वैकल्पिक)")}
+                aria-label={t("Referral Code (optional)", "रेफरल कोड (वैकल्पिक)")}
+                autoComplete="off"
                 value={formData.referralCode}
                 onChange={(e) =>
                   setFormData({
