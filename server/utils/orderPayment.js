@@ -349,6 +349,7 @@ export const sendPaymentReviewAlert = async (orderId, { followUp = false } = {})
         .join(", ");
 
       await sendEmail({
+        meta: { type: "admin_payment_review", orderId: order._id },
         to,
         subject: `${followUp ? "Still needs review" : "Action needed"}: ${label} — order ${order._id}`,
         html: `
@@ -437,6 +438,7 @@ export const sendPaymentNotice = ({ orderId, notice, filter, expiresAt, notify }
       const link = copy.link || `${process.env.CLIENT_URL}/my-orders/${order._id}`;
 
       await sendEmail({
+        meta: { type: "payment_reminder", userId: order.user?._id ?? order.user, orderId: order._id },
         to: customer.email,
         subject: copy.subject,
         html: `

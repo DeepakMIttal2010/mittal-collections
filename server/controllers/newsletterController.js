@@ -230,7 +230,7 @@ export const sendCampaign = async (req, res) => {
         const unsubscribeUrl = `${process.env.CLIENT_URL}/newsletter/unsubscribe?email=${encodeURIComponent(subscriber.email)}&token=${createUnsubscribeToken(subscriber.email)}`;
         const htmlWithFooter = `${html}<p style="margin-top:32px;font-size:12px;color:#94a3b8;">You're receiving this because you subscribed to Mittal Collections updates. <a href="${unsubscribeUrl}" style="color:#94a3b8;">Unsubscribe</a></p>`;
 
-        await sendEmail({ to: subscriber.email, subject, html: htmlWithFooter });
+        await sendEmail({ meta: { type: "newsletter" }, to: subscriber.email, subject, html: htmlWithFooter });
         sent += 1;
       } catch (error) {
         console.error(`Newsletter send failed for ${subscriber.email}:`, error);

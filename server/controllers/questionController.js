@@ -43,6 +43,7 @@ const notifyAdmin = async (question, productName) => {
     }
 
     await sendEmail({
+      meta: { type: "admin_question_new" },
       to: settings.email,
       subject: `New product question: ${productName}`,
       html: `
@@ -286,6 +287,7 @@ export const answerQuestion = async (req, res) => {
       // easy to miss if the customer isn't actively browsing the site.
       if (question.user.email) {
         sendEmail({
+          meta: { type: "question_answer", userId: question.user?._id ?? question.user },
           to: question.user.email,
           subject: title,
           html: `

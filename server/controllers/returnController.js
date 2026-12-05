@@ -21,6 +21,7 @@ const notifyAdmin = async (returnRequest) => {
     if (!settings?.email) return;
 
     await sendEmail({
+      meta: { type: "admin_return_new", orderId: returnRequest.order?._id ?? returnRequest.order },
       to: settings.email,
       subject: `New return request: ${returnRequest.productName}`,
       html: `
@@ -54,6 +55,7 @@ const notifyCustomer = async (returnRequest, customerEmail) => {
     const refundText =
       returnRequest.status === "Refunded" ? await refundTextFor(returnRequest) : "";
     await sendEmail({
+      meta: { type: "return_status", userId: returnRequest.user?._id ?? returnRequest.user, orderId: returnRequest.order?._id ?? returnRequest.order },
       to: customerEmail,
       subject: `Your return request is now "${returnRequest.status}"`,
       html: `

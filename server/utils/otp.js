@@ -41,6 +41,7 @@ export const createAndSendOtp = async ({
   const isHindi = language === "hi";
 
   await sendEmail({
+    meta: { type: "otp" },
     to: target,
     bcc,
     subject: isHindi

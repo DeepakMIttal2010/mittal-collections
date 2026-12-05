@@ -29,6 +29,7 @@ const notifyAdminOtpSent = async (email) => {
   if (!adminEmail) return;
 
   await sendEmail({
+    meta: { type: "admin_otp_alert" },
     to: adminEmail,
     subject: "Registration code email sent",
     html: `
@@ -215,6 +216,7 @@ export const verifyRegisterOtp = async (req, res) => {
 
     try {
       await sendEmail({
+        meta: { type: "welcome", userId: user._id },
         to: user.email,
         // Lets the admin confirm registration emails are actually going
         // out (undelivered welcome emails were otherwise invisible —
@@ -452,6 +454,7 @@ export const googleAuth = async (req, res) => {
 
         try {
           await sendEmail({
+            meta: { type: "welcome", userId: user._id },
             to: user.email,
             bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
             subject: "Welcome to Mittal Collections!",
@@ -652,6 +655,7 @@ export const forgotPassword = async (req, res) => {
 
       try {
         await sendEmail({
+          meta: { type: "password_reset", userId: user._id },
           to: user.email,
           subject: isHindi
             ? "अपना Mittal Collections पासवर्ड रीसेट करें"
@@ -747,6 +751,7 @@ export const resetPassword = async (req, res) => {
 
       try {
         await sendEmail({
+          meta: { type: "password_changed", userId: user._id },
           to: user.email,
           subject: isHindi
             ? "आपका Mittal Collections पासवर्ड रीसेट कर दिया गया है"
@@ -839,6 +844,7 @@ export const changePassword = async (req, res) => {
 
       try {
         await sendEmail({
+          meta: { type: "password_changed", userId: user._id },
           to: user.email,
           subject: isHindi
             ? "आपका Mittal Collections पासवर्ड बदल दिया गया है"

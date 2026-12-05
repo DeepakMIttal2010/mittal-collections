@@ -319,6 +319,7 @@ const emailCustomerAboutOrder = async (order, message) => {
   const isHindi = customer.preferredLanguage === "hi";
 
   await sendEmail({
+    meta: { type: "order_status", userId: order.user?._id ?? order.user, orderId: order._id },
     to: customer.email,
     bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
     subject: isHindi ? message.subjectHi : message.subject,
@@ -1147,6 +1148,7 @@ export const createOrder = async (req, res) => {
       const sellerBlockHtml = await loadSellerEmailBlock(isHindi);
 
       await sendEmail({
+        meta: { type: "order_confirmation", userId: req.user._id, orderId: order._id },
         to: req.user.email,
         bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
         subject: isHindi

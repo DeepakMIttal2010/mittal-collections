@@ -493,6 +493,7 @@ export const sendPriceDropAlerts = async (req, res) => {
 
       try {
         await sendEmail({
+          meta: { type: "price_drop", userId: user._id },
           to: user.email,
           subject: `Price drop: ${product.name} is now ₹${product.price}`,
           html: `
