@@ -110,7 +110,9 @@ test.describe("Communication History: Email Log tab", () => {
       .poll(() => mailLogCalls(calls).some((u) => u.searchParams.get("status") === "skipped" && u.searchParams.get("customer") === "asha"))
       .toBe(true);
 
-    const limits = await page.getByLabel("Rows per page").locator("option").allTextContents();
+    // (read through the select itself: chaining .locator("option") from a label
+    // locator crashes the page in Playwright's Firefox)
+    const limits = await page.getByLabel("Rows per page").evaluate((el) => Array.from(el.options, (o) => o.textContent));
     expect(limits).toEqual(["25", "50", "100"]);
 
     // The file needs the login header, so Export CSV is a button that fetches it.
