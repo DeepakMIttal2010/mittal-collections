@@ -27,6 +27,7 @@ import LoyaltySettings from "../models/LoyaltySettings.js";
 import LoyaltyTransaction from "../models/LoyaltyTransaction.js";
 import LoyaltyLot from "../models/LoyaltyLot.js";
 import { sendEmail } from "../config/mailer.js";
+import { logMailSkip } from "./mailLog.js";
 import { notifyUser } from "./notify.js";
 import { escapeHtml } from "./escapeHtml.js";
 import { withOptionalTransaction } from "./orderTransactions.js";
@@ -1168,6 +1169,9 @@ export const expireDueLots = async ({ now = new Date() } = {}) => {
           You have ${user.loyaltyPoints} points left to use.</p>
         `,
       }).catch((error) => console.error(`Points expiry email failed for ${user.email}:`, error));
+    } else {
+      // Mail Log: the customer has no address, so the expiry email could not go.
+      logMailSkip({ type: "loyalty_expiry", userId: user._id, reasonCode: "NO_EMAIL" });
     }
   }
 

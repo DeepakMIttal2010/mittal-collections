@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import MailLog from "../models/MailLog.js";
 import { MAIL_TYPES } from "./mailTypes.js";
@@ -81,6 +82,46 @@ export const logMailSend = (details) => {
       return MailLog.insertMany(records, { ordered: false });
     })
     .catch((error) => {
+      console.error("MAIL_LOG_WRITE_FAILED", { error: error?.name || "Error", code: error?.code ?? null });
+    });
+};
+
+// A1b: the same safety rules for an email that was deliberately NOT sent.
+// One "skipped" record per customer/order/notice/reason: callers that run
+// every day pass a fixed sendId built from those, and a repeat (or a second
+// run at the same moment) hits the unique index -- a duplicate is expected
+// and ignored without a log line. Nothing is stored but ids, the type, the
+// notice, the reason code and the customer's own address (null if none).
+const isDuplicateKey = (error) =>
+  error?.code === 11000 ||
+  (Array.isArray(error?.writeErrors) && error.writeErrors.length > 0 && error.writeErrors.every((e) => (e?.code ?? e?.err?.code) === 11000));
+
+export const logMailSkip = ({ sendId, type, userId, orderId, recipient, reasonCode, notice }) => {
+  Promise.resolve()
+    .then(() =>
+      MailLog.insertMany(
+        [
+          {
+            sendId: sendId || randomUUID(),
+            messageId: null,
+            recipient: recipient ? String(recipient).trim().toLowerCase() : null,
+            role: "to",
+            audience: "customer",
+            type: MAIL_TYPES.includes(type) ? type : "other",
+            subject: "",
+            user: idOrNull(userId),
+            order: idOrNull(orderId),
+            status: "skipped",
+            reasonCode,
+            notice: notice || null,
+            source: "live",
+          },
+        ],
+        { ordered: false },
+      ),
+    )
+    .catch((error) => {
+      if (isDuplicateKey(error)) return;
       console.error("MAIL_LOG_WRITE_FAILED", { error: error?.name || "Error", code: error?.code ?? null });
     });
 };
