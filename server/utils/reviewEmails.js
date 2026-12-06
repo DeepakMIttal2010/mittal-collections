@@ -1,6 +1,7 @@
 import Order from "../models/Order.js";
 import Review from "../models/Review.js";
 import { sendEmail } from "../config/mailer.js";
+import { logMailSkip } from "./mailLog.js";
 import { escapeHtml } from "./escapeHtml.js";
 import { loadReturnedQuantities, getSolicitableItems } from "./reviewEligibility.js";
 import { getDeliveryFeedbackInfo } from "./deliveryFeedback.js";
@@ -227,6 +228,34 @@ const skip = (report, reason) => {
   report.skipped[reason] = (report.skipped[reason] || 0) + 1;
 };
 
+// Mail Log: the cron's own skip reasons -> the Mail Log reason codes. A reason
+// not listed here (feedback_not_open) is only counted, never logged.
+const MAIL_LOG_REASON = {
+  no_email: "NO_EMAIL",
+  opted_out: "OPTED_OUT",
+  no_eligible_items: "NO_ELIGIBLE_ITEM",
+  claimed_not_confirmed: "CLAIM_UNCONFIRMED",
+  concurrent_claim: "CONCURRENT_CLAIM",
+};
+
+// Counts the skip (as before) and, outside a dry run, leaves one Mail Log
+// record per order + notice + reason: the cron runs daily, so the fixed
+// sendId makes every later run a no-op instead of a duplicate.
+const skipOrder = ({ report, order, notice, reason, dryRun }) => {
+  skip(report, reason);
+  const reasonCode = MAIL_LOG_REASON[reason];
+  if (dryRun || !reasonCode) return;
+  logMailSkip({
+    sendId: `skip:${order._id}:${notice}:${reasonCode}`,
+    type: "review_request",
+    notice,
+    userId: order.user?._id,
+    orderId: order._id,
+    recipient: order.user?.email,
+    reasonCode,
+  });
+};
+
 // "productId" strings this batch's customers have already reviewed.
 const loadReviewedKeys = async (orders) => {
   const userIds = [...new Set(orders.map((o) => o.user?._id).filter(Boolean).map(String))];
@@ -291,7 +320,7 @@ const deliver = async ({ report, order, notice, dryRun, build, onSent }) => {
     if (result === "sent") report.sent += 1;
     else if (result === "failed") report.failed += 1;
     else if (result === "gave_up") report.gaveUp += 1;
-    else skip(report, "concurrent_claim");
+    else skipOrder({ report, order, notice, reason: "concurrent_claim", dryRun });
   } catch (error) {
     report.errors = (report.errors || 0) + 1;
     console.error(`[review-emails] ${notice} order=${order._id} not processed: ${error?.message || error}`);
@@ -315,7 +344,7 @@ export const runReviewEmails = async ({ dryRun = false, now = new Date() } = {})
   for (const order of feedbackOrders) {
     const reason = customerSkipReason(order, "feedback") || (getDeliveryFeedbackInfo(order, now).canSubmit ? null : "feedback_not_open");
     if (reason) {
-      skip(feedback, reason);
+      skipOrder({ report: feedback, order, notice: "feedback", reason, dryRun });
       continue;
     }
     await deliver({
@@ -348,14 +377,14 @@ export const runReviewEmails = async ({ dryRun = false, now = new Date() } = {})
   for (const order of requestOrders) {
     const reason = customerSkipReason(order, "request");
     if (reason) {
-      skip(request, reason);
+      skipOrder({ report: request, order, notice: "request", reason, dryRun });
       continue;
     }
     const items = unreviewed(order, getSolicitableItems(order, requestReturned), requestReviewed);
     // Nothing left to ask about — left unclaimed, so an item whose return
     // is later Rejected is picked up on a later run.
     if (items.length === 0) {
-      skip(request, "no_eligible_items");
+      skipOrder({ report: request, order, notice: "request", reason: "no_eligible_items", dryRun });
       continue;
     }
     await deliver({
@@ -397,12 +426,12 @@ export const runReviewEmails = async ({ dryRun = false, now = new Date() } = {})
   for (const order of reminderOrders) {
     const reason = customerSkipReason(order, "reminder");
     if (reason) {
-      skip(reminder, reason);
+      skipOrder({ report: reminder, order, notice: "reminder", reason, dryRun });
       continue;
     }
     const items = unreviewed(order, getSolicitableItems(order, reminderReturned), reminderReviewed);
     if (items.length === 0) {
-      skip(reminder, "no_eligible_items");
+      skipOrder({ report: reminder, order, notice: "reminder", reason: "no_eligible_items", dryRun });
       continue;
     }
     await deliver({

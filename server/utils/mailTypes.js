@@ -34,3 +34,14 @@ export const MAIL_TYPES = [
   "admin_compose",
   "other",
 ];
+
+// A1b: why an email was deliberately NOT sent (status "skipped" on a MailLog
+// record). NO_EMAIL: the customer has no address. OPTED_OUT: they turned
+// reminder emails off. NO_ELIGIBLE_ITEM: nothing left to ask about (returned
+// or already reviewed). CLAIM_UNCONFIRMED: an earlier attempt was claimed but
+// never confirmed, so it is unknown whether it went out and it is not re-sent.
+// CONCURRENT_CLAIM: another run took the send first.
+export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM"];
+
+// The three emails of the review cron (all have type "review_request").
+export const MAIL_NOTICES = ["feedback", "request", "reminder"];

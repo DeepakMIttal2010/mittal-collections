@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { MAIL_TYPES } from "../utils/mailTypes.js";
+import { MAIL_TYPES, MAIL_SKIP_REASONS, MAIL_NOTICES } from "../utils/mailTypes.js";
 
 // A1 Mail Log (owner-approved 2026-12-04): one record per RECIPIENT of one
 // email sent through config/mailer.js sendEmail(). A customer copy and the
@@ -16,7 +16,19 @@ const mailLogSchema = new mongoose.Schema(
     sendId: { type: String, required: true },
     // Brevo's id for the message; null when the send failed or Brevo gave none.
     messageId: { type: String, default: null },
-    recipient: { type: String, required: true, lowercase: true, trim: true },
+    // Null only on a "skipped" record of a customer who has no email address.
+    recipient: {
+      type: String,
+      default: null,
+      lowercase: true,
+      trim: true,
+      required: [
+        function recipientRequired() {
+          return this.status !== "skipped";
+        },
+        "recipient is required unless the email was skipped",
+      ],
+    },
     role: { type: String, enum: ["to", "bcc"], required: true },
     // Decided on the server: "admin" when the address is in ADMIN_NOTIFICATION_EMAIL.
     audience: { type: String, enum: ["customer", "admin"], required: true },
@@ -28,7 +40,13 @@ const mailLogSchema = new mongoose.Schema(
     // Admin who composed it (Mailbox, stage B); null for automatic emails.
     sentBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     // v1: accepted by Brevo, or failed before/at Brevo. Delivery events later.
-    status: { type: String, enum: ["accepted", "failed"], required: true },
+    // accepted / failed: an email was attempted. skipped (A1b): it was
+    // deliberately not sent -- see reasonCode. Delivery events come later.
+    status: { type: String, enum: ["accepted", "failed", "skipped"], required: true },
+    // A1b: set on (and only on) skipped records.
+    reasonCode: { type: String, enum: MAIL_SKIP_REASONS, default: null },
+    // A1b: which review email (all have type "review_request"); null otherwise.
+    notice: { type: String, enum: MAIL_NOTICES, default: null },
     failureReason: { type: String, default: null, maxlength: 200 },
     source: { type: String, enum: ["live", "brevo_import"], default: "live" },
   },
@@ -39,6 +57,12 @@ const mailLogSchema = new mongoose.Schema(
     bufferTimeoutMS: 2000,
   },
 );
+
+// A skipped record needs its reason; no other record may carry one.
+mailLogSchema.pre("validate", function checkSkipReason() {
+  if (this.status === "skipped" && !this.reasonCode) this.invalidate("reasonCode", "reasonCode is required for a skipped record");
+  if (this.status !== "skipped" && this.reasonCode) this.invalidate("reasonCode", "reasonCode is only for skipped records");
+});
 
 // No duplicate records for one recipient of one send (recipient is lowercased).
 mailLogSchema.index({ sendId: 1, recipient: 1 }, { unique: true });
