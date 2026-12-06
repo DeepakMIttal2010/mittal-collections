@@ -21,6 +21,7 @@ import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
 import requireFullAdmin from "../middleware/requireFullAdmin.js";
 import { getAdminAuditLog } from "../controllers/adminAuditLogController.js";
+import { getMailLogs, exportMailLogs, getCustomerNotifications } from "../controllers/adminMailLogController.js";
 import { getLoyaltyDetails } from "../controllers/loyaltyDetailsController.js";
 import { getSalesDetails } from "../controllers/salesDetailsController.js";
 import { getTrafficDetails } from "../controllers/trafficDetailsController.js";
@@ -38,6 +39,13 @@ router.get("/dashboard", authMiddleware, adminMiddleware, dashboardPerm, getDash
 // PR-9a: admin audit log -- read-only, Full Admin only (restricted staff
 // are refused whatever their role grants). No write routes on purpose.
 router.get("/audit-log", authMiddleware, adminMiddleware, requireFullAdmin, getAdminAuditLog);
+
+// A2 Communication History: which emails went to a customer, which failed or
+// were skipped (and why), and the customer's bell notifications. Read-only,
+// Full Admin only. No write routes on purpose.
+router.get("/mail-logs", authMiddleware, adminMiddleware, requireFullAdmin, getMailLogs);
+router.get("/mail-logs/export", authMiddleware, adminMiddleware, requireFullAdmin, exportMailLogs);
+router.get("/customer-notifications", authMiddleware, adminMiddleware, requireFullAdmin, getCustomerNotifications);
 
 // The notification bell is a persistent header widget every admin
 // account sees, not a distinct section a role can be granted/denied —

@@ -7,6 +7,8 @@ import {
   adjustLoyaltyPoints,
 } from "../../services/adminCustomerService";
 import SitePathLink from "../../components/admin/SitePathLink";
+import CustomerCommunicationHistory from "../../components/admin/CustomerCommunicationHistory";
+import { getCurrentAdminUser } from "../../services/authService";
 
 const STATUS_COLORS = {
   Pending: "bg-slate-100 text-slate-700",
@@ -134,6 +136,11 @@ function CustomerDetails() {
   }
 
   if (!customer) return null;
+
+  // Communication History is for the Full Admin only (the server refuses
+  // restricted staff too).
+  const adminUser = getCurrentAdminUser();
+  const isFullAdmin = adminUser?.role === "admin" && !adminUser?.adminRole;
 
   return (
     <div className="p-6">
@@ -491,6 +498,8 @@ function CustomerDetails() {
           ))}
         </div>
       )}
+
+      {isFullAdmin && <CustomerCommunicationHistory customerId={customer._id} customerEmail={customer.email} />}
     </div>
   );
 }
