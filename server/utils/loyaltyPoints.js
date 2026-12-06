@@ -1158,6 +1158,7 @@ export const expireDueLots = async ({ now = new Date() } = {}) => {
 
     if (user.email) {
       sendEmail({
+        meta: { type: "loyalty_expiry", userId: user._id },
         to: user.email,
         subject: "Some of your loyalty points have expired",
         html: `

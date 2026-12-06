@@ -252,6 +252,7 @@ export const notifyStockAlertSubscribers = async (product, size) => {
 
     try {
       await sendEmail({
+        meta: { type: "back_in_stock", userId: alert.user?._id ?? alert.user },
         to: alert.email,
         subject: `${product.name} is back in stock!`,
         html: `

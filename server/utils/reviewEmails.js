@@ -274,7 +274,7 @@ const deliver = async ({ report, order, notice, dryRun, build, onSent }) => {
       orderId: order._id,
       notice,
       onSent,
-      send: () => sendEmail({ to: order.user.email, subject, html }),
+      send: () => sendEmail({ meta: { type: "review_request", userId: order.user?._id ?? order.user, orderId: order._id }, to: order.user.email, subject, html }),
     });
 
     // The Day-8 request keeps the admin copy it always had — but as its own
@@ -283,7 +283,7 @@ const deliver = async ({ report, order, notice, dryRun, build, onSent }) => {
     // the admin mailbox). Best effort: it never affects the customer's send.
     if (result === "sent" && notice === "request" && process.env.ADMIN_NOTIFICATION_EMAIL) {
       const adminCopy = build("");
-      sendEmail({ to: process.env.ADMIN_NOTIFICATION_EMAIL, subject: adminCopy.subject, html: adminCopy.html }).catch(
+      sendEmail({ meta: { type: "admin_review_copy", orderId: order._id }, to: process.env.ADMIN_NOTIFICATION_EMAIL, subject: adminCopy.subject, html: adminCopy.html }).catch(
         (error) => console.error(`[review-emails] admin copy order=${order._id} failed: ${error?.message || error}`),
       );
     }

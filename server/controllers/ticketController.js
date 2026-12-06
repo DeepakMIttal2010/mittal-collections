@@ -16,6 +16,7 @@ export const notifyAdmin = async (ticket, latestMessage) => {
     if (!settings?.email) return;
 
     await sendEmail({
+      meta: { type: "admin_ticket_new" },
       to: settings.email,
       subject: `[Ticket #${ticket._id.toString().slice(-6)}] ${ticket.subject}`,
       html: `
@@ -32,6 +33,7 @@ export const notifyAdmin = async (ticket, latestMessage) => {
 const notifyCustomer = async (ticket, customerEmail, latestMessage) => {
   try {
     await sendEmail({
+      meta: { type: "ticket_reply", userId: ticket.user?._id ?? ticket.user },
       to: customerEmail,
       subject: `New reply on your support ticket: ${ticket.subject}`,
       html: `
@@ -351,6 +353,7 @@ export const updateTicketStatus = async (req, res) => {
 
     if (ticket.user.email) {
       sendEmail({
+        meta: { type: "ticket_status", userId: ticket.user?._id ?? ticket.user },
         to: ticket.user.email,
         subject: statusText,
         html: `

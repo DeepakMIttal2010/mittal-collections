@@ -278,6 +278,7 @@ export const toggleBlockCustomer = async (req, res) => {
 
     try {
       await sendEmail({
+        meta: { type: "account_status", userId: customer._id },
         to: customer.email,
         bcc: process.env.ADMIN_NOTIFICATION_EMAIL,
         subject: statusMessage.subject,

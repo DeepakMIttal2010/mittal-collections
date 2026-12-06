@@ -216,6 +216,7 @@ export const sendAbandonedCartReminders = async (req, res) => {
 
       try {
         await sendEmail({
+          meta: { type: "cart_reminder", userId: cart.user?._id ?? cart.user },
           to: cart.user.email,
           subject: "You left something in your cart",
           html: `
