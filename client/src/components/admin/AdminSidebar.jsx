@@ -81,6 +81,8 @@ const NAV_GROUPS = [
     label: "Customers",
     items: [
       { to: "/admin/customers", icon: FaUsers, label: "Customers" },
+      // Full Admin only: the whole mail history of every customer.
+      { to: "/admin/mail-log", icon: FaEnvelopeOpenText, label: "Communication History", fullAdminOnly: true },
       { to: "/admin/rewards-settings", icon: FaAward, label: "Rewards Settings" },
       { to: "/admin/testimonials", icon: FaCommentDots, label: "Testimonials" },
       { to: "/admin/reviews", icon: FaStar, label: "Reviews" },
