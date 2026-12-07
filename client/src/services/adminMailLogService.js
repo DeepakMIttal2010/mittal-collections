@@ -29,6 +29,12 @@ export const getMailLogs = (params) => getJson("/admin/mail-logs", params, "Unab
 export const getCustomerNotifications = (params) =>
   getJson("/admin/customer-notifications", params, "Unable to load the notifications");
 
+// Customer pickers: up to 8 suggestions by name or email (2+ letters), or one
+// customer by id. Only id, name and email come back.
+export const searchCustomers = (q) => getJson("/admin/customer-search", { q }, "Unable to search customers");
+
+export const getCustomerById = (id) => getJson("/admin/customer-search", { id }, "Unable to load the customer");
+
 // The CSV needs the login header, so it is fetched and saved from here
 // rather than opened as a plain link.
 export const downloadMailLogsCsv = async (params) => {

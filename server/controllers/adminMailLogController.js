@@ -309,3 +309,47 @@ export const getCustomerNotifications = async (req, res) => {
     return failure(res, error, "ADMIN_CUSTOMER_NOTIFICATIONS_FAILED");
   }
 };
+
+// ---- Customer search for the Communication History pickers ----
+// A2 UI follow-up (owner-approved 2026-12-07): replaces downloading the whole
+// customer list. ?q= gives up to 8 suggestions by name or email; ?id= gives
+// that one customer (a link such as ?customerId= needs the name). Customers
+// only, and only id, name and email are returned.
+const CUSTOMER_SEARCH_PARAMS = ["q", "id"];
+const CUSTOMER_SEARCH_MIN = 2;
+const CUSTOMER_SUGGESTIONS = 8;
+
+const customerRow = (customer) => ({
+  id: String(customer._id),
+  name: customer.name || "",
+  email: customer.email || "",
+});
+
+export const searchCustomers = async (req, res) => {
+  try {
+    onlyKnownParams(req.query, CUSTOMER_SEARCH_PARAMS);
+    const q = text(req.query, "q");
+    const customerId = objectId(req.query, "id");
+
+    if ((q === undefined) === (customerId === undefined)) bad("Give either q or id");
+
+    if (customerId) {
+      const customer = await User.findOne({ _id: customerId, role: "user" }).select("name email").lean();
+      if (!customer) return res.status(404).json({ success: false, message: "Customer not found" });
+      return res.status(200).json({ success: true, items: [customerRow(customer)] });
+    }
+
+    if (q.length < CUSTOMER_SEARCH_MIN) bad(`q must be at least ${CUSTOMER_SEARCH_MIN} characters`);
+
+    const pattern = new RegExp(escapeRegex(q), "i");
+    const customers = await User.find({ role: "user", $or: [{ name: pattern }, { email: pattern }] })
+      .sort({ name: 1, _id: 1 })
+      .limit(CUSTOMER_SUGGESTIONS)
+      .select("name email")
+      .lean();
+
+    return res.status(200).json({ success: true, items: customers.map(customerRow) });
+  } catch (error) {
+    return failure(res, error, "ADMIN_CUSTOMER_SEARCH_FAILED");
+  }
+};

@@ -8,6 +8,17 @@ import { test, expect } from "@playwright/test";
 //   Bell tab: pick a customer first; read-only (no mark-read / delete).
 //   The customer's own page has a "Communication History" section that asks
 //   the same API with ?customerId=; restricted staff get neither.
+// UI follow-up (owner-approved design 2026-12-07, tests M5 and M8-M15):
+//   - Both tabs use one customer picker: type 2+ letters, suggestions (a
+//     listbox of options "name . email") come from GET /api/admin/customer-search
+//     (the Bell tab no longer downloads the whole customer list).
+//   - The chosen customer is kept for the whole page: choosing in one tab
+//     shows it in the other; "Clear customer" clears it in both. In the Email
+//     Log tab, text that is not picked from the suggestions still works as a
+//     free-text filter (guest and owner addresses are not customers).
+//   - "Open full history" on a customer's page goes to ?customerId=<id>, and
+//     both tabs open with that customer chosen.
+//   - The intro says email history is available from 6 December 2026.
 //
 // API fully mocked inside the browser; every non-GET request is aborted.
 
@@ -42,6 +53,14 @@ async function mockApi(page) {
     if (url.pathname === "/api/admin/mail-logs") return route.fulfill({ json: { ...paging, items: ROWS, total: ROWS.length } });
     if (url.pathname === "/api/admin/customer-notifications") {
       return route.fulfill({ json: { ...paging, customer: { id: CUSTOMER._id, name: CUSTOMER.name, email: CUSTOMER.email }, items: NOTES, total: NOTES.length } });
+    }
+    if (url.pathname === "/api/admin/customer-search") {
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const id = url.searchParams.get("id");
+      if (q === "boom") return route.fulfill({ status: 500, json: { success: false, message: "Search failed" } });
+      if (q === "slow") await new Promise((resolve) => setTimeout(resolve, 1500));
+      const found = id ? [CUSTOMER].filter((c) => c._id === id) : [CUSTOMER].filter((c) => `${c.name} ${c.email}`.toLowerCase().includes(q));
+      return route.fulfill({ json: { success: true, items: found.map((c) => ({ id: c._id, name: c.name, email: c.email })) } });
     }
     if (url.pathname === "/api/admin/customers") return route.fulfill({ json: { success: true, customers: [CUSTOMER], total: 1, page: 1, totalPages: 1 } });
     if (url.pathname === `/api/admin/customers/${CUSTOMER._id}`) {
@@ -131,8 +150,10 @@ test.describe("Communication History: bell notifications tab", () => {
     expect(calls.filter((u) => u.pathname === "/api/admin/customer-notifications")).toHaveLength(0);
 
     await page.getByLabel("Customer", { exact: true }).fill("asha");
-    await page.getByRole("button", { name: new RegExp(CUSTOMER.name) }).click();
+    await page.getByRole("option", { name: new RegExp(CUSTOMER.name) }).click();
 
+    // the whole customer list is no longer downloaded just to find one customer
+    expect(calls.filter((u) => u.pathname === "/api/admin/customers")).toHaveLength(0);
     await expect(page.getByText("Your loyalty points are ready to use")).toBeVisible();
     await expect(page.getByText("Unread")).toBeVisible();
     expect(calls.some((u) => u.pathname === "/api/admin/customer-notifications" && u.searchParams.get("customerId") === CUSTOMER._id)).toBe(true);
@@ -154,5 +175,153 @@ test.describe("Communication History: on the customer's own page", () => {
     await expect(page.getByText(CUSTOMER.name).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Communication History" })).toHaveCount(0);
     expect(mailLogCalls(calls)).toHaveLength(0);
+  });
+});
+
+// ---- UI follow-up (2026-12-07) ----
+const chosen = (page) => page.getByTestId("selected-customer");
+const pick = async (page, text = "asha") => {
+  await page.getByLabel("Customer", { exact: true }).fill(text);
+  await page.getByRole("option", { name: new RegExp(CUSTOMER.name) }).click();
+};
+const searchCalls = (calls) => calls.filter((u) => u.pathname === "/api/admin/customer-search");
+
+test.describe("Communication History: one customer picker for both tabs", () => {
+  test("M8 the intro says since when the history exists", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await expect(page.getByText("Email history is available from 6 December 2026")).toBeVisible();
+    await expect(page.getByText(/start from the day this page went live/i)).toHaveCount(0);
+  });
+
+  test("M9 Email Log: suggestions appear after 2 letters, picking one filters by that customer, Clear removes it", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await expect(page.getByText("Your order is on the way")).toBeVisible();
+
+    await page.getByLabel("Customer", { exact: true }).fill("a");
+    await page.waitForTimeout(700);
+    expect(searchCalls(calls)).toHaveLength(0); // one letter is not searched
+
+    await page.getByLabel("Customer", { exact: true }).fill("as");
+    await expect(page.getByRole("option", { name: new RegExp(CUSTOMER.name) })).toBeVisible();
+    await page.getByRole("option", { name: new RegExp(CUSTOMER.name) }).click();
+
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    await expect
+      .poll(() => mailLogCalls(calls).some((u) => u.searchParams.get("customerId") === CUSTOMER._id && !u.searchParams.has("customer")))
+      .toBe(true);
+
+    await page.getByRole("button", { name: "Clear customer" }).click();
+    await expect(chosen(page)).toHaveCount(0);
+    await expect(page.getByLabel("Customer", { exact: true })).toBeVisible();
+  });
+
+  test("M10 choosing a customer in Email Log shows the same customer in the Bell tab", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await pick(page);
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+
+    await page.getByRole("tab", { name: "Customer Bell Notifications" }).click();
+
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    await expect(page.getByText("Your loyalty points are ready to use")).toBeVisible();
+    expect(calls.some((u) => u.pathname === "/api/admin/customer-notifications" && u.searchParams.get("customerId") === CUSTOMER._id)).toBe(true);
+  });
+
+  test("M11 choosing a customer in the Bell tab shows the same customer in Email Log", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByRole("tab", { name: "Customer Bell Notifications" }).click();
+    await pick(page);
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+
+    await page.getByRole("tab", { name: "Email Log" }).click();
+
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    await expect
+      .poll(() => mailLogCalls(calls).some((u) => u.searchParams.get("customerId") === CUSTOMER._id))
+      .toBe(true);
+  });
+
+  test("M12 Clear in one tab clears the customer in both", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await pick(page);
+    await page.getByRole("tab", { name: "Customer Bell Notifications" }).click();
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+
+    await page.getByRole("button", { name: "Clear customer" }).click();
+    await expect(chosen(page)).toHaveCount(0);
+    await expect(page.getByText(/choose a customer/i)).toBeVisible();
+
+    await page.getByRole("tab", { name: "Email Log" }).click();
+    await expect(chosen(page)).toHaveCount(0);
+    await expect(page.getByLabel("Customer", { exact: true })).toBeVisible();
+  });
+
+  test("M13 'Open full history' on a customer's page opens with that customer chosen in both tabs", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, `/admin/customers/${CUSTOMER._id}`);
+    await expect(page.getByRole("heading", { name: "Communication History" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Open full history" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/admin/mail-log\\?customerId=${CUSTOMER._id}`));
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    expect(searchCalls(calls).some((u) => u.searchParams.get("id") === CUSTOMER._id)).toBe(true);
+
+    await page.getByRole("tab", { name: "Customer Bell Notifications" }).click();
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    await expect(page.getByText("Your loyalty points are ready to use")).toBeVisible();
+  });
+
+  test("M14 text that is not a registered customer still works as a free-text filter in Email Log", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("stranger@example.invalid");
+    await expect(page.getByRole("listbox", { name: "Customers" })).toHaveCount(0);
+    await expect
+      .poll(() => mailLogCalls(calls).some((u) => u.searchParams.get("customer") === "stranger@example.invalid" && !u.searchParams.has("customerId")))
+      .toBe(true);
+  });
+
+  test("M16 Escape closes the suggestions", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("asha");
+    await expect(page.getByRole("option", { name: new RegExp(CUSTOMER.name) })).toBeVisible();
+
+    await page.getByLabel("Customer", { exact: true }).press("Escape");
+
+    await expect(page.getByRole("listbox", { name: "Customers" })).toHaveCount(0);
+    await expect(chosen(page)).toHaveCount(0);
+  });
+
+  test("M17 no match says so: 'No customer found'", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("zzzz");
+    await expect(page.getByText("No customer found")).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Customers" })).toHaveCount(0);
+  });
+
+  test("M18 a failed search says so and the page still works", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("boom");
+    await expect(page.getByRole("alert")).toContainText("Could not search customers");
+    await expect(page.getByText("Your order is on the way")).toBeVisible();
+  });
+
+  test("M19 a slow search shows 'Searching…' and then the suggestions", async ({ page, context }) => {
+    await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("slow");
+    await expect(page.getByRole("status")).toContainText("Searching");
+    await expect(page.getByText("No customer found")).toBeVisible({ timeout: 6000 });
+  });
+
+  test("M15 suggestions can be used from the keyboard", async ({ page, context }) => {
+    const calls = await as(page, context, FULL_ADMIN, "/admin/mail-log");
+    await page.getByLabel("Customer", { exact: true }).fill("asha");
+    await expect(page.getByRole("option", { name: new RegExp(CUSTOMER.name) })).toBeVisible();
+    await page.getByLabel("Customer", { exact: true }).press("ArrowDown");
+    await page.getByLabel("Customer", { exact: true }).press("Enter");
+
+    await expect(chosen(page)).toContainText(CUSTOMER.name);
+    await expect
+      .poll(() => mailLogCalls(calls).some((u) => u.searchParams.get("customerId") === CUSTOMER._id))
+      .toBe(true);
   });
 });
