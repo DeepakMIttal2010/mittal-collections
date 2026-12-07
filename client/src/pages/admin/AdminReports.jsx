@@ -37,6 +37,11 @@ import { loyaltyDetailProps } from "../../components/admin/loyaltyDetailConfig";
 import DetailListModal from "../../components/admin/DetailListModal";
 import { salesDetailProps } from "../../components/admin/salesDetailConfig";
 import { trafficDetailProps, TRAFFIC_NONE } from "../../components/admin/trafficDetailConfig";
+import {
+  ABANDONED_SORT_OPTIONS,
+  DEFAULT_ABANDONED_SORT,
+  sortAbandonedCarts,
+} from "../../utils/sortAbandonedCarts";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
@@ -373,6 +378,10 @@ function AbandonedCartsModal({ onClose }) {
   const [carts, setCarts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  // The server sends oldest first; the popup opens on the latest and the
+  // choice is not remembered (owner decision 2026-12-07).
+  const [sortMode, setSortMode] = useState(DEFAULT_ABANDONED_SORT);
+  const sortedCarts = sortAbandonedCarts(carts, sortMode);
 
   useEffect(() => {
     const load = async () => {
@@ -409,7 +418,7 @@ function AbandonedCartsModal({ onClose }) {
 
   const exportCartsCSV = () => {
     const csv = Papa.unparse(
-      carts.map((c) => ({
+      sortedCarts.map((c) => ({
         Name: c.name || "",
         Mobile: c.mobile || "",
         Email: c.email || "",
@@ -440,11 +449,31 @@ function AbandonedCartsModal({ onClose }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        data-testid="abandoned-carts-modal"
         className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 shrink-0">
           <h3 className="font-bold text-slate-900">Abandoned Carts</h3>
           <div className="flex items-center gap-2 shrink-0 ml-3">
+            {carts.length > 0 && (
+              <div className="flex items-center gap-1">
+                <label htmlFor="abandoned-carts-sort" className="text-xs text-slate-500 whitespace-nowrap">
+                  Sort by
+                </label>
+                <select
+                  id="abandoned-carts-sort"
+                  value={sortMode}
+                  onChange={(e) => setSortMode(e.target.value)}
+                  className="border border-slate-300 rounded-md px-1.5 py-1 text-xs text-slate-700 bg-white"
+                >
+                  {ABANDONED_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {carts.length > 0 && (
               <button
                 type="button"
@@ -474,9 +503,11 @@ function AbandonedCartsModal({ onClose }) {
             </p>
           ) : (
             <div className="space-y-3">
-              {carts.map((cart) => (
+              {sortedCarts.map((cart) => (
                 <div
                   key={cart._id}
+                  data-testid="abandoned-cart"
+                  data-cart-id={cart._id}
                   className="border border-slate-200 rounded-lg p-3"
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -1517,7 +1548,7 @@ function AdminReports() {
     );
     section(
       "Abandoned Carts (current status)",
-      abandonedCartsResponse.success ? abandonedCartsResponse.carts : [],
+      abandonedCartsResponse.success ? sortAbandonedCarts(abandonedCartsResponse.carts) : [],
       (c) => ({
         Name: c.name,
         Mobile: c.mobile,
