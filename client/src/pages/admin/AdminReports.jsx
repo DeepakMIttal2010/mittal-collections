@@ -1141,7 +1141,10 @@ function AdminReports() {
   const [customRange, setCustomRange] = useState(null); // { startDate, endDate } | null
   // "all" or "human": leave likely-automated visits out of the visit-based
   // numbers and the lists behind them (server/utils/trafficQuality.js).
-  const [trafficMode, setTrafficMode] = useState("all");
+  // The page opens on "human" (owner decision 2026-12-07); "All traffic" is one
+  // click away and the choice is not remembered. The server's own default
+  // stays "all".
+  const [trafficMode, setTrafficMode] = useState("human");
   const [showCustomPicker, setShowCustomPicker] = useState(false);
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState(todayISO());

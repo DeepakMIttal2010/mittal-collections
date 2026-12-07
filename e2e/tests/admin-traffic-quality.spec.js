@@ -1,11 +1,17 @@
 import { test, expect } from "@playwright/test";
 
-// Traffic quality switch on the Reports page (owner decision 2026-12-03).
-//   - Default "All traffic": numbers as today, plus how many visitors remain
-//     without likely-automated visits (both numbers visible).
-//   - "Exclude likely automated": asks the server for traffic=human and shows
-//     those numbers; the drill-downs opened from the page follow the switch.
-//   - Location rows made only of likely-automated visits are labelled.
+// Traffic quality switch on the Reports page (owner decision 2026-12-03,
+// default changed by the owner on 2026-12-07).
+//   - Default "Exclude likely automated": the page opens asking the server for
+//     traffic=human and shows those numbers, with the all-traffic totals as a
+//     small note ("... including likely automated"). The choice is NOT
+//     remembered: a reload opens in the default again.
+//   - "All traffic" is one click away: it asks without the traffic parameter
+//     (the server's own default is still "all"), shows the full numbers plus
+//     how many remain without likely-automated visits.
+//   - The drill-downs opened from the page follow the switch.
+//   - Location rows made only of likely-automated visits are labelled (they
+//     only exist in All traffic).
 //
 // API fully mocked inside the browser; every non-GET request is aborted.
 
@@ -73,29 +79,36 @@ const called = (calls, path, params) => () =>
   calls.some((u) => u.pathname === path && Object.entries(params).every(([k, v]) => u.searchParams.get(k) === v));
 
 test.describe("Reports: likely-automated traffic switch", () => {
-  test("Q1 defaults to All traffic and shows both visitor numbers", async ({ page, context }) => {
+  test("Q1 opens on Exclude likely automated, asks for traffic=human, and still notes the all-traffic totals", async ({ page, context }) => {
     const calls = await open(page, context);
-    await expect(page.getByRole("button", { name: "All traffic" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "Exclude likely automated" })).toHaveAttribute("aria-pressed", "false");
-    expect(reportCalls(calls).every((u) => (u.searchParams.get("traffic") || "all") === "all")).toBe(true);
-    await expect(page.getByText("647", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/388 excluding likely automated/i).first()).toBeVisible();
-  });
-
-  test("Q2 Exclude likely automated asks for traffic=human and shows those numbers", async ({ page, context }) => {
-    const calls = await open(page, context);
-    await page.getByRole("button", { name: "Exclude likely automated" }).click();
-    await expect.poll(called(calls, "/api/admin/reports", { traffic: "human" })).toBe(true);
     await expect(page.getByRole("button", { name: "Exclude likely automated" })).toHaveAttribute("aria-pressed", "true");
-    // Funnel "Viewed a Product": the number shares its element with the drop-off %.
-    await expect(page.getByRole("button", { name: /^Viewed a Product\s*250\b/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "All traffic" })).toHaveAttribute("aria-pressed", "false");
+    expect(reportCalls(calls).length).toBeGreaterThan(0);
+    expect(reportCalls(calls).every((u) => u.searchParams.get("traffic") === "human")).toBe(true);
+    await expect(page.getByText("388", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/647 including likely automated/i).first()).toBeVisible();
   });
 
-  test("Q3 a location made only of likely-automated visits is labelled", async ({ page, context }) => {
+  test("Q2 All traffic is one click away: asks without the traffic parameter and shows the full numbers", async ({ page, context }) => {
+    const calls = await open(page, context);
+    await page.getByRole("button", { name: "All traffic" }).click();
+    await expect.poll(() => reportCalls(calls).some((u) => !u.searchParams.has("traffic"))).toBe(true);
+    await expect(page.getByRole("button", { name: "All traffic" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Exclude likely automated" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("647", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/388 excluding likely automated/i).first()).toBeVisible();
+    // Funnel "Viewed a Product" shows the all-traffic number now (the number shares its element with the drop-off %).
+    await expect(page.getByRole("button", { name: /^Viewed a Product\s*394\b/ })).toBeVisible();
+  });
+
+  test("Q3 a location made only of likely-automated visits is labelled, and only exists in All traffic", async ({ page, context }) => {
     await open(page, context);
     // Location table rows read City, State, Country, Visits, Unique Visitors.
     const row = (country) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: country, exact: true }) });
+    await expect(row("JP")).toHaveCount(0); // not in the default view
+
+    await page.getByRole("button", { name: "All traffic" }).click();
+
     await expect(row("JP")).toHaveCount(1);
     await expect(row("JP").getByText("Likely automated")).toBeVisible();
     await expect(row("IN").getByText("Likely automated")).toHaveCount(0);
@@ -108,21 +121,31 @@ test.describe("Reports: likely-automated traffic switch", () => {
       const fs = require("fs");
       return fs.readFileSync(await download.path(), "utf8");
     };
+    const human = await csv();
+    expect(human).toContain("Traffic: Exclude likely automated");
+    expect(human).toMatch(/Unique Visitors[^\n]*\n[^\n]*\b388\b/);
+
+    await page.getByRole("button", { name: "All traffic" }).click();
+    await expect(page.getByRole("button", { name: "All traffic" })).toHaveAttribute("aria-pressed", "true");
     const all = await csv();
     expect(all).toContain("Traffic: All traffic");
     expect(all).toContain("Likely Automated Visits");
     expect(all).toContain("272");
-
-    await page.getByRole("button", { name: "Exclude likely automated" }).click();
-    await expect(page.getByRole("button", { name: "Exclude likely automated" })).toHaveAttribute("aria-pressed", "true");
-    const human = await csv();
-    expect(human).toContain("Traffic: Exclude likely automated");
-    expect(human).toMatch(/Unique Visitors[^\n]*\n[^\n]*\b388\b/);
   });
 
-  test("Q4 drill-downs opened in Exclude mode ask for traffic=human", async ({ page, context }) => {
+  test("Q6 the choice is not remembered: after All traffic, a reload opens on Exclude likely automated again", async ({ page, context }) => {
+    await open(page, context);
+    await page.getByRole("button", { name: "All traffic" }).click();
+    await expect(page.getByRole("button", { name: "All traffic" })).toHaveAttribute("aria-pressed", "true");
+
+    await page.reload();
+
+    await expect(page.getByRole("heading", { name: /conversion funnel/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Exclude likely automated" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("Q4 drill-downs opened from the default view ask for traffic=human", async ({ page, context }) => {
     const calls = await open(page, context);
-    await page.getByRole("button", { name: "Exclude likely automated" }).click();
     await expect.poll(called(calls, "/api/admin/reports", { traffic: "human" })).toBe(true);
 
     await page.getByRole("button", { name: /^viewed a product/i }).click();
