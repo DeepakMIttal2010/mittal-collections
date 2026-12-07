@@ -2,9 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FaEnvelopeOpenText } from "react-icons/fa";
 
+import CustomerPicker from "../../components/admin/CustomerPicker";
 import MailLogTable from "../../components/admin/MailLogTable";
-import { getAllCustomers } from "../../services/adminCustomerService";
-import { downloadMailLogsCsv, getCustomerNotifications, getMailLogs } from "../../services/adminMailLogService";
+import {
+  downloadMailLogsCsv,
+  getCustomerById,
+  getCustomerNotifications,
+  getMailLogs,
+} from "../../services/adminMailLogService";
 import { getCurrentAdminUser } from "../../services/authService";
 import {
   MAIL_TYPE_LABELS,
@@ -69,8 +74,13 @@ function AccessRestricted() {
 }
 
 // ---------------- Email Log tab ----------------
-function EmailLogTab({ initialCustomer }) {
-  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, customer: initialCustomer });
+// `selected` is the customer chosen from the suggestions (shared with the Bell
+// tab); `customerId` is that customer's id, or the id from a deep link that is
+// still being looked up. A chosen customer filters by id; words that were not
+// picked from the suggestions stay a free-text filter (guest and owner
+// addresses are not customers). Never both at once.
+function EmailLogTab({ initialText, customerId, selected, onSelect, onClear }) {
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, customer: initialText });
   const [applied, setApplied] = useState(filters);
   const [limit, setLimit] = useState(PAGE_SIZES[0]);
   const [page, setPage] = useState(1);
@@ -90,9 +100,18 @@ function EmailLogTab({ initialCustomer }) {
   }, [filters]);
 
   const params = useMemo(
-    () => ({ ...applied, customer: applied.customer.trim(), order: applied.order.trim() }),
-    [applied],
+    () => ({
+      ...applied,
+      customer: customerId ? "" : applied.customer.trim(),
+      customerId: customerId || "",
+      order: applied.order.trim(),
+    }),
+    [applied, customerId],
   );
+
+  useEffect(() => {
+    setPage(1);
+  }, [customerId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,9 +154,18 @@ function EmailLogTab({ initialCustomer }) {
   return (
     <div>
       <form onSubmit={(event) => event.preventDefault()} className="bg-white border border-slate-200 rounded-xl shadow-sm p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-end">
-        <Field id="ml-customer" label="Customer">
-          <input id="ml-customer" className={inputClass} placeholder="Name or email" value={filters.customer} onChange={set("customer")} />
-        </Field>
+        <CustomerPicker
+          id="ml-customer"
+          value={selected}
+          text={filters.customer}
+          onTextChange={(text) => setFilters((current) => ({ ...current, customer: text }))}
+          onSelect={(customer) => {
+            setFilters((current) => ({ ...current, customer: "" }));
+            onSelect(customer);
+          }}
+          onClear={onClear}
+          placeholder="Name or email"
+        />
         <Field id="ml-from" label="From date">
           <input id="ml-from" type="date" className={inputClass} value={filters.from} onChange={set("from")} />
         </Field>
@@ -218,10 +246,8 @@ function EmailLogTab({ initialCustomer }) {
 }
 
 // ---------------- Customer bell notifications tab ----------------
-function BellTab() {
-  const [customers, setCustomers] = useState([]);
-  const [search, setSearch] = useState("");
-  const [customer, setCustomer] = useState(null);
+// `customer` is the customer chosen in either tab (kept by the page).
+function BellTab({ customer, onSelect, onClear }) {
   const [typeFilter, setTypeFilter] = useState("");
   const [readFilter, setReadFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -230,22 +256,14 @@ function BellTab() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getAllCustomers().then((data) => setCustomers(data.customers || []));
-  }, []);
-
-  const matches = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return customers
-      .filter((c) => [c.name, c.email, c.mobile].some((value) => String(value || "").toLowerCase().includes(q)))
-      .slice(0, 8);
-  }, [customers, search]);
+    setPage(1);
+  }, [customer?.id]);
 
   useEffect(() => {
     if (!customer) return undefined;
     let cancelled = false;
     setLoading(true);
-    getCustomerNotifications({ customerId: customer._id, type: typeFilter, isRead: readFilter, page, limit: 25 }).then((data) => {
+    getCustomerNotifications({ customerId: customer.id, type: typeFilter, isRead: readFilter, page, limit: 25 }).then((data) => {
       if (cancelled) return;
       if (data.success) {
         setResult({ items: data.items || [], total: data.total || 0, totalPages: data.totalPages || 1 });
@@ -260,12 +278,6 @@ function BellTab() {
     };
   }, [customer, typeFilter, readFilter, page]);
 
-  const choose = (picked) => {
-    setCustomer(picked);
-    setSearch("");
-    setPage(1);
-  };
-
   return (
     <div>
       <p className="text-sm text-slate-500 mb-4">
@@ -274,23 +286,7 @@ function BellTab() {
       </p>
 
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-        <div className="flex flex-col gap-1 relative">
-          <label htmlFor="bell-customer" className="text-xs font-semibold text-slate-600">
-            Customer
-          </label>
-          <input id="bell-customer" className={inputClass} placeholder="Search name, email or mobile" value={search} onChange={(event) => setSearch(event.target.value)} />
-          {matches.length > 0 && (
-            <ul className="absolute top-full left-0 right-0 z-10 bg-white border border-slate-200 rounded-lg shadow mt-1">
-              {matches.map((c) => (
-                <li key={c._id}>
-                  <button type="button" className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50" onClick={() => choose(c)}>
-                    {c.name} · {c.email}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <CustomerPicker id="bell-customer" value={customer} onSelect={onSelect} onClear={onClear} placeholder="Search name or email" />
         <Field id="bell-type" label="Notice type">
           <select id="bell-type" className={inputClass} value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}>
             <option value="">All notice types</option>
@@ -370,6 +366,34 @@ function MailLogView() {
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState("emails");
 
+  // The customer chosen in either tab ({ id, name, email }) is kept here, so
+  // both tabs always show the same customer. A link from a customer's page
+  // (?customerId=) looks the customer up once; the id filters straight away,
+  // before the name arrives. The older ?customer=<text> link still pre-fills
+  // the Email Log's free-text filter.
+  const linkedId = searchParams.get("customerId") || "";
+  const [selected, setSelected] = useState(null);
+  const [lookingUp, setLookingUp] = useState(Boolean(linkedId));
+
+  useEffect(() => {
+    if (!linkedId) return undefined;
+    let cancelled = false;
+    getCustomerById(linkedId).then((data) => {
+      if (cancelled) return;
+      if (data.success && data.items?.[0]) setSelected(data.items[0]);
+      setLookingUp(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedId]);
+
+  const customerId = selected?.id || (lookingUp ? linkedId : "");
+  const clearCustomer = () => {
+    setSelected(null);
+    setLookingUp(false);
+  };
+
   return (
     <div className="p-4 md:p-6" data-testid="mail-log-page">
       <div className="flex items-center gap-3 mb-1">
@@ -377,9 +401,10 @@ function MailLogView() {
         <h1 className="text-2xl font-bold text-slate-800">Communication History</h1>
       </div>
       <p className="text-sm text-slate-500 mb-5">
-        What was sent to customers, what failed, and what was deliberately not sent (with the reason). Emails are
-        kept for one year and start from the day this page went live. &ldquo;Sent / Accepted&rdquo; means the email
-        service took the email; it does not confirm the customer&apos;s inbox received it.
+        What was sent to customers, what failed, and what was deliberately not sent (with the reason). Email history
+        is available from 6 December 2026. Earlier emails are not included, and emails are kept for one year.
+        &ldquo;Sent / Accepted&rdquo; means the email service took the email; it does not confirm the
+        customer&apos;s inbox received it.
       </p>
 
       <div role="tablist" aria-label="Communication history" className="flex gap-2 border-b border-slate-200 mb-5">
@@ -399,7 +424,17 @@ function MailLogView() {
       </div>
 
       <div role="tabpanel" aria-labelledby={`mail-log-tab-${tab}`}>
-        {tab === "emails" ? <EmailLogTab initialCustomer={searchParams.get("customer") || ""} /> : <BellTab />}
+        {tab === "emails" ? (
+          <EmailLogTab
+            initialText={searchParams.get("customer") || ""}
+            customerId={customerId}
+            selected={selected}
+            onSelect={setSelected}
+            onClear={clearCustomer}
+          />
+        ) : (
+          <BellTab customer={selected} onSelect={setSelected} onClear={clearCustomer} />
+        )}
       </div>
     </div>
   );

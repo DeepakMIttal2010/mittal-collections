@@ -8,7 +8,7 @@ import { getMailLogs } from "../../services/adminMailLogService";
 // emails (and skipped ones, with the reason) for that customer only.
 // Full Admin only -- the caller does not render it for restricted staff, and
 // the server refuses them anyway.
-function CustomerCommunicationHistory({ customerId, customerEmail }) {
+function CustomerCommunicationHistory({ customerId }) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -40,7 +40,7 @@ function CustomerCommunicationHistory({ customerId, customerEmail }) {
           Communication History
         </h3>
         <Link
-          to={`/admin/mail-log?customer=${encodeURIComponent(customerEmail || "")}`}
+          to={`/admin/mail-log?customerId=${encodeURIComponent(customerId)}`}
           className="text-sm text-blue-600 hover:underline"
         >
           Open full history
