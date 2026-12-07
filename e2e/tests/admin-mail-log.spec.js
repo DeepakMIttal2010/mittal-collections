@@ -199,7 +199,8 @@ test.describe("Communication History: one customer picker for both tabs", () => 
 
     await page.getByLabel("Customer", { exact: true }).fill("a");
     await page.waitForTimeout(700);
-    expect(searchCalls(calls)).toHaveLength(0); // one letter is not searched
+    // one letter is not searched (the box only lists customers now, no q=)
+    expect(searchCalls(calls).some((u) => u.searchParams.has("q"))).toBe(false);
 
     await page.getByLabel("Customer", { exact: true }).fill("as");
     await expect(page.getByRole("option", { name: new RegExp(CUSTOMER.name) })).toBeVisible();

@@ -35,6 +35,10 @@ export const searchCustomers = (q) => getJson("/admin/customer-search", { q }, "
 
 export const getCustomerById = (id) => getJson("/admin/customer-search", { id }, "Unable to load the customer");
 
+// The list shown when the empty Customer box is clicked: every customer (the
+// server stops at 500), recently emailed first, then A-Z. Same id/name/email.
+export const listCustomers = () => getJson("/admin/customer-search", { recent: 1 }, "Unable to load the customers");
+
 // The CSV needs the login header, so it is fetched and saved from here
 // rather than opened as a plain link.
 export const downloadMailLogsCsv = async (params) => {

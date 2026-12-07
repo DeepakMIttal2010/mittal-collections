@@ -315,9 +315,17 @@ export const getCustomerNotifications = async (req, res) => {
 // customer list. ?q= gives up to 8 suggestions by name or email; ?id= gives
 // that one customer (a link such as ?customerId= needs the name). Customers
 // only, and only id, name and email are returned.
-const CUSTOMER_SEARCH_PARAMS = ["q", "id"];
+// ?recent=1 (owner-approved 2026-12-07, "click to see customers"; the owner
+// then asked for ALL customers, not just 8): every customer, in this order:
+// those with an email ATTEMPTED (accepted or failed, never a skipped record)
+// in the last 90 days, latest email first; then the other customers A-Z.
+// Nobody twice; customers only. A safety ceiling keeps the list (and the
+// page) from growing without limit as the shop grows.
+const CUSTOMER_SEARCH_PARAMS = ["q", "id", "recent"];
 const CUSTOMER_SEARCH_MIN = 2;
-const CUSTOMER_SUGGESTIONS = 8;
+const CUSTOMER_SUGGESTIONS = 8; // typed searches
+const CUSTOMER_LIST_CEILING = 500; // the click-to-see list
+const RECENT_EMAIL_DAYS = 90;
 
 const customerRow = (customer) => ({
   id: String(customer._id),
@@ -330,8 +338,38 @@ export const searchCustomers = async (req, res) => {
     onlyKnownParams(req.query, CUSTOMER_SEARCH_PARAMS);
     const q = text(req.query, "q");
     const customerId = objectId(req.query, "id");
+    const recent = text(req.query, "recent");
+    if (recent !== undefined && recent !== "1") bad("Invalid recent");
 
-    if ((q === undefined) === (customerId === undefined)) bad("Give either q or id");
+    const given = [q, customerId, recent].filter((value) => value !== undefined).length;
+    if (given !== 1) bad("Give exactly one of q, id or recent");
+
+    if (recent) {
+      const since = new Date(Date.now() - RECENT_EMAIL_DAYS * 24 * 60 * 60 * 1000);
+      const lastEmails = await MailLog.aggregate([
+        { $match: { user: { $ne: null }, status: { $in: ["accepted", "failed"] }, createdAt: { $gte: since } } },
+        { $group: { _id: "$user", lastEmailAt: { $max: "$createdAt" } } },
+        { $sort: { lastEmailAt: -1, _id: 1 } },
+        { $limit: CUSTOMER_LIST_CEILING },
+      ]);
+
+      const emailedCustomers = lastEmails.length
+        ? await User.find({ _id: { $in: lastEmails.map((row) => row._id) }, role: "user" }).select("name email").lean()
+        : [];
+      const byId = new Map(emailedCustomers.map((customer) => [String(customer._id), customer]));
+      let list = lastEmails.map((row) => byId.get(String(row._id))).filter(Boolean).slice(0, CUSTOMER_LIST_CEILING);
+
+      if (list.length < CUSTOMER_LIST_CEILING) {
+        const fill = await User.find({ role: "user", _id: { $nin: list.map((customer) => customer._id) } })
+          .sort({ name: 1, _id: 1 })
+          .limit(CUSTOMER_LIST_CEILING - list.length)
+          .select("name email")
+          .lean();
+        list = [...list, ...fill];
+      }
+
+      return res.status(200).json({ success: true, items: list.map(customerRow) });
+    }
 
     if (customerId) {
       const customer = await User.findOne({ _id: customerId, role: "user" }).select("name email").lean();
