@@ -21,7 +21,7 @@ import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
 import requireFullAdmin from "../middleware/requireFullAdmin.js";
 import { getAdminAuditLog } from "../controllers/adminAuditLogController.js";
-import { getMailLogs, exportMailLogs, getCustomerNotifications } from "../controllers/adminMailLogController.js";
+import { getMailLogs, exportMailLogs, getCustomerNotifications, searchCustomers } from "../controllers/adminMailLogController.js";
 import { getLoyaltyDetails } from "../controllers/loyaltyDetailsController.js";
 import { getSalesDetails } from "../controllers/salesDetailsController.js";
 import { getTrafficDetails } from "../controllers/trafficDetailsController.js";
@@ -45,6 +45,8 @@ router.get("/audit-log", authMiddleware, adminMiddleware, requireFullAdmin, getA
 // Full Admin only. No write routes on purpose.
 router.get("/mail-logs", authMiddleware, adminMiddleware, requireFullAdmin, getMailLogs);
 router.get("/mail-logs/export", authMiddleware, adminMiddleware, requireFullAdmin, exportMailLogs);
+// The customer pickers on that page: up to 8 suggestions (id, name, email only).
+router.get("/customer-search", authMiddleware, adminMiddleware, requireFullAdmin, searchCustomers);
 router.get("/customer-notifications", authMiddleware, adminMiddleware, requireFullAdmin, getCustomerNotifications);
 
 // The notification bell is a persistent header widget every admin
