@@ -1,13 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { searchCustomers } from "../../services/adminMailLogService";
+import { listCustomers, searchCustomers } from "../../services/adminMailLogService";
 
 // One customer picker for both Communication History tabs (A2 UI follow-up,
-// owner-approved 2026-12-07). Type 2+ letters, wait a moment, pick from the
-// suggestions (mouse, or ArrowDown/ArrowUp + Enter; Escape closes the list).
-// Suggestions come from GET /api/admin/customer-search (id, name, email only);
-// the page no longer downloads the whole customer list. When a customer is
-// chosen the box turns into a chip with a "Clear customer" button.
+// owner-approved 2026-12-07).
+//   - Click (or tab into) the empty box: a scrollable list of ALL customers,
+//     recently emailed first, then A-Z (GET /api/admin/customer-search?recent=1),
+//     under the hint "Type 2+ letters of a name or email to search".
+//   - One letter typed: that list stays. Two or more: the existing search by
+//     name or email (up to 8 suggestions).
+//   - Mouse, or ArrowDown/ArrowUp + Enter, picks one; Escape or a click
+//     elsewhere closes the list; clicking the box opens it again.
+//   - Searching..., "No customers yet" / "No customer found" and "Could not
+//     search customers" states. Once chosen the box turns into a chip with a
+//     "Clear customer" button.
+// Only id, name and email ever reach the browser.
 //
 // Controlled by the page: `value` is the chosen customer ({ id, name, email })
 // or null. Optional `text` / `onTextChange` keep the typed words in the
@@ -16,6 +23,7 @@ import { searchCustomers } from "../../services/adminMailLogService";
 
 const DEBOUNCE_MS = 300;
 const MIN_LETTERS = 2;
+const CUSTOMER_PICKER_HINT ="Type 2+ letters of a name or email to search";
 
 const inputClass =
   "border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full";
@@ -32,34 +40,45 @@ function CustomerPicker({ id, label = "Customer", value, onSelect, onClear, text
   const boxRef = useRef(null);
   const listId = useId();
 
+  const trimmed = query.trim();
+  const searching = trimmed.length >= MIN_LETTERS;
+
   useEffect(() => {
-    const trimmed = query.trim();
-    if (value || trimmed.length < MIN_LETTERS) {
+    if (value || (!searching && !open)) {
       setStatus("idle");
       setItems([]);
       return undefined;
     }
     let cancelled = false;
     setStatus("loading");
-    const timer = setTimeout(() => {
-      searchCustomers(trimmed).then((data) => {
-        if (cancelled) return;
-        if (!data.success) {
-          setItems([]);
-          setStatus("error");
-          return;
-        }
-        const found = data.items || [];
-        setItems(found);
-        setActive(-1);
-        setStatus(found.length ? "ok" : "empty");
-      });
-    }, DEBOUNCE_MS);
+
+    const show = (data) => {
+      if (cancelled) return;
+      if (!data.success) {
+        setItems([]);
+        setStatus("error");
+        return;
+      }
+      const found = data.items || [];
+      setItems(found);
+      setActive(-1);
+      setStatus(found.length ? "ok" : "empty");
+    };
+
+    // Two or more letters: search (after a short wait). Otherwise the box was
+    // opened with nothing (or one letter) typed: the list of customers.
+    if (searching) {
+      const timer = setTimeout(() => searchCustomers(trimmed).then(show), DEBOUNCE_MS);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }
+    listCustomers().then(show);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [query, value]);
+  }, [searching ? trimmed : "", value, searching, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Clicking anywhere outside the picker closes the list.
   useEffect(() => {
@@ -81,6 +100,11 @@ function CustomerPicker({ id, label = "Customer", value, onSelect, onClear, text
   const onKeyDown = (event) => {
     if (event.key === "Escape") {
       setOpen(false);
+      return;
+    }
+    if (event.key === "ArrowDown" && !open) {
+      event.preventDefault();
+      setOpen(true);
       return;
     }
     if (status !== "ok" || !open) return;
@@ -137,6 +161,8 @@ function CustomerPicker({ id, label = "Customer", value, onSelect, onClear, text
         aria-controls={listId}
         aria-autocomplete="list"
         autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
@@ -155,22 +181,27 @@ function CustomerPicker({ id, label = "Customer", value, onSelect, onClear, text
               Could not search customers. Try again.
             </div>
           )}
-          {status === "empty" && <div className="px-3 py-2 text-slate-500">No customer found</div>}
+          {status === "empty" && (
+            <div className="px-3 py-2 text-slate-500">{searching ? "No customer found" : "No customers yet"}</div>
+          )}
           {status === "ok" && (
-            <ul id={listId} role="listbox" aria-label="Customers">
-              {items.map((customer, index) => (
-                <li
-                  key={customer.id}
-                  role="option"
-                  aria-selected={index === active}
-                  className={`px-3 py-2 cursor-pointer ${index === active ? "bg-slate-100" : "hover:bg-slate-50"}`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(customer)}
-                >
-                  {customer.name} · {customer.email}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul id={listId} role="listbox" aria-label="Customers" className="max-h-72 overflow-y-auto">
+                {items.map((customer, index) => (
+                  <li
+                    key={customer.id}
+                    role="option"
+                    aria-selected={index === active}
+                    className={`px-3 py-2 cursor-pointer ${index === active ? "bg-slate-100" : "hover:bg-slate-50"}`}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(customer)}
+                  >
+                    {customer.name} · {customer.email}
+                  </li>
+                ))}
+              </ul>
+              {!searching && <div className="px-3 py-2 text-xs text-slate-500 border-t border-slate-100">{CUSTOMER_PICKER_HINT}</div>}
+            </>
           )}
         </div>
       )}
