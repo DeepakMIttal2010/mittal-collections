@@ -1,6 +1,7 @@
 import Subscriber from "../models/Subscriber.js";
 import { sendEmail } from "../config/mailer.js";
 import { createUnsubscribeToken, isValidUnsubscribeToken } from "../utils/unsubscribeToken.js";
+import { sanitizeNewsletterHtml, hasNewsletterContent } from "../utils/sanitizeNewsletterHtml.js";
 
 // Was a single regex with 3 quantified groups over overlapping character
 // classes -- CodeQL flagged this as polynomial-backtracking-prone on
@@ -185,6 +186,11 @@ export const getSubscribers = async (req, res) => {
 // campaign-tracking feature for it (deep bug sweep, 2026-10-20).
 let campaignInProgress = false;
 
+// Limits for what an admin may send (owner-approved 2026-12-06). The JSON
+// body cap is 100 KB, so a larger html never reaches this far anyway.
+const SUBJECT_MAX_LENGTH = 150;
+const HTML_MAX_LENGTH = 90000;
+
 // ============================
 // SEND NEWSLETTER CAMPAIGN (Admin)
 // Emails every subscriber one by one. Failures are collected and
@@ -201,12 +207,53 @@ export const sendCampaign = async (req, res) => {
   campaignInProgress = true;
 
   try {
-    const { subject, html } = req.body;
+    const { subject, html } = req.body || {};
 
-    if (!subject || !html) {
+    if (subject === undefined || subject === null || subject === "" || html === undefined || html === null || html === "") {
       return res.status(400).json({
         success: false,
         message: "Subject and content are required",
+      });
+    }
+
+    if (typeof subject !== "string" || typeof html !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Subject and content must be text",
+      });
+    }
+
+    const cleanSubject = subject.trim();
+
+    if (!cleanSubject) {
+      return res.status(400).json({
+        success: false,
+        message: "Subject and content are required",
+      });
+    }
+
+    if (cleanSubject.length > SUBJECT_MAX_LENGTH || /[\r\n\u2028\u2029]/.test(cleanSubject)) {
+      return res.status(400).json({
+        success: false,
+        message: `Subject must be one line of at most ${SUBJECT_MAX_LENGTH} characters`,
+      });
+    }
+
+    if (html.length > HTML_MAX_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Content is too long (at most ${HTML_MAX_LENGTH} characters)`,
+      });
+    }
+
+    // Only what the editor can produce is sent; the footer below is added
+    // after this, so nothing typed here can come back through it.
+    const cleanHtml = sanitizeNewsletterHtml(html);
+
+    if (!hasNewsletterContent(cleanHtml)) {
+      return res.status(400).json({
+        success: false,
+        message: "Content is empty once unsupported formatting is removed",
       });
     }
 
@@ -228,9 +275,9 @@ export const sendCampaign = async (req, res) => {
         // token is keyed on each subscriber's own email, so the same
         // link can't be used to unsubscribe someone else.
         const unsubscribeUrl = `${process.env.CLIENT_URL}/newsletter/unsubscribe?email=${encodeURIComponent(subscriber.email)}&token=${createUnsubscribeToken(subscriber.email)}`;
-        const htmlWithFooter = `${html}<p style="margin-top:32px;font-size:12px;color:#94a3b8;">You're receiving this because you subscribed to Mittal Collections updates. <a href="${unsubscribeUrl}" style="color:#94a3b8;">Unsubscribe</a></p>`;
+        const htmlWithFooter = `${cleanHtml}<p style="margin-top:32px;font-size:12px;color:#94a3b8;">You're receiving this because you subscribed to Mittal Collections updates. <a href="${unsubscribeUrl}" style="color:#94a3b8;">Unsubscribe</a></p>`;
 
-        await sendEmail({ meta: { type: "newsletter" }, to: subscriber.email, subject, html: htmlWithFooter });
+        await sendEmail({ meta: { type: "newsletter" }, to: subscriber.email, subject: cleanSubject, html: htmlWithFooter });
         sent += 1;
       } catch (error) {
         console.error(`Newsletter send failed for ${subscriber.email}:`, error);
