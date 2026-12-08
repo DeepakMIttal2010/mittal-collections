@@ -1,0 +1,105 @@
+// WhatsApp click-to-chat (owner-approved design 2026-12-07). The admin clicks
+// a button next to an email; WhatsApp opens with a ready, editable message and
+// the admin presses Send there. Nothing is ever sent by the site.
+//
+// Rules for every message: Hindi or English, the customer's name, the shop
+// name, the short order reference when the email was about an order; never a
+// password, OTP, reset link, token, the customer's email or mobile, or a
+// promise of any reward. The only link allowed is the shop's own website.
+
+const SHOP = "Mittal Collections";
+const SITE = "https://mittalcollections.com";
+
+// Emails that get a WhatsApp draft. Everything else (otp, password mails,
+// admin_* mails, newsletter, other) has no button.
+export const WHATSAPP_TYPES = [
+  "order_confirmation",
+  "order_status",
+  "payment_reminder",
+  "return_status",
+  "review_request",
+  "loyalty_expiry",
+  "cart_reminder",
+  "welcome",
+];
+
+const ref = (orderRef, joiner) => (orderRef ? `${joiner}#${orderRef}` : "");
+
+const DRAFTS = {
+  hi: {
+    greet: (name) => `नमस्ते ${name} जी,`,
+    sign: `- ${SHOP}`,
+    order_confirmation: ({ orderRef }) => `आपका ऑर्डर${ref(orderRef, " ")} हमें मिल गया है। ${SHOP} से खरीदारी के लिए धन्यवाद।`,
+    order_status: ({ orderRef }) => `आपके ऑर्डर${ref(orderRef, " ")} की स्थिति हमने अपडेट की है। कोई सवाल हो तो इसी चैट में बताइए।`,
+    payment_reminder: ({ orderRef }) => `आपके ऑर्डर${ref(orderRef, " ")} का पेमेंट हमें अभी दिखाई नहीं दे रहा है। अगर आप ऑर्डर पूरा करना चाहें तो इसी चैट में बताइए, हम मदद करेंगे।`,
+    return_status: ({ orderRef }) => `आपके ऑर्डर${ref(orderRef, " ")} की रिटर्न रिक्वेस्ट के बारे में हम आपसे बात करना चाहते हैं। कृपया इसी चैट में जवाब दीजिए।`,
+    review_request: ({ orderRef }) => `आपने हाल ही में हमसे खरीदारी की${ref(orderRef, " (ऑर्डर ")}${orderRef ? ")" : ""}। अगर समय हो तो अपना अनुभव बताइए, आपकी राय हमारे लिए ज़रूरी है।`,
+    loyalty_expiry: () => `आपके ${SHOP} लॉयल्टी पॉइंट्स जल्द ख़त्म होने वाले हैं। आप अपने अकाउंट में उन्हें देख सकते हैं: ${SITE}`,
+    cart_reminder: () => `आपने अपने कार्ट में कुछ सामान रखा था। अगर कोई सवाल हो या मदद चाहिए तो इसी चैट में बताइए: ${SITE}`,
+    welcome: () => `${SHOP} में आपका स्वागत है। कोई भी सवाल हो तो इसी चैट में पूछ सकते हैं: ${SITE}`,
+  },
+  en: {
+    greet: (name) => `Hello ${name},`,
+    sign: `- ${SHOP}`,
+    order_confirmation: ({ orderRef }) => `We have received your order${ref(orderRef, " ")}. Thank you for shopping with ${SHOP}.`,
+    order_status: ({ orderRef }) => `There is an update on your order${ref(orderRef, " ")}. If you have any question, just reply here.`,
+    payment_reminder: ({ orderRef }) => `We cannot see the payment for your order${ref(orderRef, " ")} yet. If you would like to complete the order, reply here and we will help.`,
+    return_status: ({ orderRef }) => `We would like to talk to you about the return request for your order${ref(orderRef, " ")}. Please reply here.`,
+    review_request: ({ orderRef }) => `You recently shopped with us${ref(orderRef, " (order ")}${orderRef ? ")" : ""}. If you have a minute, please tell us how it went. Your opinion matters to us.`,
+    loyalty_expiry: () => `Your ${SHOP} loyalty points will expire soon. You can see them in your account: ${SITE}`,
+    cart_reminder: () => `You left some items in your cart. If you have a question or need help, reply here: ${SITE}`,
+    welcome: () => `Welcome to ${SHOP}. If you have any question, you can ask right here: ${SITE}`,
+  },
+};
+
+const clean = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+
+export const buildWhatsappMessage = ({ type, language, name, orderRef } = {}) => {
+  if (!WHATSAPP_TYPES.includes(type)) return null;
+  const pack = language === "hi" ? DRAFTS.hi : DRAFTS.en;
+  const who = clean(name) || (language === "hi" ? "ग्राहक" : "Customer");
+  const body = pack[type]({ orderRef: clean(orderRef) });
+  return `${pack.greet(who)}\n${body}\n${pack.sign}`;
+};
+
+// wa.me only opens a chat for "91" + a 6-9 starting 10-digit mobile.
+const WA_PHONE = /^91[6-9]\d{9}$/;
+
+export const buildWhatsappLink = (phone, message) => {
+  if (typeof phone !== "string" || !WA_PHONE.test(phone)) return null;
+  if (typeof message !== "string" || !message) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+};
+
+// A skipped email keeps its button only when there was no address at all:
+// then WhatsApp is the only way to reach the customer. An opt-out is
+// respected, and "nothing left to ask" / unconfirmed / concurrent skips mean
+// there is nothing to follow up on.
+export const hasWhatsappDraft = (row) => {
+  if (!row || row.audience === "admin") return false;
+  if (!WHATSAPP_TYPES.includes(row.type)) return false;
+  if (!row.whatsapp || !WA_PHONE.test(row.whatsapp.phone || "")) return false;
+  if (row.status === "skipped" && row.reasonCode !== "NO_EMAIL") return false;
+  return true;
+};
+
+export const whatsappLinkForRow = (row, language) => {
+  if (!hasWhatsappDraft(row)) return null;
+  const message = buildWhatsappMessage({
+    type: row.type,
+    language: language || row.whatsapp.language,
+    name: row.customer?.name,
+    orderRef: row.order?.ref,
+  });
+  return buildWhatsappLink(row.whatsapp.phone, message);
+};
+
+// Why a row has no working button (shown as the disabled button's tooltip).
+export const whatsappOffReason = (row) => {
+  if (!row || row.audience === "admin") return "Owner's copy: not a customer message";
+  if (!WHATSAPP_TYPES.includes(row.type)) return "No WhatsApp message for this kind of email";
+  if (!row.whatsapp) return "No valid mobile number for this customer";
+  if (row.status === "skipped" && row.reasonCode === "OPTED_OUT") return "Customer turned off reminders";
+  if (row.status === "skipped") return "Nothing to follow up on";
+  return "WhatsApp is not available for this row";
+};

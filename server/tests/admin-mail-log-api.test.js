@@ -347,7 +347,7 @@ describe("A2 email log: what each row says", () => {
     const row = items(res)[0];
 
     expect(Object.keys(row).sort()).toEqual(
-      ["audience", "createdAt", "customer", "failureReason", "id", "notice", "order", "reasonCode", "recipient", "status", "subject", "type"].sort(),
+      ["audience", "createdAt", "customer", "failureReason", "id", "notice", "order", "reasonCode", "recipient", "status", "subject", "type", "whatsapp"].sort(),
     );
     const text = JSON.stringify(res.body);
     for (const hidden of [record.sendId, "secret-provider-id", "sentBy", "messageId", "sendId", "html", "body", "token", "otp"]) {
