@@ -5,6 +5,7 @@ import Order from "../models/Order.js";
 import User from "../models/User.js";
 import { MAIL_TYPES, MAIL_SKIP_REASONS } from "../utils/mailTypes.js";
 import { istDayStart, istDayEnd } from "../utils/istDate.js";
+import { normalizeWhatsappPhone } from "../utils/whatsappPhone.js";
 
 // A2 Communication History (owner-approved design 2026-12-06): read-only,
 // Full Admin only (see routes/adminRoutes.js). There is deliberately no
@@ -153,6 +154,16 @@ const buildMailFilter = async (query) => {
   return and.length ? { $and: and } : {};
 };
 
+// WhatsApp click-to-chat (Full Admin screens only): the customer's WhatsApp-ready
+// number and language, or null (the owner's own copies, a guest address, or
+// no usable mobile). The raw mobile is never a row field and never in the CSV.
+const whatsappFor = (doc) => {
+  if (!doc.user || doc.audience === "admin") return null;
+  const phone = normalizeWhatsappPhone(doc.user.mobile);
+  if (!phone) return null;
+  return { phone, language: doc.user.preferredLanguage === "hi" ? "hi" : "en" };
+};
+
 const toRow = (doc) => ({
   id: String(doc._id),
   createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : doc.createdAt,
@@ -166,6 +177,7 @@ const toRow = (doc) => ({
   reasonCode: doc.reasonCode || null,
   notice: doc.notice || null,
   failureReason: doc.failureReason || null,
+  whatsapp: whatsappFor(doc),
 });
 
 const failure = (res, error, label) => {
@@ -186,7 +198,7 @@ export const getMailLogs = async (req, res) => {
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .populate({ path: "user", select: "name email" })
+        .populate({ path: "user", select: "name email mobile preferredLanguage" })
         .lean(),
       MailLog.countDocuments(filter),
     ]);
