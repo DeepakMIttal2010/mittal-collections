@@ -42,6 +42,8 @@ import {
   DEFAULT_ABANDONED_SORT,
   sortAbandonedCarts,
 } from "../../utils/sortAbandonedCarts";
+import { getCurrentAdminUser } from "../../services/authService";
+import { hasCartWhatsapp, whatsappLinkForCart, outreachOffReason } from "../../utils/whatsappMessages";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
@@ -382,6 +384,10 @@ function AbandonedCartsModal({ onClose }) {
   // choice is not remembered (owner decision 2026-12-07).
   const [sortMode, setSortMode] = useState(DEFAULT_ABANDONED_SORT);
   const sortedCarts = sortAbandonedCarts(carts, sortMode);
+  // The WhatsApp link is for the Full Admin only (the server sends the number
+  // to no one else). It only opens WhatsApp with a ready message.
+  const adminUser = getCurrentAdminUser();
+  const isFullAdmin = adminUser?.role === "admin" && !adminUser?.adminRole;
 
   useEffect(() => {
     const load = async () => {
@@ -543,14 +549,36 @@ function AbandonedCartsModal({ onClose }) {
                         minute: "2-digit",
                       })}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(cart)}
-                      disabled={deletingId === cart._id}
-                      className="text-[11px] font-medium text-red-600 hover:underline disabled:opacity-50 disabled:no-underline shrink-0 ml-2"
-                    >
-                      {deletingId === cart._id ? "Removing..." : "Remove"}
-                    </button>
+                    <div className="flex items-center gap-3 shrink-0 ml-2">
+                      {isFullAdmin &&
+                        (hasCartWhatsapp(cart) ? (
+                          <a
+                            href={whatsappLinkForCart(cart)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                          >
+                            WhatsApp
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            title={outreachOffReason("cart", cart)}
+                            className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-400 cursor-not-allowed"
+                          >
+                            WhatsApp
+                          </button>
+                        ))}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(cart)}
+                        disabled={deletingId === cart._id}
+                        className="text-[11px] font-medium text-red-600 hover:underline disabled:opacity-50 disabled:no-underline"
+                      >
+                        {deletingId === cart._id ? "Removing..." : "Remove"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
