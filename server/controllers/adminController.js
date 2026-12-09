@@ -19,6 +19,7 @@ import {
   istTodayString,
   istDaysAgoString,
 } from "../utils/istDate.js";
+import { whatsappContactFor, isFullAdminRequest } from "../utils/whatsappContact.js";
 import { computeRevenue } from "../utils/revenue.js";
 import { computeSoldItems } from "../utils/soldItems.js";
 import { funnelStepMatch } from "../utils/funnelSteps.js";
@@ -1419,14 +1420,19 @@ export const getAbandonedCartDetails = async (req, res) => {
     const snapshots = await CartSnapshot.find({
       updatedAt: { $lte: abandonCutoff },
     })
-      .populate("user", "name email mobile")
+      .populate("user", "name email mobile preferredLanguage reminderEmailsOptOut")
       .sort({ updatedAt: 1 }); // longest-abandoned first
+
+    // WhatsApp outreach: only the Full Admin gets the WhatsApp-ready number.
+    const fullAdmin = isFullAdminRequest(req);
 
     const carts = snapshots.map((cart) => ({
       _id: cart._id,
       name: cart.user?.name || "Guest (not logged in)",
       email: cart.user?.email || null,
       mobile: cart.user?.mobile || null,
+      whatsapp: fullAdmin ? whatsappContactFor(cart.user) : null,
+      reminderEmailsOptOut: Boolean(cart.user?.reminderEmailsOptOut),
       items: cart.items.map((item) => ({
         name: item.name,
         quantity: item.quantity,

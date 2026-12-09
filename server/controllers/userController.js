@@ -21,6 +21,7 @@ import {
 import { notifyUser } from "../utils/notify.js";
 import { sendEmail } from "../config/mailer.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
+import { whatsappContactFor, isFullAdminRequest } from "../utils/whatsappContact.js";
 
 // How many of a customer's most recent page visits to show on their admin
 // details page — enough to see a real browsing session, not their entire
@@ -61,11 +62,19 @@ export const getAllCustomers = async (req, res) => {
               _id: "$user",
               totalOrders: { $sum: 1 },
               totalSpent: { $sum: { $ifNull: ["$totalPrice", 0] } },
+              // totalOrders counts every order, cancelled ones too. The
+              // outreach screens need "no purchase yet", so the two kinds
+              // are also counted apart.
+              activeOrders: { $sum: { $cond: [{ $ne: ["$orderStatus", "Cancelled"] }, 1, 0] } },
+              cancelledOrders: { $sum: { $cond: [{ $eq: ["$orderStatus", "Cancelled"] }, 1, 0] } },
             },
           },
         ])
       ).map((row) => [String(row._id), row]),
     );
+
+    // WhatsApp outreach: only the Full Admin gets the WhatsApp-ready number.
+    const fullAdmin = isFullAdminRequest(req);
 
     const customersWithStats = customers.map((customer) => {
       const stats = statsByUserId.get(String(customer._id));
@@ -74,6 +83,9 @@ export const getAllCustomers = async (req, res) => {
         ...customer.toObject(),
         totalOrders: stats?.totalOrders || 0,
         totalSpent: stats?.totalSpent || 0,
+        activeOrders: stats?.activeOrders || 0,
+        cancelledOrders: stats?.cancelledOrders || 0,
+        whatsapp: fullAdmin ? whatsappContactFor(customer) : null,
       };
     });
 

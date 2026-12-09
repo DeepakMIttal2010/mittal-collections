@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaSort, FaSortUp, FaSortDown } from "react-icons/fa";
 
@@ -7,11 +7,19 @@ import {
   toggleBlockCustomer,
   deleteCustomer,
 } from "../../services/adminCustomerService";
+import { getCurrentAdminUser } from "../../services/authService";
+import { filterCustomers, hadCancelledOrder } from "../../utils/customerFilters";
+import { hasCustomerWhatsapp, whatsappLinkForCustomer, outreachOffReason } from "../../utils/whatsappMessages";
 
 function AdminCustomers() {
   const [customers, setCustomers] = useState([]);
-  const [filteredCustomers, setFilteredCustomers] = useState([]);
   const [search, setSearch] = useState("");
+  const [noPurchase, setNoPurchase] = useState(false);
+  const [validMobile, setValidMobile] = useState(false);
+  // The WhatsApp link and the "Valid mobile" filter are for the Full Admin
+  // only (the server sends the number to no one else).
+  const adminUser = getCurrentAdminUser();
+  const isFullAdmin = adminUser?.role === "admin" && !adminUser?.adminRole;
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [sortBy, setSortBy] = useState("createdAt");
@@ -24,7 +32,6 @@ function AdminCustomers() {
 
     if (response.success) {
       setCustomers(response.customers);
-      setFilteredCustomers(response.customers);
     }
 
     setLoading(false);
@@ -35,18 +42,12 @@ function AdminCustomers() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy, sortOrder]);
 
-  useEffect(() => {
-    const q = search.toLowerCase();
-
-    const result = customers.filter(
-      (customer) =>
-        customer.name.toLowerCase().includes(q) ||
-        customer.email.toLowerCase().includes(q) ||
-        customer.mobile.includes(q),
-    );
-
-    setFilteredCustomers(result);
-  }, [search, customers]);
+  // (a customer with no mobile, such as a Google sign-up, is never a reason
+  // for the search to fail)
+  const filteredCustomers = useMemo(
+    () => filterCustomers(customers, { search, noPurchase, validMobile: isFullAdmin && validMobile }),
+    [customers, search, noPurchase, validMobile, isFullAdmin],
+  );
 
   const toggleSort = (field) => {
     if (sortBy === field) {
@@ -125,6 +126,26 @@ function AdminCustomers() {
           onChange={(e) => setSearch(e.target.value)}
           className="w-full max-w-md border border-slate-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-700">
+          <label className="inline-flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={noPurchase}
+              onChange={(e) => setNoPurchase(e.target.checked)}
+            />
+            No purchase yet
+          </label>
+          {isFullAdmin && (
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={validMobile}
+                onChange={(e) => setValidMobile(e.target.checked)}
+              />
+              Valid mobile
+            </label>
+          )}
+        </div>
       </div>
 
       {filteredCustomers.length === 0 ? (
@@ -157,6 +178,11 @@ function AdminCustomers() {
                   <th className="text-center px-4 py-3 font-semibold">
                     Status
                   </th>
+                  {isFullAdmin && (
+                    <th className="text-center px-4 py-3 font-semibold">
+                      WhatsApp
+                    </th>
+                  )}
                   <th className="text-center px-4 py-3 font-semibold">
                     Actions
                   </th>
@@ -173,6 +199,13 @@ function AdminCustomers() {
                       >
                         {customer.name}
                       </Link>
+                      {hadCancelledOrder(customer) && (
+                        <div className="mt-1">
+                          <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                            Had a cancelled order
+                          </span>
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-4 py-3 text-slate-600">
@@ -211,6 +244,30 @@ function AdminCustomers() {
                         {customer.isBlocked ? "Blocked" : "Active"}
                       </span>
                     </td>
+
+                    {isFullAdmin && (
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        {hasCustomerWhatsapp(customer) ? (
+                          <a
+                            href={whatsappLinkForCustomer(customer)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            WhatsApp
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            title={outreachOffReason("customer", customer)}
+                            className="inline-block rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-400 cursor-not-allowed"
+                          >
+                            WhatsApp
+                          </button>
+                        )}
+                      </td>
+                    )}
 
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">
