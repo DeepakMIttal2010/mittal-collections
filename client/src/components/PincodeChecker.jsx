@@ -1,30 +1,56 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaTruck } from "react-icons/fa";
 
 import { checkPincodeDelivery, recordDeliveryDemand } from "../services/deliveryService";
 import { useLanguage } from "../context/LanguageContext";
+import { pinStatusFromResponse } from "../utils/whatsappEnquiry";
+import WhatsAppEnquiry from "./WhatsAppEnquiry";
 
 // demandSource ("product" | "header") + productId: when set, an
 // "unavailable" answer is also noted for the admin Delivery Demand report
 // (PR-B2). The shopper sees exactly the same result either way.
-function PincodeChecker({ localDeliveryOnly = false, demandSource = null, productId = null }) {
+// enquiry ({ phone, items, source }): only the product page passes it. When the PIN is blocked by the
+// UP-only gate (not_serviceable) an enquiry block is shown under the red message.
+// onStatusChange(status | null): lets the product page's green WhatsApp button follow this PIN check
+// ("serviceable" / "not_serviceable" / "unknown"; null when the PIN is being edited). Header's checker
+// passes neither, so it behaves exactly as before.
+function PincodeChecker({ localDeliveryOnly = false, demandSource = null, productId = null, enquiry = null, onStatusChange = null }) {
   const { t } = useLanguage();
   const [pincode, setPincode] = useState("");
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
+  // Stale-answer guard: only the newest check for the PIN now in the field may change the screen.
+  const latestRequest = useRef(0);
+  const currentPin = useRef("");
+
+  // Unmount: any answer still pending must not update state.
+  useEffect(() => () => { latestRequest.current = -1; }, []);
+
+  useEffect(() => {
+    if (!onStatusChange) return;
+    onStatusChange(result?.status ? { pincode: result.pincode, status: result.status } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
 
   const handleCheck = async () => {
-    if (!/^\d{6}$/.test(pincode)) {
+    const checkedPin = pincode;
+    const requestId = ++latestRequest.current;
+    if (!/^\d{6}$/.test(checkedPin)) {
+      setChecking(false);
       setResult({ type: "invalid" });
       return;
     }
 
     setChecking(true);
-    const response = await checkPincodeDelivery(pincode);
+    const response = await checkPincodeDelivery(checkedPin);
+    // Ignore an answer for an older request, an edited PIN, or an unmounted component.
+    if (requestId !== latestRequest.current || checkedPin !== currentPin.current) return;
     setChecking(false);
 
+    const status = pinStatusFromResponse(response, { localDeliveryOnly });
+
     if (!response.success) {
-      setResult({ type: "error" });
+      setResult({ type: "error", status, pincode });
     } else if (response.deliverable === false && response.reason !== "invalid") {
       // Outside the delivery area (UP-only for now), or not verifiable
       // right now — the server's own message says which.
@@ -33,13 +59,16 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
         type: "unavailable",
         en: response.message,
         hi: response.messageHi || response.message,
+        reason: response.reason,
+        status,
+        pincode,
       });
     } else if (!response.found || response.deliverable === false) {
-      setResult({ type: "invalid" });
+      setResult({ type: "invalid", status, pincode });
     } else if (response.fastDelivery) {
-      setResult({ type: "fast", areaName: response.areaName });
+      setResult({ type: "fast", areaName: response.areaName, status, pincode });
     } else {
-      setResult({ type: "standard" });
+      setResult({ type: "standard", status, pincode });
     }
   };
 
@@ -66,8 +95,13 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
           maxLength={6}
           value={pincode}
           onChange={(e) => {
-            setPincode(e.target.value.replace(/\D/g, ""));
+            const digits = e.target.value.replace(/\D/g, "");
+            currentPin.current = digits;
+            latestRequest.current++; // invalidates any check still in flight
+            setChecking(false);
+            setPincode(digits);
             setResult(null);
+            if (onStatusChange) onStatusChange(null); // verified status cleared at once
           }}
           onKeyDown={(e) => e.key === "Enter" && handleCheck()}
           placeholder={t("Enter pincode", "पिनकोड डालें")}
@@ -114,6 +148,15 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
         <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-2">
           {t(result.en, result.hi)}
         </p>
+      )}
+
+      {result?.type === "unavailable" && result.reason === "not_serviceable" && enquiry && (
+        <WhatsAppEnquiry
+          phone={enquiry.phone}
+          items={enquiry.items}
+          pincode={result.pincode}
+          source={enquiry.source}
+        />
       )}
 
       {result?.type === "invalid" && (
