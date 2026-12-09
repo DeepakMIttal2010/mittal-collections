@@ -262,3 +262,11 @@ export const trackAddPaymentInfo = (paymentMethod, value) => {
 export const trackFilter = (filterName, filterValue) => {
   trackEvent("filter", { filter_name: filterName, filter_value: filterValue });
 };
+
+// A click on a "talk to us on WhatsApp" enquiry link (customers blocked by the UP-only delivery gate,
+// and the product page's "Ask on WhatsApp" button). It counts CLICKS only: not that a message was
+// sent (the customer still has to press Send in WhatsApp), not a lead, not a purchase. `source` says
+// where the link was; no PIN, phone number or message text is ever sent.
+export const trackWhatsAppEnquiryClick = (source) => {
+  trackEvent("whatsapp_enquiry_click", { source });
+};
