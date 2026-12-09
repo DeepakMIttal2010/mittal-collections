@@ -18,7 +18,8 @@ import { truncateAtWordBoundary } from "../utils/truncateMetaDescription";
 import { sanitizeDescriptionHtml } from "../utils/sanitizeDescriptionHtml";
 import { handleImageError } from "../utils/imageFallback";
 import { toast } from "react-toastify";
-import { trackViewItem } from "../utils/analytics";
+import { trackViewItem, trackWhatsAppEnquiryClick } from "../utils/analytics";
+import { buildEnquiryUrl } from "../utils/whatsappEnquiry";
 import { useListImpression } from "../hooks/useListImpression";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation, Link, Navigate } from "react-router-dom";
@@ -92,6 +93,9 @@ function ProductDetails() {
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
+  // What this page's own PIN check said ({ pincode, status } or null): decides whether the green
+  // WhatsApp button is "Order on WhatsApp" (verified serviceable UP PIN) or "Ask on WhatsApp".
+  const [pinCheck, setPinCheck] = useState(null);
   const [zoomStyle, setZoomStyle] = useState({});
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [mainImageLoaded, setMainImageLoaded] = useState(false);
@@ -1245,6 +1249,18 @@ function ProductDetails() {
             localDeliveryOnly={product.localDeliveryOnly}
             demandSource="product"
             productId={product._id}
+            onStatusChange={setPinCheck}
+            enquiry={{
+              phone: whatsappPhone,
+              source: "product_pin_blocked",
+              items: [
+                {
+                  name: t(product.name, product.nameHi),
+                  quantity,
+                  url: `${SITE_URL}${productUrl(product, isHindi)}`,
+                },
+              ],
+            }}
           />
 
           {product.colorVariesNote && (
@@ -1449,19 +1465,42 @@ function ProductDetails() {
                 className="flex items-center justify-center gap-2 w-full bg-slate-200 text-slate-400 font-semibold rounded-full px-6 py-3 mt-3 cursor-not-allowed"
               >
                 <FaWhatsapp />
-                {t("Order on WhatsApp", "WhatsApp पर ऑर्डर करें")}
+                {pinCheck?.status === "serviceable"
+                  ? t("Order on WhatsApp", "WhatsApp पर ऑर्डर करें")
+                  : t("Ask on WhatsApp", "WhatsApp पर पूछें")}
               </button>
             ) : (
               <a
-                href={`https://wa.me/${toWhatsAppNumber(whatsappPhone)}?text=${encodeURIComponent(
-                  `Hi, I want to order this product:\n${product.name}${selectedVariant ? ` - Size: ${selectedVariant.size}` : ""} (₹${displayPrice})\n${shareUrl}`,
-                )}`}
+                href={
+                  pinCheck?.status === "serviceable"
+                    ? `https://wa.me/${toWhatsAppNumber(whatsappPhone)}?text=${encodeURIComponent(
+                        `Hi, I want to order this product:\n${product.name}${selectedVariant ? ` - Size: ${selectedVariant.size}` : ""} (₹${displayPrice})\n${shareUrl}`,
+                      )}`
+                    : buildEnquiryUrl({
+                        phone: whatsappPhone,
+                        pincode: pinCheck?.pincode,
+                        items: [
+                          {
+                            name: t(product.name, product.nameHi),
+                            quantity,
+                            url: `${SITE_URL}${productUrl(product, isHindi)}`,
+                          },
+                        ],
+                      })
+                }
+                onClick={
+                  pinCheck?.status === "serviceable"
+                    ? undefined
+                    : () => trackWhatsAppEnquiryClick("product_ask_button")
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full bg-[#25D366] hover:bg-[#1ebe5a] text-white font-semibold rounded-full px-6 py-3 mt-3 transition-colors"
               >
                 <FaWhatsapp />
-                {t("Order on WhatsApp", "WhatsApp पर ऑर्डर करें")}
+                {pinCheck?.status === "serviceable"
+                  ? t("Order on WhatsApp", "WhatsApp पर ऑर्डर करें")
+                  : t("Ask on WhatsApp", "WhatsApp पर पूछें")}
               </a>
             ))}
 
