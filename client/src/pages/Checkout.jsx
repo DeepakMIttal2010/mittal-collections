@@ -17,6 +17,9 @@ import {
   validateCoupon,
 } from "../services/couponService";
 import { getSiteSettings } from "../services/settingsService";
+import WhatsAppEnquiry from "../components/WhatsAppEnquiry";
+import { SITE_URL } from "../utils/siteUrl";
+import { productUrl } from "../utils/productUrl";
 import { getPublicRewardsInfo, getMyLoyaltySummary } from "../services/rewardsService";
 import { checkPincodeDelivery, recordDeliveryDemand } from "../services/deliveryService";
 import { calculateDeliveryFee } from "../utils/shipping";
@@ -91,6 +94,8 @@ function Checkout() {
   // Set when the selected address's PIN can't be ordered to (UP-only
   // delivery for now) — { en, hi } message. The server enforces this too.
   const [deliveryUnavailable, setDeliveryUnavailable] = useState(null);
+  // The shop's WhatsApp number (site settings), for the enquiry block under the blocked-PIN message.
+  const [whatsappPhone, setWhatsappPhone] = useState("");
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -119,6 +124,7 @@ function Checkout() {
       const response = await getSiteSettings();
 
       if (response.success) {
+        setWhatsappPhone(response.settings.phone || "");
         setShipping({
           freeShippingThreshold: response.settings.freeShippingThreshold ?? 499,
           deliveryFee: response.settings.deliveryFee ?? 49,
@@ -214,6 +220,7 @@ function Checkout() {
         setDeliveryUnavailable({
           en: response.message,
           hi: response.messageHi || response.message,
+          reason: response.reason,
         });
         // PR-B2 Delivery Demand: note the blocked cart (the server keeps
         // it only for a signed-in customer and prices it itself). The
@@ -768,6 +775,24 @@ function Checkout() {
               <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-3">
                 {t(deliveryUnavailable.en, deliveryUnavailable.hi)}
               </p>
+            )}
+
+            {deliveryUnavailable?.reason === "not_serviceable" && (
+              <div className="mb-3">
+                <WhatsAppEnquiry
+                  phone={whatsappPhone}
+                  pincode={selectedAddress?.pincode}
+                  source="checkout_pin_blocked"
+                  items={cartItems.map((item) => ({
+                    name: t(item.name, item.nameHi),
+                    quantity: item.quantity,
+                    url: `${SITE_URL}${productUrl(
+                      { _id: item.productId || item._id, slug: item.slug, name: item.name },
+                      isHindi,
+                    )}`,
+                  }))}
+                />
+              </div>
             )}
 
             {!deliveryUnavailable && localDeliveryBlocked && (
