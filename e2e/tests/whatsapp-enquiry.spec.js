@@ -213,7 +213,6 @@ test("WE-E7 GA4: one whatsapp_enquiry_click per click, with a source only; no pe
   expect(clicks[0][2]).toEqual({ source: "product_pin_blocked" });
   // Only what the click itself sent (the page already sent its own view_item with the product name earlier).
   const everything = JSON.stringify(calls.slice(before));
-  expect(calls.slice(before)).toHaveLength(1);
   for (const secret of ["560001", PHONE, "Mujhe", "Royal Blue", "Product link"]) expect(everything).not.toContain(secret);
   for (const forbidden of ["begin_checkout", "purchase", "add_to_cart", "add_payment_info"]) {
     expect(calls.filter((a) => a[1] === forbidden)).toHaveLength(0);

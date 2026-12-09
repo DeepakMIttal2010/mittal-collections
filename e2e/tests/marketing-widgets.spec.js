@@ -144,13 +144,15 @@ test.describe("WhatsApp buttons", () => {
     await expect(button).toHaveAttribute("href", /^https:\/\/wa\.me\//);
   });
 
-  test("product-page WhatsApp button is pre-filled and enabled for an in-stock product", async ({
+  test("product-page WhatsApp button is an enabled, pre-filled enquiry link for an in-stock product (no PIN checked yet)", async ({
     page,
   }) => {
     const { path } = await getSeededProductPath();
     await page.goto(path);
-    const button = page.getByRole("link", { name: /order on whatsapp/i });
+    // Without a verified UP PIN the button is an enquiry ("Ask on WhatsApp"), not an order.
+    const button = page.getByRole("link", { name: /ask on whatsapp/i });
     await expect(button).toBeVisible();
+    await expect(page.getByRole("link", { name: /order on whatsapp/i })).toHaveCount(0);
     const href = await button.getAttribute("href");
     expect(href).toContain("wa.me");
     expect(decodeURIComponent(href)).toContain("Luxury Cotton Bedsheet");
@@ -161,12 +163,12 @@ test.describe("WhatsApp buttons", () => {
   }) => {
     const outOfStockPath = await createOutOfStockProductPath();
     await page.goto(outOfStockPath);
-    const button = page.getByRole("button", { name: /order on whatsapp/i });
+    const button = page.getByRole("button", { name: /(ask|order) on whatsapp/i });
     await expect(button).toBeVisible();
     await expect(button).toBeDisabled();
     // Confirm the in-stock variant (a real link) does NOT also render.
     await expect(
-      page.getByRole("link", { name: /order on whatsapp/i }),
+      page.getByRole("link", { name: /(ask|order) on whatsapp/i }),
     ).toHaveCount(0);
   });
 });
