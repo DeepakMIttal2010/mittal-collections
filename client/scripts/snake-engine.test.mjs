@@ -22,6 +22,10 @@ import {
   readBestScore,
   saveBestScore,
   gameEndEffects,
+  LEVEL_COUNT,
+  POINTS_PER_LEVEL,
+  WIN_SCORE,
+  levelForScore,
 } from "../src/game/snakeEngine.js";
 
 // Small deterministic RNG (mulberry32) so every run is the same.
@@ -263,4 +267,40 @@ test("game end: Game Over saves the best score AND reports snake_game_over; You 
   for (const status of ["ready", "running", "paused"]) {
     assert.deepEqual(gameEndEffects(status), { saveBest: false, reportGameOver: false }, status);
   }
+});
+
+test("levels: 9 levels, one per 50 points, Level 9 from 400 (clamped, never a 10th)", () => {
+  assert.equal(LEVEL_COUNT, 9);
+  assert.equal(POINTS_PER_LEVEL, 50);
+  assert.equal(WIN_SCORE, 450);
+  const expected = [[0, 1], [10, 1], [49, 1], [50, 2], [99, 2], [100, 3], [149, 3], [150, 4], [350, 8], [399, 8], [400, 9], [449, 9], [450, 9], [9999, 9]];
+  for (const [score, level] of expected) assert.equal(levelForScore(score), level, "score " + score);
+});
+
+test("speed rule is untouched by levels: 180 ms start, -10 ms per 5 foods, 100 ms floor (reached at 40 foods = 400 points = Level 9)", () => {
+  assert.equal(tickInterval(0), 180);
+  assert.equal(tickInterval(5), 170);
+  assert.equal(tickInterval(39), 110);
+  assert.equal(tickInterval(40), 100);
+  assert.equal(tickInterval(45), 100);
+});
+
+test("Level 9 is reached at 400 but the game is only won at 450 (Level 9 complete)", () => {
+  const base = running();
+  const head = base.snake[0];
+  const eatNext = (score) => step({ ...base, score, foodsEaten: score / 10, food: { x: head.x + 1, y: head.y } }, seeded(3));
+  const at400 = eatNext(390);
+  assert.equal(at400.score, 400);
+  assert.equal(levelForScore(at400.score), 9);
+  assert.equal(at400.status, "running");
+  const at440 = eatNext(430);
+  assert.equal(at440.score, 440);
+  assert.equal(at440.status, "running");
+  const won = eatNext(440);
+  assert.equal(won.score, 450);
+  assert.equal(won.status, "won");
+  assert.equal(won.reason, "levels");
+  assert.equal(won.snake.length, base.snake.length + 1);
+  assert.strictEqual(step(won, () => 0.5), won); // nothing moves after the win
+  assert.deepEqual(gameEndEffects(won.status), { saveBest: true, reportGameOver: false }); // a win is not a Game Over
 });

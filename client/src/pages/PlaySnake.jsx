@@ -1,15 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FaArrowDown, FaArrowLeft, FaArrowRight, FaArrowUp } from "react-icons/fa";
 
 import Seo from "../components/Seo";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
-import { trackSnakeGameOver, trackSnakeGameRestart, trackSnakeGameStart } from "../utils/analytics";
+import { useModalA11y } from "../hooks/useModalA11y";
+import { getBannerCoupon } from "../services/couponService";
+import {
+  trackSnakeCouponShown,
+  trackSnakeGameOver,
+  trackSnakeGameRestart,
+  trackSnakeGameStart,
+  trackSnakeMilestone,
+  trackSnakeShopClick,
+} from "../utils/analytics";
+import {
+  COUPON_THRESHOLD,
+  TERMS_PATH,
+  couponOffer,
+  crossedMilestones,
+  loadCouponState,
+  offerDisclaimers,
+  shopDestination,
+} from "../game/snakeCoupon";
 import {
   GRID_SIZE,
+  LEVEL_COUNT,
   createGame,
   gameEndEffects,
+  levelForScore,
   pauseGame,
   readBestScore,
   saveBestScore,
@@ -22,7 +42,8 @@ import {
 
 // Snake game page (/play, /hi/play). Not a shop page: noindex, no PageVisit record, no floating
 // widgets (see App.jsx, VisitTracker.jsx). All rules live in game/snakeEngine.js; this file only
-// draws, reads input and reports GA4 events (score + language, nothing else).
+// draws, reads input and reports GA4 events (score, language, active play time, a milestone number and a
+// predefined Shop destination, nothing personal).
 
 // Brand palette: dark green board, soft green snake with a cream head, golden food (the site gold).
 const COLORS = {
@@ -38,6 +59,8 @@ const COLORS = {
 // drawn, the plain gold circle below is used, so the game never depends on it.
 const FOOD_ICON_URL = "/favicon.svg";
 const FOOD_ICON_SIZE_RATIO = 0.9; // of one cell
+
+const LEVEL_UP_MS = 1500; // how long the small "Level Up" message stays
 
 const CELL = 24;
 const SIZE = GRID_SIZE * CELL;
@@ -120,6 +143,52 @@ function draw(canvas, game, foodIcon) {
   });
 }
 
+// The 150-point welcome offer. Shown over the game over / You Win screen; the text comes only from the coupon API.
+function OfferDialog({ open, onClose, offer, score, isHindi, onShop }) {
+  const panelRef = useModalA11y(open, onClose);
+  if (!open || !offer) return null;
+  const tx = (en, hi) => (isHindi ? hi : en);
+  const disclaimers = offerDisclaimers(isHindi);
+  const shop = shopDestination(isHindi);
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={tx("Your offer", "आपका ऑफर")}
+        tabIndex={-1}
+        className="relative w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0f3d2e] text-[#f5ecd0] shadow-xl p-5 text-center"
+      >
+        <p className="text-lg font-bold">{tx(`Great game! You scored ${score}`, `शानदार! आपका स्कोर ${score}`)}</p>
+        <p className="mt-2 text-sm">{offer.headline}</p>
+        <p
+          className="mt-3 inline-block rounded-lg border border-dashed border-amber-400 px-4 py-2 text-xl font-bold tracking-wider text-amber-300"
+          data-testid="snake-offer-code"
+        >
+          {offer.code}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <Link to={shop.path} onClick={onShop} className="px-5 py-3 rounded-xl bg-amber-500 text-white font-semibold">
+            {tx("Shop Now", "अभी खरीदें")}
+          </Link>
+          <button type="button" onClick={onClose} className="px-5 py-3 rounded-xl border border-[#f5ecd0]/60 font-medium">
+            {tx("Close", "बंद करें")}
+          </button>
+        </div>
+        <p className="mt-4 text-xs opacity-90">{disclaimers.delivery}</p>
+        <p className="mt-1 text-xs opacity-90">
+          {disclaimers.terms}{" "}
+          <Link to={TERMS_PATH} className="underline">
+            {disclaimers.termsLink}
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function PlaySnake() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -139,6 +208,23 @@ function PlaySnake() {
   const [boardPx, setBoardPx] = useState(null); // null = desktop: the board simply fills its column
   const [compact, setCompact] = useState(() => matches(COMPACT_QUERY));
   const touchStart = useRef(null);
+  const level = levelForScore(game.score);
+  const reachedOffer = game.score >= COUPON_THRESHOLD;
+  // Level Up message, run-level bookkeeping (milestones, active play time) and the 150-point offer.
+  const [levelUp, setLevelUp] = useState(false);
+  const levelUpTimer = useRef(null);
+  const prevLevelRef = useRef(1);
+  const prevScoreRef = useRef(0);
+  const activeMsRef = useRef(0); // accumulated ACTIVE play time of this run (pause and hidden tab are not in it)
+  const runningSinceRef = useRef(null);
+  // The coupon is asked for ONCE per page visit, the first time a run reaches 150 points (a restart does not ask
+  // again, and a language switch keeps the answer). status: idle | loading | ready | none.
+  const [couponInfo, setCouponInfo] = useState({ status: "idle", coupon: null });
+  const couponStartedRef = useRef(false);
+  const aliveRef = useRef(true);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const offerShownForRunRef = useRef(false); // snake_coupon_shown fires once per run, when the offer is really on screen
+  const offer = couponInfo.status === "ready" ? couponOffer(couponInfo.coupon, isHindi) : null;
   // The food icon is fetched once when the page opens (not per tick); `foodIconVersion` only asks for a redraw
   // when it arrives. Until then, or if it never loads or decodes, the food is the plain gold circle.
   const foodIconRef = useRef(null);
@@ -192,7 +278,57 @@ function PlaySnake() {
     };
   }, []);
 
-  // The tick: one move after the current interval; rescheduled whenever the head has moved (a turn
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      clearTimeout(levelUpTimer.current);
+    };
+  }, []);
+
+  // Small "Level Up" message when the level goes up; a new run (level goes back to 1) just clears it.
+  useEffect(() => {
+    if (level > prevLevelRef.current) {
+      setLevelUp(true);
+      clearTimeout(levelUpTimer.current);
+      levelUpTimer.current = setTimeout(() => setLevelUp(false), LEVEL_UP_MS);
+    } else if (level < prevLevelRef.current) {
+      clearTimeout(levelUpTimer.current);
+      setLevelUp(false);
+    }
+    prevLevelRef.current = level;
+  }, [level]);
+
+  // 50 / 100 / 150 points: each reported once per run (the score only goes up inside a run; a new run starts
+  // from 0, so the same milestones count again there). Pause, resume and a language switch do not touch the score.
+  useEffect(() => {
+    for (const milestone of crossedMilestones(prevScoreRef.current, game.score)) trackSnakeMilestone(milestone, lang);
+    prevScoreRef.current = game.score;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.score]);
+
+  // Active play time: running -> paused/over/won stops the clock; a hidden tab pauses the game, so it stops too.
+  useEffect(() => {
+    const now = performance.now();
+    if (game.status === "running") {
+      if (runningSinceRef.current === null) runningSinceRef.current = now;
+    } else if (runningSinceRef.current !== null) {
+      activeMsRef.current += now - runningSinceRef.current;
+      runningSinceRef.current = null;
+    }
+  }, [game.status]);
+
+  // First time ANY run reaches 150: ask the existing welcome-coupon API once. No usable coupon -> no offer at all.
+  useEffect(() => {
+    if (!reachedOffer || couponStartedRef.current) return;
+    couponStartedRef.current = true;
+    setCouponInfo({ status: "loading", coupon: null });
+    loadCouponState(getBannerCoupon).then((state) => {
+      if (aliveRef.current) setCouponInfo(state); // never stays "loading": failures and bad coupons end as "none"
+    });
+  }, [reachedOffer]);
+
+  // The tick: one move after rescheduled whenever the head has moved (a turn
   // alone does not restart the timer, so quick key presses never stall the snake).
   const head = game.snake[0];
   useEffect(() => {
@@ -231,9 +367,19 @@ function PlaySnake() {
     if (!finished) return;
     if (effects.saveBest) setBest(saveBestScore(getStorage(), game.score));
     // A win saves the best score too but is NOT a Game Over (see gameEndEffects).
-    if (effects.reportGameOver) trackSnakeGameOver(game.score, lang);
+    if (effects.reportGameOver) trackSnakeGameOver(game.score, lang, Math.round(activeMsRef.current / 1000));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
+
+  // The offer opens over the game over / You Win screen, once per run, only when it is valid and ready (while the
+  // coupon API is still pending the end screen shows a loading line instead, never half a coupon).
+  useEffect(() => {
+    if (!finished || !reachedOffer || !offer || offerShownForRunRef.current) return;
+    offerShownForRunRef.current = true;
+    setOfferOpen(true);
+    trackSnakeCouponShown(game.score, lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, reachedOffer, offer]);
 
   // A hidden tab pauses the game.
   useEffect(() => {
@@ -244,13 +390,24 @@ function PlaySnake() {
     return () => document.removeEventListener("visibilitychange", onHide);
   }, []);
 
+  const newRun = () => {
+    activeMsRef.current = 0;
+    runningSinceRef.current = null;
+    offerShownForRunRef.current = false;
+    setOfferOpen(false);
+  };
+
   const start = useCallback(() => {
+    if (statusRef.current === "ready") {
+      newRun();
+      trackSnakeGameStart(lang);
+    }
     setGame((g) => (g.status === "ready" ? startGame(g) : g));
-    if (statusRef.current === "ready") trackSnakeGameStart(0, lang);
   }, [lang]);
 
   const restart = useCallback(() => {
     trackSnakeGameRestart(game.score, lang);
+    newRun();
     setGame(startGame(createGame(Math.random)));
   }, [game.score, lang]);
 
@@ -329,9 +486,21 @@ function PlaySnake() {
 
       <h1 className={compact ? "sr-only" : "text-lg md:text-2xl font-bold text-slate-900 mb-1 md:mb-3 text-center"}>{title}</h1>
 
-      <div className="flex justify-between items-center min-h-8 text-sm font-semibold text-slate-700 mb-2">
+      <div className="flex justify-between items-center gap-2 min-h-8 text-xs md:text-sm font-semibold text-slate-700 mb-2 whitespace-nowrap">
         <span>
-          {tx("Score", "स्कोर")}: <span data-testid="snake-score">{game.score}</span>
+          <span data-testid="snake-hud-score">
+            {tx("Score", "स्कोर")}: <span data-testid="snake-score">{game.score}</span>
+            {!reachedOffer ? ` / ${COUPON_THRESHOLD}` : ""}
+          </span>
+          {reachedOffer && offer && (
+            <span data-testid="snake-offer-unlocked" title={tx("Offer unlocked", "ऑफर अनलॉक")}>
+              {" "}
+              🎁<span className="sr-only">{tx("Offer unlocked", "ऑफर अनलॉक")}</span>
+            </span>
+          )}
+        </span>
+        <span data-testid="snake-level" data-levelup={levelUp ? "true" : "false"} className={levelUp ? "rounded bg-amber-400 px-1.5 text-slate-900" : ""}>
+          {levelUp ? tx(`▲ Level ${level}!`, `▲ स्तर ${level}!`) : tx(`Level ${level} / ${LEVEL_COUNT}`, `स्तर ${level} / ${LEVEL_COUNT}`)}
         </span>
         {/* Phone: Pause lives in this row (no extra row between the board and the pad). */}
         <span className="md:hidden min-w-[4.5rem] text-center">
@@ -393,6 +562,16 @@ function PlaySnake() {
                 {tx("Restart", "दोबारा खेलें")}
               </button>
             )}
+            {finished && reachedOffer && couponInfo.status === "loading" && (
+              <p className="text-xs text-[#f5ecd0]" data-testid="snake-offer-loading">
+                {tx("Checking your offer…", "आपका ऑफर देखा जा रहा है…")}
+              </p>
+            )}
+            {finished && reachedOffer && offer && !offerOpen && (
+              <button type="button" onClick={() => setOfferOpen(true)} className="px-4 py-2 rounded-lg border border-[#f5ecd0]/60 text-sm font-medium text-[#f5ecd0]">
+                {tx("View offer", "ऑफर देखें")}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -434,8 +613,17 @@ function PlaySnake() {
       </p>
 
       <p className="sr-only" aria-live="polite">
-        {`${tx("Score", "स्कोर")} ${game.score}. ${statusText}`}
+        {`${tx("Score", "स्कोर")} ${game.score}. ${tx("Level", "स्तर")} ${level}. ${statusText}`}
       </p>
+
+      <OfferDialog
+        open={offerOpen && finished}
+        onClose={() => setOfferOpen(false)}
+        offer={offer}
+        score={game.score}
+        isHindi={isHindi}
+        onShop={() => trackSnakeShopClick(game.score, lang, shopDestination(isHindi).name)}
+      />
     </div>
   );
 }
