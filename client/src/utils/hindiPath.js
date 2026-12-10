@@ -16,7 +16,7 @@ export const langPrefix = (pathname = "") => (isHindiPath(pathname) ? "/hi" : ""
 // Pages that exist in both languages (home, categories, products,
 // articles, new arrivals) -- there the URL is the language, full stop.
 const hasHindiVersion = (pathname = "") =>
-  /^\/(hi(\/|$)|$|category\/|product\/|articles(\/|$)|new-arrivals\/?$)/.test(pathname);
+  /^\/(hi(\/|$)|$|category\/|product\/|articles(\/|$)|new-arrivals\/?$|play\/?$)/.test(pathname);
 
 // Should links on this page go to the Hindi pages? On a bilingual page
 // the URL decides; on a page with no /hi URL (cart, checkout, search,

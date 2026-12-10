@@ -118,6 +118,8 @@ const Tickets = lazyWithReload(() => import("../pages/Tickets"));
 const TicketDetail = lazyWithReload(() => import("../pages/TicketDetail"));
 const Returns = lazyWithReload(() => import("../pages/Returns"));
 const Notifications = lazyWithReload(() => import("../pages/Notifications"));
+// Snake game: its own chunk, fetched only when someone opens /play or /hi/play.
+const PlaySnake = lazyWithReload(() => import("../pages/PlaySnake"));
 
 const AdminProtectedRoute = lazyWithReload(() => import("./AdminProtectedRoute"));
 const AdminLogin = lazyWithReload(() => import("../pages/admin/AdminLogin"));
@@ -318,6 +320,8 @@ function AppRoutes() {
             path="/hi/category/:categorySlug/:subcategorySlug"
             element={<CategoryPage />}
           />
+          <Route path="/play" element={<PlaySnake />} />
+          <Route path="/hi/play" element={<PlaySnake />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 

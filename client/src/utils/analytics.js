@@ -270,3 +270,9 @@ export const trackFilter = (filterName, filterValue) => {
 export const trackWhatsAppEnquiryClick = (source) => {
   trackEvent("whatsapp_enquiry_click", { source });
 };
+
+// Snake game (/play, /hi/play). Parameters are only the score and the page language -- no PIN, phone,
+// customer id or anything else, and never an e-commerce event. These are not shop conversions.
+export const trackSnakeGameStart = (score, language) => trackEvent("snake_game_start", { score, language });
+export const trackSnakeGameOver = (score, language) => trackEvent("snake_game_over", { score, language });
+export const trackSnakeGameRestart = (score, language) => trackEvent("snake_game_restart", { score, language });

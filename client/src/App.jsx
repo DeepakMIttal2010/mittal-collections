@@ -8,6 +8,7 @@ import VisitTracker from "./components/VisitTracker";
 import WhatsAppButton from "./components/WhatsAppButton";
 import CompareBar from "./components/CompareBar";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { isGamePath } from "./utils/languageFromPath";
 
 // These auth pages are short, vertically-centered forms whose own
 // primary CTA (Sign in / Create account / etc.) lands inside the exact
@@ -27,17 +28,21 @@ function App() {
   const isAdmin = pathname.startsWith("/admin");
   const isAuthPage = AUTH_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
+  // The Snake page has on-screen controls at the bottom of the screen, exactly where these floating
+  // buttons sit, so none of them is shown there.
+  const isGamePage = isGamePath(pathname);
+
   return (
     <>
       <ScrollToTop />
       <ErrorBoundary resetKey={pathname}>
         <AppRoutes />
       </ErrorBoundary>
-      {!isAuthPage && <BackToTopButton />}
+      {!isAuthPage && !isGamePage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       <VisitTracker />
-      {!isAdmin && !isAuthPage && <WhatsAppButton />}
-      {!isAdmin && <CompareBar />}
+      {!isAdmin && !isAuthPage && !isGamePage && <WhatsAppButton />}
+      {!isAdmin && !isGamePage && <CompareBar />}
     </>
   );
 }
