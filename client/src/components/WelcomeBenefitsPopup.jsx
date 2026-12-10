@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   FaTimes,
   FaCheckCircle,
@@ -17,6 +17,7 @@ import { getSiteSettings } from "../services/settingsService";
 import { getBannerCoupon } from "../services/couponService";
 import { useModalA11y } from "../hooks/useModalA11y";
 import { earnCopy } from "../utils/loyaltyCopy";
+import { isGamePath } from "../utils/languageFromPath";
 import {
   WELCOME_DELAY_MS,
   scrolledFarEnough,
@@ -44,6 +45,9 @@ function WelcomeBenefitsPopup({
     clearJustRegistered,
   } = useAuth();
   const { t } = useLanguage();
+  const { pathname } = useLocation();
+  // Never over the Snake page (its controls need the screen), and no use of the 24h slot there either.
+  const onGamePage = !previewMode && isGamePath(pathname);
   const [rewards, setRewards] = useState(null);
   const [coupon, setCoupon] = useState(null);
   const [enabled, setEnabled] = useState(true);
@@ -89,6 +93,7 @@ function WelcomeBenefitsPopup({
       return;
     }
 
+    if (onGamePage) return;
     if (isLoggedIn || !enabled) return;
     if (welcomeRecentlyShown(localStorage.getItem(SHOWN_KEY))) return;
 
@@ -111,7 +116,7 @@ function WelcomeBenefitsPopup({
       clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [isLoggedIn, enabled, previewMode]);
+  }, [isLoggedIn, enabled, previewMode, onGamePage]);
 
   // Clear the just-logged-in flag without showing the popup — an
   // existing account logging in isn't a new-visitor moment.
@@ -152,9 +157,9 @@ function WelcomeBenefitsPopup({
   // can't be called conditionally (rules of hooks), but what counts as
   // "active" for focus-trapping purposes must track the same visibility
   // this component actually renders under.
-  const panelRef = useModalA11y(visible && !!rewards, handleClose);
+  const panelRef = useModalA11y(visible && !!rewards && !onGamePage, handleClose);
 
-  if (!visible || !rewards) return null;
+  if (onGamePage || !visible || !rewards) return null;
 
   const discountLabel = coupon
     ? coupon.discountType === "flat"

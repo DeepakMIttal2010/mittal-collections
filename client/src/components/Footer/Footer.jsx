@@ -300,6 +300,15 @@ function Footer() {
             </p>
           )}
 
+          <p className="text-center text-xs mb-3">
+            <Link
+              to={isHindi ? "/hi/play" : "/play"}
+              className="text-slate-400 hover:text-amber-500 hover:underline"
+            >
+              {t("🎮 Play Snake Game", "🎮 स्नेक गेम खेलें")}
+            </Link>
+          </p>
+
           <p className="text-center text-sm text-slate-400">
             {t(
               `© ${new Date().getFullYear()} Mittal Collections. All Rights Reserved.`,

@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import { recordVisit, markInternalDevice } from "../services/analyticsService";
 import { useAuth } from "../context/AuthContext";
 import { isAdminLoggedIn } from "../services/authService";
+import { isGamePath } from "../utils/languageFromPath";
 import {
   getVisitorId,
   isInternalDevice,
@@ -39,8 +40,11 @@ function VisitTracker() {
     // navigator.webdriver is set by Playwright/Selenium/Puppeteer even
     // when they spoof a normal Chrome user agent, which the server's
     // user-agent bot filter alone can't catch.
+    // The Snake page is not shopping traffic; keeping it out of PageVisit keeps the
+    // visitor/funnel reports about the shop. Its use is measured by GA4 snake_game_* events.
     if (
       pathname.startsWith("/admin") ||
+      isGamePath(pathname) ||
       isStaff ||
       isInternalDevice() ||
       navigator.webdriver

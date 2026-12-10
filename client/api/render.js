@@ -2686,6 +2686,9 @@ const buildMeta = async (path, query = {}) => {
     /^\/notifications$/,
     /^\/search$/,
     /^\/price\/.*$/,
+    // Snake game: a normal 200 page that carries <Seo noindex /> (see pages/PlaySnake.jsx).
+    /^\/play$/,
+    /^\/hi\/play$/,
     /^\/admin(\/.*)?$/,
   ];
 
