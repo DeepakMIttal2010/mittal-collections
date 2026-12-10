@@ -289,18 +289,98 @@ const BRAND = {
   food: [212, 175, 55], // #d4af37 gold (the site's --secondary)
 };
 
-test("SN-E17 board is dark green, snake soft green with a cream head, food golden", async ({ page }) => {
+// The food is the site's gold round "M" icon (favicon.svg; icon-192.png if a browser cannot draw the SVG on a canvas).
+// If the icon cannot be loaded or decoded the food is the plain gold circle. The icon is only ~22 px wide, so its
+// thin M is anti-aliased and no single pixel is reliably pure dark: the checks look at the whole 11x11 pixel square
+// at the middle of the food cell (its corners are 7.8 px out, safely inside the 9 px circle of the fallback), counting gold pixels and dark (M) pixels.
+const FOOD_CELL = { x: 15, y: 10 }; // FOOD_AHEAD puts the first food here
+const foodRegion = (page) =>
+  page.locator("canvas").evaluate(
+    (c, [cx, cy]) => {
+      const data = c.getContext("2d").getImageData(cx - 5, cy - 5, 11, 11).data;
+      const pixels = [];
+      for (let i = 0; i < data.length; i += 4) pixels.push([data[i], data[i + 1], data[i + 2]]);
+      return pixels;
+    },
+    [FOOD_CELL.x * 24 + 12, FOOD_CELL.y * 24 + 12],
+  );
+const goldCount = (pixels) => pixels.filter(([r, g, b]) => r >= 185 && g >= 130 && b <= 90).length;
+const darkCount = (pixels) => pixels.filter(([r]) => r < 120).length;
+const allBrandGold = (pixels) => pixels.every((p) => near(p, BRAND.food));
+const ICON_URLS = "**/{favicon.svg,icon-192.png}";
+
+test("SN-E17 board is dark green, snake soft green with a cream head", async ({ page }) => {
   await setup(page, { random: FOOD_AHEAD });
   await page.goto("/play");
   await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
-  // Ready state: snake at (8..10, 10) heading right, food at (15,10). Cell = 24 px, so a cell's centre is x*24+12.
+  // Ready state: snake at (8..10, 10) heading right. Cell = 24 px, so a cell's centre is x*24+12.
   const pixel = (x, y) =>
     page.locator("canvas").evaluate((c, [px, py]) => Array.from(c.getContext("2d").getImageData(px, py, 1, 1).data).slice(0, 3), [x * 24 + 12, y * 24 + 12]);
   expect(near(await pixel(0, 0), BRAND.board), "board").toBe(true);
   expect(near(await pixel(10, 10), BRAND.head), "head").toBe(true);
   expect(near(await pixel(9, 10), BRAND.body), "body").toBe(true);
   expect(near(await pixel(8, 10), BRAND.body), "tail").toBe(true);
-  expect(near(await pixel(15, 10), BRAND.food), "food").toBe(true);
+});
+
+test("SN-E17a food is the gold M icon: gold disc with dark M strokes, drawn once (no request per tick)", async ({ page }) => {
+  const iconRequests = [];
+  page.on("request", (req) => {
+    if (/\/(favicon\.svg|icon-192\.png)$/.test(new URL(req.url()).pathname)) iconRequests.push(req.url());
+  });
+  await setup(page, { random: FOOD_AHEAD });
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await expect.poll(async () => darkCount(await foodRegion(page)), { message: "dark M pixels", timeout: 20_000 }).toBeGreaterThanOrEqual(4);
+  const region = await foodRegion(page);
+  expect(goldCount(region), "gold disc pixels").toBeGreaterThanOrEqual(25);
+  expect(allBrandGold(region), "not the plain circle").toBe(false);
+
+  // Playing for a while (many ticks, many redraws) does not fetch the icon again.
+  await startButton(page).click();
+  const before = iconRequests.length;
+  await page.waitForTimeout(1200);
+  expect(iconRequests.length).toBe(before);
+});
+
+test("SN-E17b icon blocked: the food is the plain gold circle", async ({ page }) => {
+  await setup(page, { random: FOOD_AHEAD });
+  await page.route(ICON_URLS, (route) => route.abort());
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(800); // long enough for a (wrongly) successful image to have been drawn
+  const region = await foodRegion(page);
+  expect(darkCount(region)).toBe(0);
+  expect(allBrandGold(region)).toBe(true);
+});
+
+test("SN-E17c icon is corrupt (not an image): the food is the plain gold circle and the game still works", async ({ page }) => {
+  await setup(page, { random: FOOD_AHEAD });
+  await page.route(ICON_URLS, (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "this is not an image" }));
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(800);
+  const region = await foodRegion(page);
+  expect(darkCount(region)).toBe(0);
+  expect(allBrandGold(region)).toBe(true);
+  await startButton(page).click();
+  await expect(score(page)).toHaveText("10", { timeout: 15_000 }); // still plays and scores
+});
+
+test("SN-E17d the icon loads but the browser cannot draw it (drawImage throws): plain gold circle, game still works", async ({ page }) => {
+  await setup(page, { random: FOOD_AHEAD });
+  await page.addInitScript(() => {
+    CanvasRenderingContext2D.prototype.drawImage = () => {
+      throw new Error("cannot draw this image");
+    };
+  });
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(800); // the icon has arrived and a redraw was tried
+  const region = await foodRegion(page);
+  expect(darkCount(region)).toBe(0);
+  expect(allBrandGold(region)).toBe(true);
+  await startButton(page).click();
+  await expect(score(page)).toHaveText("10", { timeout: 15_000 });
 });
 
 // ---- One timer only: restart, pause/resume and the language switch must not make the snake faster ----
