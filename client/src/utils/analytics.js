@@ -271,8 +271,13 @@ export const trackWhatsAppEnquiryClick = (source) => {
   trackEvent("whatsapp_enquiry_click", { source });
 };
 
-// Snake game (/play, /hi/play). Parameters are only the score and the page language -- no PIN, phone,
-// customer id or anything else, and never an e-commerce event. These are not shop conversions.
-export const trackSnakeGameStart = (score, language) => trackEvent("snake_game_start", { score, language });
-export const trackSnakeGameOver = (score, language) => trackEvent("snake_game_over", { score, language });
+// Snake game (/play, /hi/play). Only the score, the page language, the active play time, a milestone number and a
+// predefined Shop destination -- no PIN, phone, customer id, message text or anything else, and never an e-commerce
+// event. These are not shop conversions. `snake_game_over` is a real Game Over only (a win is not one).
+export const trackSnakeGameStart = (language) => trackEvent("snake_game_start", { language });
+export const trackSnakeGameOver = (score, language, durationSeconds) =>
+  trackEvent("snake_game_over", { score, language, duration_seconds: durationSeconds });
 export const trackSnakeGameRestart = (score, language) => trackEvent("snake_game_restart", { score, language });
+export const trackSnakeMilestone = (milestoneScore, language) => trackEvent("snake_milestone", { milestone_score: milestoneScore, language });
+export const trackSnakeCouponShown = (score, language) => trackEvent("snake_coupon_shown", { score, language });
+export const trackSnakeShopClick = (score, language, destination) => trackEvent("snake_shop_click", { score, language, destination });

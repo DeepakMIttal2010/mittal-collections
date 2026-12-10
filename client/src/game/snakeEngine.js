@@ -2,7 +2,7 @@
 // whole game can be tested deterministically. States are never mutated; every function returns a new one.
 //
 // Finalized spec: 20x20 board, start length 3, start 180 ms per move, every 5 foods 10 ms faster down
-// to 100 ms, +10 per food, wall or own body = game over (no wrap-around), full board = win,
+// to 100 ms, +10 per food, wall or own body = game over (no wrap-around), full board = win, 450 points = win,
 // a 180-degree reverse is ignored. There are NO levels here (not owner-approved yet).
 
 export const GRID_SIZE = 20;
@@ -13,6 +13,15 @@ export const TICK_STEP_MS = 10;
 export const FOODS_PER_SPEEDUP = 5;
 export const POINTS_PER_FOOD = 10;
 export const BEST_SCORE_KEY = "mc-snake-best-score";
+
+// Levels: one per 50 points, 9 in all. They change NOTHING about the speed rule above (that keeps stepping every
+// 5 foods); Level 9 starts at 400 points, which is also where the speed reaches its 100 ms floor. Completing
+// Level 9 (450 points) wins the game.
+export const LEVEL_COUNT = 9;
+export const POINTS_PER_LEVEL = 50;
+export const WIN_SCORE = LEVEL_COUNT * POINTS_PER_LEVEL;
+
+export const levelForScore = (score) => Math.min(LEVEL_COUNT, Math.floor(Math.max(0, score) / POINTS_PER_LEVEL) + 1);
 
 const DELTAS = {
   up: { x: 0, y: -1 },
@@ -102,6 +111,9 @@ export function step(state, rng) {
 
   const score = state.score + POINTS_PER_FOOD;
   const foodsEaten = state.foodsEaten + 1;
+  if (score >= WIN_SCORE) {
+    return { ...state, snake, dir, queued: null, food: null, score, foodsEaten, status: "won", reason: "levels" };
+  }
   const food = spawnFood(snake, rng);
   if (food === null) {
     return { ...state, snake, dir, queued: null, food: null, score, foodsEaten, status: "won" };

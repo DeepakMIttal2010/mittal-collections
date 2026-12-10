@@ -80,10 +80,25 @@ test("WelcomeBenefitsPopup stays away from the game routes (and does not use up 
   assert.match(src, /if \(onGamePage\) return;/);
 });
 
-test("analytics: three snake events with score + language only", () => {
+test("analytics: the snake events carry exactly the approved, non-personal parameters", () => {
   const src = read("src/utils/analytics.js");
-  for (const name of ["snake_game_start", "snake_game_over", "snake_game_restart"]) assert.match(src, new RegExp(name));
-  assert.match(src, /\{ score, language \}/);
+  const events = {
+    snake_game_start: "{ language }",
+    snake_game_over: "{ score, language, duration_seconds: durationSeconds }",
+    snake_game_restart: "{ score, language }",
+    snake_milestone: "{ milestone_score: milestoneScore, language }",
+    snake_coupon_shown: "{ score, language }",
+    snake_shop_click: "{ score, language, destination }",
+  };
+  for (const [name, params] of Object.entries(events)) {
+    const line = src.split("\n").find((l) => l.includes(`"${name}"`));
+    assert.ok(line, name + " is missing");
+    assert.ok(line.includes(params), name + " params should be " + params + " but the line is: " + line.trim());
+  }
+  // Nothing personal, and the WhatsApp share event belongs to the NEXT PR:
+  const snakeBlock = src.slice(src.indexOf("// Snake game (/play"));
+  const snakeCode = snakeBlock.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n"); // the comment names the forbidden things
+  assert.doesNotMatch(snakeCode, /pincode|phone|email|customerId|userId|message_text|snake_whatsapp_share/i);
 });
 
 test("GA4: the page decides what to save and report through gameEndEffects, and reports Game Over exactly once", () => {

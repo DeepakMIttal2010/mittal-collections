@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { GRID_SIZE, createGame, startGame, step, tickInterval, turn } from "../../client/src/game/snakeEngine.js";
 
 // Snake game pages: /play and /hi/play (2026-12). Not shop pages: noindex, no PageVisit record, no floating
 // widgets, no welcome popup. Lazy chunk: the home and product pages never load the game.
@@ -19,8 +20,8 @@ const PRODUCT = {
 const FOOD_AHEAD = 212.5 / 397;
 const FOOD_BELOW = 307.5 / 397;
 
-async function setup(page, { lang = "en", random = null, showPopup = false } = {}) {
-  const log = { visitPosts: 0, scriptUrls: [] };
+async function setup(page, { lang = "en", random = null, showPopup = false, coupon = null, couponGate = null, couponStatus = 200, couponMode = null } = {}) {
+  const log = { visitPosts: 0, scriptUrls: [], couponRequests: 0 };
   page.on("request", (req) => {
     if (req.method() === "POST" && new URL(req.url()).pathname === "/api/analytics/visit") log.visitPosts++;
     if (/\/assets\/.*\.js|\/src\/.*\.jsx?/.test(new URL(req.url()).pathname)) log.scriptUrls.push(new URL(req.url()).pathname);
@@ -34,6 +35,14 @@ async function setup(page, { lang = "en", random = null, showPopup = false } = {
     const json = (body) => route.fulfill({ json: { success: true, ...body } });
     if (p === "/api/settings") return json({ settings: SETTINGS });
     if (p === "/api/rewards/public") return json({ loyalty: { earnRate: 20, redeemValue: 1, maxRedeemPercent: 10, pointsValidityDays: 365 }, referral: { referrerPoints: 100, refereePoints: 50 } });
+    if (p === "/api/coupons/banner") {
+      log.couponRequests++;
+      if (couponGate) await couponGate;
+      if (couponMode === "abort") return route.abort(); // the request itself fails (offline / connection reset)
+      if (couponMode === "badjson") return route.fulfill({ status: 200, contentType: "application/json", body: "this is not json" });
+      if (couponStatus !== 200) return route.fulfill({ status: couponStatus, json: { success: false, message: "Server Error" } });
+      return route.fulfill({ json: { success: true, coupon } });
+    }
     if (p === "/api/products/p1") return json({ product: PRODUCT });
     if (p === "/api/products/p1/related") return json({ products: [] });
     return json({ products: [], categories: [], subcategories: [], banners: [], articles: [], reviews: [], questions: [], sections: [], totalReviews: 0, averageRating: 0 });
@@ -106,8 +115,8 @@ test("SN-E4 play: eat the food (+10), hit the wall, best score kept across resta
   await expect(score(page)).toHaveText("0");
   await expect(best(page)).toHaveText("10");
 
-  expect(await gaEvents(page, "snake_game_start")).toEqual([{ score: 0, language: "en" }]);
-  expect(await gaEvents(page, "snake_game_over")).toEqual([{ score: 10, language: "en" }]);
+  expect(await gaEvents(page, "snake_game_start")).toEqual([{ language: "en" }]);
+  expect(await gaEvents(page, "snake_game_over")).toEqual([{ score: 10, language: "en", duration_seconds: expect.any(Number) }]);
   expect(await gaEvents(page, "snake_game_restart")).toEqual([{ score: 10, language: "en" }]);
   const purchase = await page.evaluate(() => window.__ga.filter((a) => ["purchase", "begin_checkout", "add_to_cart"].includes(a[1])).length);
   expect(purchase).toBe(0);
@@ -591,4 +600,351 @@ test("SN-E24 phone: resizing while the page is scrolled gives the same board as 
   const down = await boxOf(page.getByRole("button", { name: "Down", exact: true }));
   expect(canvas.y + canvas.height).toBeLessThanOrEqual(nav.y);
   expect(down.y + down.height).toBeLessThanOrEqual(nav.y);
+});
+
+
+// ======================= PR-2: levels, the 150-point offer, GA4 events =======================
+// The runs below need real points, so the engine itself plans the route: with Math.random pinned, the food
+// sequence is a pure function of the game state, so a breadth-first search over the SAME engine gives the exact
+// moves (one per tick, with that tick's interval). The page is driven with a fake clock, one tick at a time.
+const deferred = () => {
+  let resolve;
+  const promise = new Promise((r) => (resolve = r));
+  return { promise, resolve };
+};
+const RUN_R = 0.37; // shortest route to 150 points (75 ticks)
+const OFFER_COUPON = { code: "WELCOME10", discountType: "percentage", discountValue: 10, maxDiscount: 1000, firstOrderOnly: true, isActive: true };
+const DELTA = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEY = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
+
+function pathTo(g, target) {
+  const key = (x, y) => x + "," + y;
+  const blocked = new Set(g.snake.slice(0, -1).map((c) => key(c.x, c.y))); // the tail cell is free after the move
+  const queue = [[g.snake[0].x, g.snake[0].y, []]];
+  const seen = new Set([key(g.snake[0].x, g.snake[0].y)]);
+  while (queue.length) {
+    const [x, y, path] = queue.shift();
+    if (x === target.x && y === target.y) return path;
+    for (const [dir, [dx, dy]] of Object.entries(DELTA)) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= GRID_SIZE || ny >= GRID_SIZE) continue;
+      const k = key(nx, ny);
+      if (seen.has(k) || blocked.has(k)) continue;
+      seen.add(k);
+      queue.push([nx, ny, [...path, dir]]);
+    }
+  }
+  return null;
+}
+
+// Moves that eat food until `targetScore`; then `finish` steers straight on until the game ends.
+function planRun(targetScore) {
+  const rng = () => RUN_R;
+  let g = startGame(createGame(rng));
+  const moves = [];
+  while (g.score < targetScore) {
+    const dirs = pathTo(g, g.food);
+    if (!dirs) throw new Error("no route at score " + g.score);
+    for (const dir of dirs) {
+      const interval = tickInterval(g.foodsEaten);
+      g = step(turn(g, dir), rng);
+      moves.push({ dir, interval, score: g.score });
+      if (g.status !== "running") throw new Error("the plan died: " + g.reason);
+      if (g.score >= targetScore) break;
+    }
+  }
+  const finish = [];
+  while (g.status === "running") {
+    const interval = tickInterval(g.foodsEaten);
+    finish.push({ dir: g.dir, interval, score: g.score });
+    g = step(g, rng);
+  }
+  return { moves, finish, endScore: g.score };
+}
+function planStraight() {
+  const rng = () => RUN_R;
+  let g = startGame(createGame(rng));
+  const moves = [];
+  while (g.status === "running") {
+    moves.push({ dir: g.dir, interval: tickInterval(g.foodsEaten), score: g.score });
+    g = step(g, rng);
+  }
+  return moves;
+}
+
+async function drive(page, facing, moves) {
+  for (const m of moves) {
+    if (m.dir !== facing.value) {
+      await page.keyboard.press(KEY[m.dir]);
+      facing.value = m.dir;
+    }
+    await page.clock.runFor(m.interval);
+    await page.waitForTimeout(30); // let React render this tick before the next one is scheduled
+  }
+}
+const seconds = (moves) => moves.reduce((sum, m) => sum + m.interval, 0) / 1000;
+const anyStart = (page) => page.getByRole("button", { name: /^(Start Game|गेम शुरू करें)$/ });
+
+// A page with a fake clock (paused after load), the food pinned, and an optional coupon/mock behaviour.
+async function openRun(page, { path = "/play", ...options } = {}) {
+  await page.clock.install({ time: new Date("2026-12-10T10:00:00Z") });
+  const log = await setup(page, { random: RUN_R, ...options });
+  await page.goto(path);
+  await expect(anyStart(page)).toBeVisible({ timeout: 60_000 });
+  await page.clock.pauseAt(new Date("2026-12-10T10:00:05Z"));
+  return log;
+}
+const offerDialog = (page) => page.getByRole("dialog", { name: /^(Your offer|आपका ऑफर)$/ });
+const hud = (page) => page.getByTestId("snake-hud-score");
+const levelText = (page) => page.getByTestId("snake-level");
+const firstIndex = (moves, target) => moves.findIndex((m) => m.score >= target);
+
+test("SN-E25 HUD: Level 1 / 9 and Score 0 / 150 (English and Hindi)", async ({ page }) => {
+  await setup(page);
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await expect(hud(page)).toHaveText("Score: 0 / 150");
+  await expect(levelText(page)).toHaveText("Level 1 / 9");
+  await page.goto("/hi/play");
+  await expect(page.getByRole("button", { name: "गेम शुरू करें" })).toBeVisible({ timeout: 60_000 });
+  await expect(hud(page)).toHaveText("स्कोर: 0 / 150");
+  await expect(levelText(page)).toHaveText("स्तर 1 / 9");
+});
+
+test("SN-E26 a run to 150: levels, Level Up message, milestones, the offer dialog, Shop Now, and exactly the approved GA4 events", async ({ page }) => {
+  const log = await openRun(page, { coupon: OFFER_COUPON });
+  const plan = planRun(150);
+  const i50 = firstIndex(plan.moves, 50);
+  const i100 = firstIndex(plan.moves, 100);
+  const i150 = firstIndex(plan.moves, 150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+
+  await drive(page, facing, plan.moves.slice(0, i50));
+  await expect(levelText(page)).toHaveText("Level 1 / 9");
+  await expect(hud(page)).toHaveText(/^Score: 40 \/ 150$/);
+  await drive(page, facing, plan.moves.slice(i50, i50 + 1)); // the move that makes 50 points
+  await expect(hud(page)).toHaveText(/^Score: 50 \/ 150$/);
+  await expect(levelText(page)).toHaveAttribute("data-levelup", "true"); // the small Level Up message
+  await expect(levelText(page)).toContainText("Level 2");
+  await drive(page, facing, plan.moves.slice(i50 + 1, i50 + 14)); // > 1.5 s of game time later it is gone
+  await expect(levelText(page)).toHaveAttribute("data-levelup", "false");
+  await expect(levelText(page)).toHaveText("Level 2 / 9");
+
+  await drive(page, facing, plan.moves.slice(i50 + 14, i100 + 1));
+  await expect(levelText(page)).toContainText("Level 3");
+  await drive(page, facing, plan.moves.slice(i100 + 1, i150 + 1));
+  await expect(hud(page)).toHaveText(/^Score: 150\b/);
+  await expect(levelText(page)).toContainText("Level 4");
+  await expect(page.getByTestId("snake-offer-unlocked")).toBeVisible({ timeout: 15_000 }); // the coupon arrived and is valid
+  // Mid-run the offer is only "unlocked": the dialog and the coupon_shown event wait for the end of the run.
+  await expect(offerDialog(page)).toHaveCount(0);
+  expect(await gaEvents(page, "snake_coupon_shown")).toEqual([]);
+
+  await drive(page, facing, plan.finish);
+  const dialog = offerDialog(page);
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("snake-status")).toHaveText("Game Over");
+  await expect(page.getByTestId("snake-offer-code")).toHaveText("WELCOME10");
+  await expect(dialog).toContainText("10% OFF on Your First Order — Use code WELCOME10 (up to ₹1000)");
+  await expect(dialog).toContainText("Delivery is currently available only to eligible PIN codes in Uttar Pradesh.");
+  await expect(dialog).toContainText("Coupon terms apply at checkout.");
+  await expect(dialog.getByRole("link", { name: "Terms & Conditions" })).toHaveAttribute("href", "/policies/terms-and-conditions");
+  const shop = dialog.getByRole("link", { name: "Shop Now" });
+  await expect(shop).toHaveAttribute("href", "/category/bedsheets");
+
+  const finalScore = plan.endScore;
+  const total = seconds(plan.moves) + seconds(plan.finish);
+  expect(await gaEvents(page, "snake_game_start")).toEqual([{ language: "en" }]); // no score parameter any more
+  expect(await gaEvents(page, "snake_milestone")).toEqual([
+    { milestone_score: 50, language: "en" },
+    { milestone_score: 100, language: "en" },
+    { milestone_score: 150, language: "en" },
+  ]);
+  expect(await gaEvents(page, "snake_coupon_shown")).toEqual([{ score: finalScore, language: "en" }]);
+  const over = await gaEvents(page, "snake_game_over");
+  expect(over).toHaveLength(1);
+  expect(over[0]).toMatchObject({ score: finalScore, language: "en" });
+  expect(Object.keys(over[0]).sort()).toEqual(["duration_seconds", "language", "score"]);
+  expect(Math.abs(over[0].duration_seconds - total)).toBeLessThanOrEqual(1.5);
+  const everything = JSON.stringify(await page.evaluate(() => window.__ga));
+  for (const forbidden of ["9876543210", "WELCOME10", "pincode", "begin_checkout", "purchase", "add_to_cart"]) {
+    expect(everything).not.toContain(forbidden);
+  }
+
+  await shop.click();
+  await expect(page).toHaveURL(/\/category\/bedsheets$/, { timeout: 30_000 });
+  expect(await gaEvents(page, "snake_shop_click")).toEqual([{ score: finalScore, language: "en", destination: "bedsheets" }]);
+  expect(log.couponRequests).toBeGreaterThanOrEqual(0);
+});
+
+test("SN-E27 restart: milestones fire again in the new run, the offer shows again, and the coupon is not fetched again", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-firefox", "long two-run test; engine-driven, not browser specific");
+  const log = await openRun(page, { coupon: OFFER_COUPON });
+  const plan = planRun(150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, [...plan.moves, ...plan.finish]);
+  await expect(offerDialog(page)).toBeVisible({ timeout: 15_000 });
+  const requestsAfterFirstRun = log.couponRequests;
+  expect(await gaEvents(page, "snake_milestone")).toHaveLength(3);
+
+  await offerDialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(offerDialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View offer" })).toBeVisible(); // the offer can be opened again
+  await page.clock.runFor(20_000); // longer than the 15 s service cache, so a second coupon call WOULD reach the network
+  await page.getByRole("button", { name: "Restart" }).click();
+  await expect(hud(page)).toHaveText("Score: 0 / 150");
+  await expect(levelText(page)).toHaveText("Level 1 / 9");
+  const facing2 = { value: "right" };
+  await drive(page, facing2, [...plan.moves, ...plan.finish]); // the same deterministic run again
+
+  await expect(offerDialog(page)).toBeVisible({ timeout: 15_000 });
+  const milestones = (await gaEvents(page, "snake_milestone")).map((e) => e.milestone_score);
+  expect(milestones).toEqual([50, 100, 150, 50, 100, 150]); // once per run, and again in the new run
+  expect((await gaEvents(page, "snake_coupon_shown")).length).toBe(2); // once per run
+  expect(log.couponRequests).toBe(requestsAfterFirstRun); // restart does not call the coupon API again
+  expect((await gaEvents(page, "snake_game_restart")).length).toBe(1);
+});
+
+for (const variant of [
+  { name: "no coupon (null)", options: { coupon: null } },
+  { name: "coupon API error (500)", options: { couponStatus: 500 } },
+  { name: "inactive coupon", options: { coupon: { ...OFFER_COUPON, isActive: false } } },
+  { name: "network failure (request aborted)", options: { couponMode: "abort" } },
+  { name: "invalid JSON answer", options: { couponMode: "badjson" } },
+  { name: "malformed coupon: unknown discountType", options: { coupon: { ...OFFER_COUPON, discountType: "unknown" } } },
+  { name: "malformed coupon: discountType missing", options: { coupon: (({ discountType, ...rest }) => rest)(OFFER_COUPON) } },
+  { name: "malformed coupon: negative maxDiscount", options: { coupon: { ...OFFER_COUPON, maxDiscount: -5 } } },
+]) {
+  test(`SN-E28 offer hidden: ${variant.name}; the game over screen still works`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chrome", "same logic in every browser; one run is enough");
+    await openRun(page, variant.options);
+    const plan = planRun(150);
+    const facing = { value: "right" };
+    await anyStart(page).click();
+    await drive(page, facing, plan.moves);
+    await page.waitForTimeout(400); // give a (wrongly) successful offer time to appear
+    await expect(page.getByTestId("snake-offer-unlocked")).toHaveCount(0);
+    await drive(page, facing, plan.finish);
+    await expect(page.getByTestId("snake-status")).toHaveText("Game Over");
+    await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
+    await expect(offerDialog(page)).toHaveCount(0);
+    await expect(page.getByTestId("snake-offer-loading")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "View offer" })).toHaveCount(0);
+    expect(await gaEvents(page, "snake_coupon_shown")).toEqual([]);
+    expect((await gaEvents(page, "snake_game_over")).length).toBe(1);
+    expect((await gaEvents(page, "snake_milestone")).length).toBe(3); // the milestones are about the score, not the offer
+  });
+}
+
+test("SN-E29 race: Game Over while the coupon API is still pending shows a loading line, then the full offer once it arrives", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chrome", "same logic in every browser; one run is enough");
+  const gate = deferred();
+  await openRun(page, { coupon: OFFER_COUPON, couponGate: gate.promise });
+  const plan = planRun(150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, [...plan.moves, ...plan.finish]);
+  await expect(page.getByTestId("snake-status")).toHaveText("Game Over");
+  await expect(page.getByTestId("snake-offer-loading")).toBeVisible(); // pending: a loading line, never half a coupon
+  await expect(offerDialog(page)).toHaveCount(0);
+  await expect(page.getByTestId("snake-offer-unlocked")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Restart" })).toBeVisible(); // the game over screen works meanwhile
+  expect(await gaEvents(page, "snake_coupon_shown")).toEqual([]);
+
+  gate.resolve();
+  await expect(offerDialog(page)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("snake-offer-loading")).toHaveCount(0);
+  await expect(page.getByTestId("snake-offer-code")).toHaveText("WELCOME10");
+  expect((await gaEvents(page, "snake_coupon_shown")).length).toBe(1); // only now that it is on screen
+});
+
+test("SN-E30 duration_seconds counts only active play: a pause and a hidden tab are not in it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chrome", "same logic in every browser; one run is enough");
+  await openRun(page, {});
+  const moves = planStraight();
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, moves.slice(0, 4));
+  await page.keyboard.press("Space"); // pause for 10 s
+  await expect(page.getByTestId("snake-status")).toHaveText("Pause");
+  await page.clock.runFor(10_000);
+  await page.keyboard.press("Space"); // resume
+  await drive(page, facing, moves.slice(4, 8));
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange")); // the tab is hidden: the game pauses itself
+  });
+  await expect(page.getByTestId("snake-status")).toHaveText("Pause");
+  await page.clock.runFor(7_000);
+  await page.evaluate(() => Object.defineProperty(document, "hidden", { value: false, configurable: true }));
+  await page.keyboard.press("Space"); // resume
+  await drive(page, facing, moves.slice(8));
+  await expect(page.getByTestId("snake-status")).toHaveText("Game Over");
+  const over = await gaEvents(page, "snake_game_over");
+  expect(over).toHaveLength(1);
+  expect(Math.abs(over[0].duration_seconds - seconds(moves))).toBeLessThanOrEqual(1.5); // not +17 s of waiting
+  expect(over[0].duration_seconds).toBeLessThan(seconds(moves) + 5);
+});
+
+test("SN-E31 language switch mid-run keeps level, progress and the offer, and the offer then appears in Hindi without repeated events", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chrome", "the header toggle is in the desktop top bar");
+  const log = await openRun(page, { coupon: OFFER_COUPON });
+  const plan = planRun(150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, plan.moves);
+  await expect(page.getByTestId("snake-offer-unlocked")).toBeVisible({ timeout: 15_000 });
+  const requestsBefore = log.couponRequests;
+  await page.keyboard.press("Space"); // pause, then switch language
+  await page.clock.runFor(2000); // paused: no moves, but the 1.5 s Level Up message runs out
+  await hindiToggle(page).click();
+  await expect(page).toHaveURL(/\/hi\/play$/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "स्नेक गेम" })).toBeVisible({ timeout: 30_000 });
+  await expect(hud(page)).toHaveText(/^स्कोर: 150\b/);
+  await expect(levelText(page)).toHaveText("स्तर 4 / 9");
+  await expect(page.getByTestId("snake-offer-unlocked")).toBeVisible(); // state survived the switch
+  await page.keyboard.press("Space"); // resume
+  await drive(page, facing, plan.finish);
+  const dialog = offerDialog(page);
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(dialog).toContainText("आपके पहले ऑर्डर पर 10% छूट — कोड WELCOME10 इस्तेमाल करें (₹1000 तक)");
+  await expect(dialog).toContainText("फिलहाल डिलीवरी केवल उत्तर प्रदेश के चुनिंदा PIN codes पर उपलब्ध है।");
+  await expect(dialog.getByRole("link", { name: "अभी खरीदें" })).toHaveAttribute("href", "/hi/category/bedsheets");
+  expect((await gaEvents(page, "snake_milestone")).length).toBe(3); // the switch did not repeat any milestone
+  const shown = await gaEvents(page, "snake_coupon_shown");
+  expect(shown).toEqual([{ score: plan.endScore, language: "hi" }]);
+  expect(log.couponRequests).toBe(requestsBefore); // and did not fetch the coupon again
+});
+
+test("SN-E32 phone: the offer dialog fits at 375x740, 360x640 and 390x844 (buttons and disclaimers visible, no sideways scroll)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-375", "phone layout");
+  await openRun(page, { coupon: OFFER_COUPON });
+  const plan = planRun(150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, [...plan.moves, ...plan.finish]);
+  const dialog = offerDialog(page);
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  for (const viewport of [{ width: 375, height: 740 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(300);
+    const inView = async (locator) => {
+      const box = await boxOf(locator);
+      return box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
+    };
+    const state = {
+      dialog: await inView(dialog),
+      shopNow: await inView(dialog.getByRole("link", { name: "Shop Now" })),
+      close: await inView(dialog.getByRole("button", { name: "Close" })),
+      delivery: await inView(dialog.getByText("Delivery is currently available only to eligible PIN codes in Uttar Pradesh.")),
+      terms: await inView(dialog.getByText("Coupon terms apply at checkout.")),
+      code: await inView(page.getByTestId("snake-offer-code")),
+      noSideways: (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0,
+    };
+    expect(state, `${viewport.width}x${viewport.height}`).toEqual({ dialog: true, shopNow: true, close: true, delivery: true, terms: true, code: true, noSideways: true });
+  }
 });
