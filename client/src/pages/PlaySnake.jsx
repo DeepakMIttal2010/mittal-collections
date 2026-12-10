@@ -34,6 +34,11 @@ const COLORS = {
   cream: "#f5ecd0",
 };
 
+// The food is the site's gold round "M" icon (same website, never an outside server). If it cannot be loaded or
+// drawn, the plain gold circle below is used, so the game never depends on it.
+const FOOD_ICON_URL = "/favicon.svg";
+const FOOD_ICON_SIZE_RATIO = 0.9; // of one cell
+
 const CELL = 24;
 const SIZE = GRID_SIZE * CELL;
 const SWIPE_MIN_PX = 24;
@@ -72,7 +77,7 @@ const getStorage = () => {
   }
 };
 
-function draw(canvas, game) {
+function draw(canvas, game, foodIcon) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.fillStyle = COLORS.board;
@@ -88,10 +93,26 @@ function draw(canvas, game) {
     ctx.stroke();
   }
   if (game.food) {
-    ctx.fillStyle = COLORS.food;
-    ctx.beginPath();
-    ctx.arc(game.food.x * CELL + CELL / 2, game.food.y * CELL + CELL / 2, CELL * 0.38, 0, Math.PI * 2);
-    ctx.fill();
+    const cx = game.food.x * CELL + CELL / 2;
+    const cy = game.food.y * CELL + CELL / 2;
+    let drawn = false;
+    if (foodIcon) {
+      try {
+        const size = CELL * FOOD_ICON_SIZE_RATIO;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(foodIcon, cx - size / 2, cy - size / 2, size, size);
+        drawn = true;
+      } catch {
+        // an image the browser cannot draw: use the plain circle
+      }
+    }
+    if (!drawn) {
+      ctx.fillStyle = COLORS.food;
+      ctx.beginPath();
+      ctx.arc(cx, cy, CELL * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   game.snake.forEach((cell, i) => {
     ctx.fillStyle = i === 0 ? COLORS.head : COLORS.body;
@@ -118,6 +139,10 @@ function PlaySnake() {
   const [boardPx, setBoardPx] = useState(null); // null = desktop: the board simply fills its column
   const [compact, setCompact] = useState(() => matches(COMPACT_QUERY));
   const touchStart = useRef(null);
+  // The food icon is fetched once when the page opens (not per tick); `foodIconVersion` only asks for a redraw
+  // when it arrives. Until then, or if it never loads or decodes, the food is the plain gold circle.
+  const foodIconRef = useRef(null);
+  const [foodIconVersion, setFoodIconVersion] = useState(0);
   const statusRef = useRef(game.status);
   useEffect(() => {
     statusRef.current = game.status;
@@ -177,8 +202,27 @@ function PlaySnake() {
   }, [game.status, game.foodsEaten, head.x, head.y]);
 
   useEffect(() => {
-    if (canvasRef.current) draw(canvasRef.current, game);
-  }, [game]);
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        foodIconRef.current = img;
+        setFoodIconVersion((v) => v + 1);
+      }
+    };
+    img.onerror = () => {
+      foodIconRef.current = null;
+    };
+    img.src = FOOD_ICON_URL;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+      foodIconRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (canvasRef.current) draw(canvasRef.current, game, foodIconRef.current);
+  }, [game, foodIconVersion]);
 
   // Game ended (over or won): remember the best score, report once per ending.
   const effects = gameEndEffects(game.status);
