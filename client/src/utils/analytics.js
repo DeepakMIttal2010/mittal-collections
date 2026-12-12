@@ -281,3 +281,5 @@ export const trackSnakeGameRestart = (score, language) => trackEvent("snake_game
 export const trackSnakeMilestone = (milestoneScore, language) => trackEvent("snake_milestone", { milestone_score: milestoneScore, language });
 export const trackSnakeCouponShown = (score, language) => trackEvent("snake_coupon_shown", { score, language });
 export const trackSnakeShopClick = (score, language, destination) => trackEvent("snake_shop_click", { score, language, destination });
+// The player pressed "Share on WhatsApp" on the game over screen: the language only (nothing about the share itself).
+export const trackSnakeWhatsAppShare = (language) => trackEvent("snake_whatsapp_share", { language });

@@ -948,3 +948,107 @@ test("SN-E32 phone: the offer dialog fits at 375x740, 360x640 and 390x844 (butto
     expect(state, `${viewport.width}x${viewport.height}`).toEqual({ dialog: true, shopNow: true, close: true, delivery: true, terms: true, code: true, noSideways: true });
   }
 });
+
+
+// ======================= PR-3: "Share on WhatsApp" on the game over screen =======================
+const SHARE_EN = "I'm playing the Snake Game on Mittal Collections. Try it and see how high you can score! https://www.mittalcollections.com/play";
+const SHARE_HI = "मैं मित्तल कलेक्शंस का स्नेक गेम खेल रहा हूँ। आप भी खेलकर देखिए और अपना हाई स्कोर बनाइए! https://www.mittalcollections.com/hi/play";
+const shareLink = (page) => page.getByRole("link", { name: /^(Share on WhatsApp|WhatsApp पर शेयर करें)$/ });
+const sharedText = async (locator) => decodeURIComponent(new URL(await locator.getAttribute("href")).searchParams.get("text") ?? "");
+
+test("SN-E33 Share on WhatsApp: only on the game over screen, a plain wa.me link, one safe GA4 event", async ({ page }) => {
+  await setup(page, { random: FOOD_AHEAD });
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await expect(shareLink(page)).toHaveCount(0); // not on the start screen
+  await startButton(page).click();
+  await expect(shareLink(page)).toHaveCount(0); // not while playing
+  await expect(gameOver(page)).toBeVisible({ timeout: 30_000 });
+  const share = shareLink(page);
+  await expect(share).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restart" })).toBeVisible(); // the game over screen still works
+  await page.waitForTimeout(500);
+  expect(await gaEvents(page, "snake_whatsapp_share")).toEqual([]); // rendering the link is not a share
+
+  const href = await share.getAttribute("href");
+  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+  expect(new URL(href).pathname).toBe("/"); // no phone number: the player picks who gets it
+  expect(await sharedText(share)).toBe(SHARE_EN);
+  await expect(share).toHaveAttribute("target", "_blank");
+  expect(await share.getAttribute("rel")).toMatch(/noopener/);
+  expect(await share.getAttribute("rel")).toMatch(/noreferrer/);
+
+  const before = await page.evaluate(() => window.__ga.length);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), share.click()]);
+  await popup.close();
+  const after = await page.evaluate((n) => window.__ga.slice(n), before);
+  expect(after.filter((a) => a[0] === "event")).toEqual([["event", "snake_whatsapp_share", { language: "en" }]]); // nothing else, no score
+  expect(JSON.stringify(after)).not.toMatch(/wa\.me|mittalcollections|score|phone|9876543210/);
+  await expect(gameOver(page)).toBeVisible(); // sharing does not touch the game
+});
+
+test("SN-E34 Share on WhatsApp in Hindi: Hindi label and message, the /hi/play link, language hi", async ({ page }) => {
+  await setup(page, { random: FOOD_AHEAD });
+  await page.goto("/hi/play");
+  await expect(page.getByRole("button", { name: "गेम शुरू करें" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "गेम शुरू करें" }).click();
+  await expect(page.getByText("गेम समाप्त", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const share = shareLink(page);
+  await expect(share).toHaveText("WhatsApp पर शेयर करें");
+  expect(await sharedText(share)).toBe(SHARE_HI);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), share.click()]);
+  await popup.close();
+  expect(await gaEvents(page, "snake_whatsapp_share")).toEqual([{ language: "hi" }]);
+});
+
+test("SN-E35 smallest phone 360x640: Restart, View offer and Share all fit inside the board without overlapping", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-375", "phone layout");
+  await openRun(page, { coupon: OFFER_COUPON });
+  const plan = planRun(150);
+  const facing = { value: "right" };
+  await anyStart(page).click();
+  await drive(page, facing, [...plan.moves, ...plan.finish]);
+  await expect(offerDialog(page)).toBeVisible({ timeout: 15_000 });
+  await offerDialog(page).getByRole("button", { name: "Close" }).click();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(400);
+  const board = await boxOf(page.locator("canvas"));
+  expect(board.width).toBeGreaterThanOrEqual(200);
+  const parts = {
+    status: await boxOf(page.getByTestId("snake-status")),
+    restart: await boxOf(page.getByRole("button", { name: "Restart" })),
+    viewOffer: await boxOf(page.getByRole("button", { name: "View offer" })),
+    share: await boxOf(shareLink(page)),
+  };
+  for (const [name, box] of Object.entries(parts)) {
+    expect(box.x, name + " left").toBeGreaterThanOrEqual(board.x);
+    expect(box.y, name + " top").toBeGreaterThanOrEqual(board.y);
+    expect(box.x + box.width, name + " right").toBeLessThanOrEqual(board.x + board.width);
+    expect(box.y + box.height, name + " bottom").toBeLessThanOrEqual(board.y + board.height);
+  }
+  const ordered = [parts.status, parts.restart, parts.viewOffer, parts.share];
+  for (let i = 1; i < ordered.length; i++) expect(ordered[i].y).toBeGreaterThanOrEqual(ordered[i - 1].y + ordered[i - 1].height - 1); // stacked, no overlap
+});
+
+test("SN-E36 Share on WhatsApp is reachable with the keyboard, shows a visible focus ring, and Enter shares", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-375", "keyboard test; the phone project has no keyboard focus ring flow");
+  await setup(page, { random: FOOD_AHEAD });
+  await page.goto("/play");
+  await expect(startButton(page)).toBeVisible({ timeout: 60_000 });
+  await startButton(page).click();
+  await expect(gameOver(page)).toBeVisible({ timeout: 30_000 });
+  const share = shareLink(page);
+  await page.getByRole("button", { name: "Restart" }).focus(); // start from the screen's first control, then use Tab only
+  let reached = false;
+  for (let i = 0; i < 6 && !reached; i++) {
+    await page.keyboard.press("Tab");
+    reached = await share.evaluate((el) => el === document.activeElement);
+  }
+  expect(reached, "Tab reaches the share link").toBe(true);
+  const ring = await share.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(ring, "a visible focus ring (box-shadow) while focused by keyboard").not.toBe("none");
+  expect(await gaEvents(page, "snake_whatsapp_share")).toEqual([]);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
+  await popup.close();
+  expect(await gaEvents(page, "snake_whatsapp_share")).toEqual([{ language: "en" }]);
+});

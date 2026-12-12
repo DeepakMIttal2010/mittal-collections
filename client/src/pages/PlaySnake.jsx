@@ -14,6 +14,7 @@ import {
   trackSnakeGameStart,
   trackSnakeMilestone,
   trackSnakeShopClick,
+  trackSnakeWhatsAppShare,
 } from "../utils/analytics";
 import {
   COUPON_THRESHOLD,
@@ -24,6 +25,8 @@ import {
   offerDisclaimers,
   shopDestination,
 } from "../game/snakeCoupon";
+import { buildShareUrl } from "../game/snakeShare";
+import { SITE_URL } from "../utils/siteUrl";
 import {
   GRID_SIZE,
   LEVEL_COUNT,
@@ -571,6 +574,18 @@ function PlaySnake() {
               <button type="button" onClick={() => setOfferOpen(true)} className="px-4 py-2 rounded-lg border border-[#f5ecd0]/60 text-sm font-medium text-[#f5ecd0]">
                 {tx("View offer", "ऑफर देखें")}
               </button>
+            )}
+            {finished && (
+              // Optional and small: a plain wa.me share link (no phone number, no score, nothing personal).
+              <a
+                href={buildShareUrl(isHindi, SITE_URL)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackSnakeWhatsAppShare(lang)}
+                className="rounded text-xs font-medium text-[#f5ecd0] underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f3d2e]"
+              >
+                {tx("Share on WhatsApp", "WhatsApp पर शेयर करें")}
+              </a>
             )}
           </div>
         )}

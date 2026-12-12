@@ -89,16 +89,17 @@ test("analytics: the snake events carry exactly the approved, non-personal param
     snake_milestone: "{ milestone_score: milestoneScore, language }",
     snake_coupon_shown: "{ score, language }",
     snake_shop_click: "{ score, language, destination }",
+    snake_whatsapp_share: "{ language }",
   };
   for (const [name, params] of Object.entries(events)) {
     const line = src.split("\n").find((l) => l.includes(`"${name}"`));
     assert.ok(line, name + " is missing");
     assert.ok(line.includes(params), name + " params should be " + params + " but the line is: " + line.trim());
   }
-  // Nothing personal, and the WhatsApp share event belongs to the NEXT PR:
+  // Nothing personal:
   const snakeBlock = src.slice(src.indexOf("// Snake game (/play"));
   const snakeCode = snakeBlock.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n"); // the comment names the forbidden things
-  assert.doesNotMatch(snakeCode, /pincode|phone|email|customerId|userId|message_text|snake_whatsapp_share/i);
+  assert.doesNotMatch(snakeCode, /pincode|phone|email|customerId|userId|message_text/i);
 });
 
 test("GA4: the page decides what to save and report through gameEndEffects, and reports Game Over exactly once", () => {
