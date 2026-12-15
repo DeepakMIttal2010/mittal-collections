@@ -75,12 +75,21 @@ function WelcomeBenefitsPopup({
   // -new Google account completed its mobile-number step) — show the
   // congratulations variant right away, ignoring the guest-only /
   // suppression rules below which are for the pre-signup pitch.
+  // Never on /checkout: a customer who just signed up there came to place an order, and an
+  // overlay would sit on top of it. Not on /login or /register either: signup finishes there and
+  // the customer is sent on at once, and this layout-level popup would stay open over the next page
+  // (e.g. /checkout). The flag stays pending and the popup shows on the next other page instead.
+  // Clearing it as soon as it shows makes it once only, even after a reload.
   useEffect(() => {
     if (!justRegistered) return;
+    if (pathname.startsWith("/checkout")) return;
+    if (pathname.startsWith("/login") || pathname.startsWith("/register")) return;
 
     setCelebrateMode(true);
     setVisible(true);
-  }, [justRegistered]);
+    if (!previewMode) clearJustRegistered();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justRegistered, pathname]);
 
   // Guests only, at most once every 24 hours: registered customers already
   // know what the account offers. Opens after WELCOME_DELAY_MS on the site

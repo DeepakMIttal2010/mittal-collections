@@ -9,12 +9,16 @@ import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
 import CompleteMobileModal from "../components/CompleteMobileModal";
 import Seo from "../components/Seo";
+import { safeRedirect } from "../utils/safeRedirect";
+import { isMobileStepPending, setMobileStepPending } from "../utils/authFlowFlags";
 
 function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/";
-  const { login } = useAuth();
+  // Untrusted URL value: only the app's own customer pages are allowed, anything else -> "/".
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo = safeRedirect(rawRedirect);
+  const { login, isLoggedIn } = useAuth();
   const { t, language } = useLanguage();
 
   // authFetchGuard.js redirects here with this flag the moment any
@@ -41,10 +45,30 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const [showMobileModal, setShowMobileModal] = useState(false);
 
+  // Logged in already when this page OPENED (a tab left on /login, a reload): send the customer on.
+  // Captured once at first render on purpose: a Google sign-in on this page flips isLoggedIn too,
+  // and reacting to that would skip the new account's mobile step. Never after ?expired=true
+  // (the stored session just failed). If a new account's mobile step was left unfinished in this
+  // tab (flag, not "no mobile on file"), re-open that step instead of redirecting.
+  const [loggedInOnOpen] = useState(isLoggedIn);
+  useEffect(() => {
+    if (!loggedInOnOpen) return;
+    if (searchParams.get("expired") === "true") return;
+
+    if (isMobileStepPending()) {
+      setShowMobileModal(true);
+      return;
+    }
+
+    navigate(redirectTo, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleGoogleResult = (data) => {
     login(data.user, data.token);
 
     if (data.needsMobile) {
+      setMobileStepPending(true);
       setShowMobileModal(true);
     } else {
       toast.success(t("Login Successful", "लॉगिन सफल हुआ"));
@@ -165,11 +189,10 @@ function Login() {
         <CompleteMobileModal
           onDone={() => {
             setShowMobileModal(false);
-            // Brand-new Google account (see CompleteMobileModal) — send
-            // them to their account page to confirm the profile is set
-            // up, rather than wherever `redirectTo` happened to point
-            // (usually just "/").
-            navigate("/account");
+            // Brand-new Google account (see CompleteMobileModal): back to where they were
+            // going (e.g. /checkout from the cart). With no redirect, their account page as
+            // before, to confirm the profile is set up.
+            navigate(safeRedirect(rawRedirect, "/account"));
           }}
         />
       )}

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { readJsonFromStorage } from "../utils/safeLocalStorage";
 import API_BASE_URL from "../services/api";
+import { isWelcomePending, setWelcomePending, setMobileStepPending } from "../utils/authFlowFlags";
 
 const AuthContext = createContext();
 
@@ -20,7 +21,9 @@ export const AuthProvider = ({ children }) => {
   // a brand-new Google account finishing its mobile-number step), so the
   // congratulations/benefits popup shows once for new signups instead of
   // nagging repeat visitors every time they log in.
-  const [justRegistered, setJustRegistered] = useState(false);
+  // Kept in sessionStorage as well, so a popup deferred on /checkout still shows (once) after
+  // a reload in this tab. See WelcomeBenefitsPopup.jsx.
+  const [justRegistered, setJustRegistered] = useState(() => isWelcomePending());
 
   const login = (userData, token) => {
     localStorage.setItem("token", token);
@@ -32,8 +35,14 @@ export const AuthProvider = ({ children }) => {
 
   const clearJustLoggedIn = () => setJustLoggedIn(false);
 
-  const markJustRegistered = () => setJustRegistered(true);
-  const clearJustRegistered = () => setJustRegistered(false);
+  const markJustRegistered = () => {
+    setWelcomePending(true);
+    setJustRegistered(true);
+  };
+  const clearJustRegistered = () => {
+    setWelcomePending(false);
+    setJustRegistered(false);
+  };
 
   // Best-effort server-side revocation (see authMiddleware.js's
   // tokenVersion check) before clearing local storage -- previously
@@ -53,6 +62,10 @@ export const AuthProvider = ({ children }) => {
 
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    // A signup flow left half-way in this tab must not carry over to the next login here.
+    setMobileStepPending(false);
+    setWelcomePending(false);
+    setJustRegistered(false);
 
     setUser(null);
   };

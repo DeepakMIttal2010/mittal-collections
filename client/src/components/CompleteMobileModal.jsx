@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { updateProfile } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { setMobileStepPending } from "../utils/authFlowFlags";
 
 // Shown right after a Google sign-in that created a brand-new account —
 // Google doesn't provide a phone number, but the rest of the app (order
@@ -31,6 +32,7 @@ function CompleteMobileModal({ onDone }) {
 
     if (response.success) {
       updateUser({ mobile });
+      setMobileStepPending(false);
       toast.success(t("Mobile number saved", "मोबाइल नंबर सेव हो गया"));
       markJustRegistered();
       onDone();
