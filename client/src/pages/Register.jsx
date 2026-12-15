@@ -10,11 +10,15 @@ import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
 import CompleteMobileModal from "../components/CompleteMobileModal";
 import Seo from "../components/Seo";
+import { safeRedirect } from "../utils/safeRedirect";
+import { setMobileStepPending } from "../utils/authFlowFlags";
 
 function Register() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/";
+  // Untrusted URL value: only the app's own customer pages are allowed, anything else -> "/".
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo = safeRedirect(rawRedirect);
   const refFromUrl = searchParams.get("ref") || "";
 
   const [formData, setFormData] = useState({
@@ -41,6 +45,7 @@ function Register() {
     login(data.user, data.token);
 
     if (data.needsMobile) {
+      setMobileStepPending(true);
       setShowMobileModal(true);
     } else {
       toast.success(t("Signed in with Google", "Google से साइन इन हुआ"));
@@ -352,11 +357,10 @@ function Register() {
         <CompleteMobileModal
           onDone={() => {
             setShowMobileModal(false);
-            // Brand-new Google account (see CompleteMobileModal) — send
-            // them to their account page to confirm the profile is set
-            // up, rather than wherever `redirectTo` happened to point
-            // (usually just "/").
-            navigate("/account");
+            // Brand-new Google account (see CompleteMobileModal): back to where they were
+            // going (e.g. /checkout from the cart). With no redirect, their account page as
+            // before, to confirm the profile is set up.
+            navigate(safeRedirect(rawRedirect, "/account"));
           }}
         />
       )}

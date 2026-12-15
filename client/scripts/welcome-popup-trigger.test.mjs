@@ -56,7 +56,8 @@ test("component: timer OR scroll, shown once, listeners cleaned up; other behavi
   // Guests only; preview + post-registration celebration + auto-close + coupon unchanged.
   assert.match(src, /if \(isLoggedIn \|\| !enabled\) return;/);
   assert.match(src, /if \(previewMode\) \{\s*setVisible\(true\);\s*return;\s*\}/);
-  assert.match(src, /if \(!justRegistered\) return;\s*setCelebrateMode\(true\);\s*setVisible\(true\);/);
+  // Checkout login PR-1 (2026-12-14): the post-signup celebration waits on /checkout, /login and /register.
+  assert.match(src, /if \(!justRegistered\) return;\s*if \(pathname\.startsWith\("\/checkout"\)\) return;\s*if \(pathname\.startsWith\("\/login"\) \|\| pathname\.startsWith\("\/register"\)\) return;\s*setCelebrateMode\(true\);\s*setVisible\(true\);/);
   assert.match(src, /const AUTO_CLOSE_MS = 5000;/);
   assert.match(src, /getBannerCoupon\(\)\.then/);
 });
