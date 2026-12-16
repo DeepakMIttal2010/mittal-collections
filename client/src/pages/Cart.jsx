@@ -15,6 +15,7 @@ import { getProductById } from "../services/productService";
 import { calculateDeliveryFee } from "../utils/shipping";
 import { NON_RETURNABLE_LABEL, cartPointsPreview } from "../utils/cartNotices";
 import { handleImageError } from "../utils/imageFallback";
+import { trackViewCart } from "../utils/analytics";
 import Seo from "../components/Seo";
 import "./Cart.css";
 
@@ -35,6 +36,15 @@ function Cart() {
     bundleInfo,
     reconcileCartItem,
   } = useCart();
+
+  // GA4 view_cart once per visit to this page, as soon as it has items
+  // (the price refresh below can update cartItems later -- not a new view).
+  const viewCartSentRef = useRef(false);
+  useEffect(() => {
+    if (viewCartSentRef.current || cartItems.length === 0) return;
+    viewCartSentRef.current = true;
+    trackViewCart(cartItems, totalPrice);
+  }, [cartItems, totalPrice]);
 
   const [showBundleInfo, setShowBundleInfo] = useState(false);
   const [earnRate, setEarnRate] = useState(null);
