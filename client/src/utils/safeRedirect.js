@@ -76,3 +76,12 @@ export function safeRedirect(raw, fallback = "/") {
 
   return `${url.pathname}${url.search}`;
 }
+
+// True when a redirect already cleaned by safeRedirect() is the checkout
+// page: exactly "/checkout", with or without a query string. Used to show
+// the "log in to place your order" notice and the "Back to cart" link on
+// /login and /register (S1b, 2026-12-16). Give it ONLY safeRedirect()'s
+// result, never the raw ?redirect= value. Look-alikes such as
+// "/checkout-other", "/checkoutevil" or "/checkout/" are not checkout.
+export const isCheckoutRedirect = (value) =>
+  typeof value === "string" && /^\/checkout(?:\?|$)/.test(value);
