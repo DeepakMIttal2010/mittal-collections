@@ -286,8 +286,10 @@ export const trackFilter = (filterName, filterValue) => {
 // and the product page's "Ask on WhatsApp" button). It counts CLICKS only: not that a message was
 // sent (the customer still has to press Send in WhatsApp), not a lead, not a purchase. `source` says
 // where the link was; no PIN, phone number or message text is ever sent.
-export const trackWhatsAppEnquiryClick = (source) => {
-  trackEvent("whatsapp_enquiry_click", { source });
+// `language` (en/hi) is sent by the delivery-confirmation enquiry (2026-12-16); calls without it send
+// { source } only, as before. Never a PIN, city/state, phone, name or message text.
+export const trackWhatsAppEnquiryClick = (source, language) => {
+  trackEvent("whatsapp_enquiry_click", language === "en" || language === "hi" ? { source, language } : { source });
 };
 
 // Snake game (/play, /hi/play). Only the score, the page language, the active play time, a milestone number and a

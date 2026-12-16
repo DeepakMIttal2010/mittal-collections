@@ -18,6 +18,7 @@ import {
 } from "../services/couponService";
 import { getSiteSettings } from "../services/settingsService";
 import WhatsAppEnquiry from "../components/WhatsAppEnquiry";
+import { buildDeliveryEnquiryUrl, needsDeliveryConfirmation } from "../utils/whatsappEnquiry";
 import { SITE_URL } from "../utils/siteUrl";
 import { productUrl } from "../utils/productUrl";
 import { getPublicRewardsInfo, getMyLoyaltySummary } from "../services/rewardsService";
@@ -91,6 +92,8 @@ function Checkout() {
   const [showDeliveryInfo, setShowDeliveryInfo] = useState(false);
   const [showBundleInfo, setShowBundleInfo] = useState(false);
   const [localDeliveryBlocked, setLocalDeliveryBlocked] = useState(false);
+  // District/state of the selected PIN when a local-only item blocks it (for the delivery enquiry).
+  const [localBlockedPlace, setLocalBlockedPlace] = useState(null);
   // Set when the selected address's PIN can't be ordered to (UP-only
   // delivery for now) — { en, hi } message. The server enforces this too.
   const [deliveryUnavailable, setDeliveryUnavailable] = useState(null);
@@ -205,6 +208,7 @@ function Checkout() {
 
   useEffect(() => {
     setLocalDeliveryBlocked(false);
+    setLocalBlockedPlace(null);
     setDeliveryUnavailable(null);
 
     if (!selectedAddress?.pincode) return;
@@ -221,6 +225,10 @@ function Checkout() {
           en: response.message,
           hi: response.messageHi || response.message,
           reason: response.reason,
+          // Delivery-confirmation enquiry (2026-12-16): outside UP or an ambiguous state.
+          confirm: needsDeliveryConfirmation(response),
+          district: response.district,
+          state: response.state,
         });
         // PR-B2 Delivery Demand: note the blocked cart (the server keeps
         // it only for a signed-in customer and prices it itself). The
@@ -240,7 +248,9 @@ function Checkout() {
       }
 
       if (hasLocalOnlyItems) {
-        setLocalDeliveryBlocked(!(response.success && response.fastDelivery));
+        const blocked = !(response.success && response.fastDelivery);
+        setLocalDeliveryBlocked(blocked);
+        if (blocked && response.success) setLocalBlockedPlace({ district: response.district, state: response.state });
       }
     });
 
@@ -771,38 +781,57 @@ function Checkout() {
         {/* Right: order summary */}
         <div>
           <div className="border border-slate-200 rounded-xl p-5 bg-white sticky top-4">
-            {deliveryUnavailable && (
-              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-3">
-                {t(deliveryUnavailable.en, deliveryUnavailable.hi)}
-              </p>
-            )}
+            {(() => {
+              // Delivery-confirmation enquiry (2026-12-16, owner-approved wording): a PIN outside UP or
+              // an ambiguous one replaces the red message; a local-only item outside the express area
+              // keeps its "remove it or choose another address" message and gets the enquiry under it.
+              // Place Order stays disabled in every case (see its disabled prop); without a configured
+              // WhatsApp number the red messages stay as before.
+              const enquiryItems = cartItems.map((item) => ({
+                name: t(item.name, item.nameHi),
+                quantity: item.quantity,
+                url: `${SITE_URL}${productUrl(
+                  { _id: item.productId || item._id, slug: item.slug, name: item.name },
+                  isHindi,
+                )}`,
+              }));
+              const pincode = selectedAddress?.pincode;
+              const canEnquire = Boolean(buildDeliveryEnquiryUrl({ phone: whatsappPhone, items: enquiryItems, pincode }));
+              const enquiryFor = (place) => (
+                <div className="mb-3">
+                  <WhatsAppEnquiry
+                    phone={whatsappPhone}
+                    pincode={pincode}
+                    district={place?.district}
+                    state={place?.state}
+                    source="checkout_pin_blocked"
+                    items={enquiryItems}
+                  />
+                </div>
+              );
 
-            {deliveryUnavailable?.reason === "not_serviceable" && (
-              <div className="mb-3">
-                <WhatsAppEnquiry
-                  phone={whatsappPhone}
-                  pincode={selectedAddress?.pincode}
-                  source="checkout_pin_blocked"
-                  items={cartItems.map((item) => ({
-                    name: t(item.name, item.nameHi),
-                    quantity: item.quantity,
-                    url: `${SITE_URL}${productUrl(
-                      { _id: item.productId || item._id, slug: item.slug, name: item.name },
-                      isHindi,
-                    )}`,
-                  }))}
-                />
-              </div>
-            )}
+              if (deliveryUnavailable) {
+                if (deliveryUnavailable.confirm && canEnquire) return enquiryFor(deliveryUnavailable);
+                return (
+                  <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-3">
+                    {t(deliveryUnavailable.en, deliveryUnavailable.hi)}
+                  </p>
+                );
+              }
 
-            {!deliveryUnavailable && localDeliveryBlocked && (
-              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-3">
-                {t(
-                  "Sorry, an item in your cart can't be delivered to this address. Remove it or choose a different address.",
-                  "क्षमा करें, आपके कार्ट का एक आइटम इस पते पर डिलीवर नहीं हो सकता। इसे हटाएं या कोई और पता चुनें।",
-                )}
-              </p>
-            )}
+              if (!localDeliveryBlocked) return null;
+              return (
+                <>
+                  <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 mb-3">
+                    {t(
+                      "Sorry, an item in your cart can't be delivered to this address. Remove it or choose a different address.",
+                      "क्षमा करें, आपके कार्ट का एक आइटम इस पते पर डिलीवर नहीं हो सकता। इसे हटाएं या कोई और पता चुनें।",
+                    )}
+                  </p>
+                  {canEnquire && enquiryFor(localBlockedPlace)}
+                </>
+              );
+            })()}
 
             {/* CK-03: tell the customer which items can't be returned,
                 directly above Place Order so it is seen before ordering on
