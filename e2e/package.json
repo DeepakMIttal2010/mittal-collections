@@ -12,8 +12,8 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "mongoose": "^9.13.2"
+    "@playwright/test": "^1.66.0",
+    "mongoose": "^9.13.4"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3"
