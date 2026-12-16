@@ -13,6 +13,7 @@ import { getSiteSettings } from "../../services/settingsService";
 import { handleImageError } from "../../utils/imageFallback";
 import { cartPointsPreview } from "../../utils/cartNotices";
 import { useModalA11y } from "../../hooks/useModalA11y";
+import { trackViewCart } from "../../utils/analytics";
 
 function CartDrawer() {
   const navigate = useNavigate();
@@ -36,6 +37,18 @@ function CartDrawer() {
   // isCartOpen itself so the trap engages/disengages each time it's
   // actually shown, not just once on first mount.
   const panelRef = useModalA11y(isCartOpen, closeCart);
+
+  // GA4 view_cart once each time the drawer opens with something in it.
+  // The effect depends on isCartOpen only, so it runs when the drawer opens
+  // or closes -- never on a re-render or a quantity change while it stays
+  // open -- and fires only for the opening (S1b).
+  useEffect(() => {
+    if (isCartOpen && cartItems.length > 0) {
+      trackViewCart(cartItems, totalPrice);
+    }
+    // The cart contents are read at the moment the drawer opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCartOpen]);
 
   const [earnRate, setEarnRate] = useState(null);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(499);
