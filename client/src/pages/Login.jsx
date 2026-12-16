@@ -8,8 +8,10 @@ import { useLanguage } from "../context/LanguageContext";
 import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
 import CompleteMobileModal from "../components/CompleteMobileModal";
+import CheckoutLoginNotice from "../components/auth/CheckoutLoginNotice";
 import Seo from "../components/Seo";
-import { safeRedirect } from "../utils/safeRedirect";
+import { safeRedirect, isCheckoutRedirect } from "../utils/safeRedirect";
+import { trackLogin } from "../utils/analytics";
 import { isMobileStepPending, setMobileStepPending } from "../utils/authFlowFlags";
 
 function Login() {
@@ -18,6 +20,8 @@ function Login() {
   // Untrusted URL value: only the app's own customer pages are allowed, anything else -> "/".
   const rawRedirect = searchParams.get("redirect");
   const redirectTo = safeRedirect(rawRedirect);
+  // Only the sanitized value decides this, never the raw URL parameter.
+  const fromCheckout = isCheckoutRedirect(redirectTo);
   const { login, isLoggedIn } = useAuth();
   const { t, language } = useLanguage();
 
@@ -66,6 +70,7 @@ function Login() {
 
   const handleGoogleResult = (data) => {
     login(data.user, data.token);
+    trackLogin("google");
 
     if (data.needsMobile) {
       setMobileStepPending(true);
@@ -93,6 +98,7 @@ function Login() {
 
       if (data.success) {
         login(data.user, data.token);
+        trackLogin("email");
 
         toast.success(t("Login Successful", "लॉगिन सफल हुआ"));
 
@@ -115,6 +121,8 @@ function Login() {
         <h1 className="text-5xl font-bold text-center text-slate-900 mb-10">
           {t("Login", "लॉगिन")}
         </h1>
+
+        {fromCheckout && <CheckoutLoginNotice />}
 
         <GoogleSignInButton onResult={handleGoogleResult} />
 
@@ -176,12 +184,17 @@ function Login() {
           </div>
         </form>
 
+        {/* From checkout the natural way back is the cart; otherwise the store
+            home in the shopper's language ("/" is the English home and would
+            switch a Hindi shopper to English). */}
         <Link
-          to="/"
+          to={fromCheckout ? "/cart" : language === "hi" ? "/hi" : "/"}
           className="mt-10 flex items-center justify-center gap-2 text-sm text-slate-600 underline hover:text-amber-600"
         >
           <FaArrowLeft className="text-xs" />
-          {t("Return to Store", "स्टोर पर वापस जाएं")}
+          {fromCheckout
+            ? t("Back to cart", "कार्ट पर वापस जाएं")
+            : t("Return to Store", "स्टोर पर वापस जाएं")}
         </Link>
       </div>
 

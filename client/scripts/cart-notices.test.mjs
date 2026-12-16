@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import {
   NON_RETURNABLE_LABEL,
   cartPointsPreview,
+  merchandiseAfterBundle,
   nonReturnableItems,
   nonReturnableSummary,
 } from "../src/utils/cartNotices.js";
@@ -58,4 +59,27 @@ test("CK-03: checkout summary — singular, plural, Hindi, and none", () => {
     names: "रस्ट ऑरेंज कॉटन डोरमैट, Navy Cotton Large Doormat",
   });
   assert.equal(nonReturnableSummary([bedsheet, oldCartLine], "en"), null);
+});
+
+// S1b (checkout login extras, 2026-12-16): the login notice and the cart
+// points preview share this figure: subtotal minus the bundle discount,
+// never below 0, delivery/COD never included.
+test("merchandiseAfterBundle: normal, bundle, rounded bundle, empty and over-discount", () => {
+  assert.equal(merchandiseAfterBundle({ subtotal: 1300 }), 1300);
+  assert.equal(merchandiseAfterBundle({ subtotal: 1300, bundleDiscount: 130 }), 1170);
+  // CartContext rounds the discount first: 10% of 1305 = 130.5 -> 131
+  assert.equal(merchandiseAfterBundle({ subtotal: 1305, bundleDiscount: Math.round(130.5) }), 1174);
+  assert.equal(merchandiseAfterBundle({ subtotal: 0, bundleDiscount: 0 }), 0);
+  assert.equal(merchandiseAfterBundle({ subtotal: 100, bundleDiscount: 150 }), 0);
+  assert.equal(merchandiseAfterBundle({ subtotal: 500, bundleDiscount: undefined }), 500);
+  assert.equal(merchandiseAfterBundle({ subtotal: 500, bundleDiscount: null }), 500);
+});
+
+test("cart points preview is built on the same merchandise amount", () => {
+  for (const [subtotal, bundleDiscount] of [[1300, 0], [1300, 130], [1305, 131], [0, 0], [100, 150]]) {
+    assert.equal(
+      cartPointsPreview({ subtotal, bundleDiscount, earnRate: 20 }),
+      Math.floor(merchandiseAfterBundle({ subtotal, bundleDiscount }) / 20),
+    );
+  }
 });

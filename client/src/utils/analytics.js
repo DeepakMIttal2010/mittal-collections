@@ -88,6 +88,25 @@ export const trackRemoveFromCart = (item) => {
   });
 };
 
+// Cart viewed (drawer opened, or the cart page shown). Same value and item
+// shape as begin_checkout below, so GA4 can show cart -> checkout drop-off
+// (checkout login audit S1, 2026-12-14).
+export const trackViewCart = (cartItems, value) => {
+  trackEvent("view_cart", {
+    currency: "INR",
+    value,
+    items: cartItems.map((item) => toGa4Item(item, item.quantity)),
+  });
+};
+
+// Sign-in and sign-up. Called only after the server confirmed them -- never
+// on a button click -- and the only parameter is the method ("email" or
+// "google"): no name, email, mobile or user id is ever sent. The server's
+// Google response has no "new account" flag (only needsMobile), so a new
+// Google customer is counted as login {method: "google"}, not sign_up.
+export const trackLogin = (method) => trackEvent("login", { method });
+export const trackSignUp = (method) => trackEvent("sign_up", { method });
+
 export const trackBeginCheckout = (cartItems, value) => {
   trackEvent("begin_checkout", {
     currency: "INR",
