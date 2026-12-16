@@ -54,3 +54,73 @@ export const pinStatusFromResponse = (response, { localDeliveryOnly = false } = 
   if (localDeliveryOnly && !response.fastDelivery) return "unknown";
   return "serviceable";
 };
+
+// ---- Delivery confirmation enquiry (2026-12-16) -------------------------------------------------------
+// Owner-approved wording, shown where the site cannot confirm delivery: a PIN outside UP
+// (not_serviceable), a PIN whose state is ambiguous, or a local-only product on a UP PIN outside the
+// express area. The message is only PRE-FILLED (the customer presses Send) and asks whether delivery can
+// be arranged: it is an enquiry, never an order, and the delivery gate (server and Place Order) is
+// unchanged. The disclaimer is shown next to the button.
+export const DELIVERY_ENQUIRY_TEXT = Object.freeze({
+  en: Object.freeze({
+    message: "Delivery availability at your location needs confirmation. Please click the WhatsApp button to check whether delivery can be arranged for your PIN code.",
+    button: "Confirm Delivery on WhatsApp",
+    disclaimer: "A WhatsApp enquiry does not confirm delivery. Final delivery confirmation will be provided by us.",
+  }),
+  hi: Object.freeze({
+    message: "आपके PIN code पर डिलीवरी की उपलब्धता की पुष्टि आवश्यक है। कृपया WhatsApp बटन पर क्लिक करके जानकारी प्राप्त करें।",
+    button: "WhatsApp पर डिलीवरी कन्फर्म करें",
+    disclaimer: "WhatsApp पर पूछताछ करने से डिलीवरी की पुष्टि नहीं होती। डिलीवरी की अंतिम पुष्टि हमारी ओर से की जाएगी।",
+  }),
+});
+
+const clean = (value) => (typeof value === "string" ? value.trim() : "");
+
+// "302001, Jaipur, Rajasthan" -- or just the PIN when the API gave no city/state.
+const placeOf = ({ pincode, district, state }) => [pincode, clean(district), clean(state)].filter(Boolean).join(", ");
+
+export const buildDeliveryEnquiryMessage = ({ items = [], pincode, district, state, language = "en" } = {}) => {
+  const hi = language === "hi";
+  const place = placeOf({ pincode, district, state });
+  const listed = items.slice(0, ENQUIRY_MAX_ITEMS);
+  const more = items.length - listed.length;
+  const lines = [
+    hi
+      ? `नमस्ते Mittal Collections, मुझे PIN code ${place} पर डिलीवरी की उपलब्धता के बारे में जानकारी चाहिए।`
+      : `Hello Mittal Collections, I want to enquire about delivery availability for PIN code ${place}.`,
+    "",
+  ];
+  if (listed.length === 1) {
+    const [item] = listed;
+    lines.push(
+      `${hi ? "प्रोडक्ट" : "Product"}: ${item.name}`,
+      `${hi ? "मात्रा" : "Quantity"}: ${item.quantity}`,
+      `${hi ? "लिंक" : "Link"}: ${item.url}`,
+    );
+  } else {
+    for (const item of listed) {
+      lines.push(`${hi ? "प्रोडक्ट" : "Product"}: ${item.name} (${hi ? "मात्रा" : "Quantity"}: ${item.quantity})`, `${hi ? "लिंक" : "Link"}: ${item.url}`);
+    }
+    if (more > 0) lines.push(hi ? `और ${more} और` : `and ${more} more`);
+  }
+  lines.push("", hi ? "कृपया बताएँ कि डिलीवरी की व्यवस्था हो सकती है या नहीं।" : "Please confirm whether delivery can be arranged.");
+  return lines.join("\n");
+};
+
+// null without a configured number, a valid 6-digit PIN or a product: nothing is invented and WhatsApp
+// never opens for an empty PIN.
+export const buildDeliveryEnquiryUrl = ({ phone, items = [], pincode, district, state, language } = {}) => {
+  if (!phone || items.length === 0 || !/^\d{6}$/.test(String(pincode || ""))) return null;
+  const number = toWhatsAppNumber(phone);
+  if (!number) return null;
+  return `https://wa.me/${number}?text=${encodeURIComponent(buildDeliveryEnquiryMessage({ items, pincode, district, state, language }))}`;
+};
+
+// Which delivery-check answers get the delivery-confirmation enquiry: outside UP (not_serviceable), an
+// ambiguous state, or a local-only product on a UP PIN outside the express area. A PIN that could not be
+// verified keeps its "try again" message; an invalid PIN keeps its validation message.
+export const needsDeliveryConfirmation = (response, { localDeliveryOnly = false } = {}) => {
+  if (!response || !response.success) return false;
+  if (response.deliverable === false) return response.reason === "not_serviceable" || response.reason === "ambiguous";
+  return Boolean(localDeliveryOnly && response.found && !response.fastDelivery);
+};

@@ -3,14 +3,16 @@ import { FaTruck } from "react-icons/fa";
 
 import { checkPincodeDelivery, recordDeliveryDemand } from "../services/deliveryService";
 import { useLanguage } from "../context/LanguageContext";
-import { pinStatusFromResponse } from "../utils/whatsappEnquiry";
+import { buildDeliveryEnquiryUrl, needsDeliveryConfirmation, pinStatusFromResponse } from "../utils/whatsappEnquiry";
 import WhatsAppEnquiry from "./WhatsAppEnquiry";
 
 // demandSource ("product" | "header") + productId: when set, an
 // "unavailable" answer is also noted for the admin Delivery Demand report
 // (PR-B2). The shopper sees exactly the same result either way.
-// enquiry ({ phone, items, source }): only the product page passes it. When the PIN is blocked by the
-// UP-only gate (not_serviceable) an enquiry block is shown under the red message.
+// enquiry ({ phone, items, source }): only the product page passes it. Where delivery can't be confirmed
+// (a PIN outside UP, an ambiguous PIN, or a local-only product on a UP PIN outside the express area) the
+// owner-approved delivery-confirmation enquiry replaces the red message (2026-12-16); without a configured
+// WhatsApp number the red message stays.
 // onStatusChange(status | null): lets the product page's green WhatsApp button follow this PIN check
 // ("serviceable" / "not_serviceable" / "unknown"; null when the PIN is being edited). Header's checker
 // passes neither, so it behaves exactly as before.
@@ -48,6 +50,9 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
     setChecking(false);
 
     const status = pinStatusFromResponse(response, { localDeliveryOnly });
+    // Delivery-confirmation enquiry: which answers get it, and the location for its message.
+    const confirm = needsDeliveryConfirmation(response, { localDeliveryOnly });
+    const place = { district: response.district, state: response.state };
 
     if (!response.success) {
       setResult({ type: "error", status, pincode });
@@ -62,15 +67,23 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
         reason: response.reason,
         status,
         pincode,
+        confirm,
+        ...place,
       });
     } else if (!response.found || response.deliverable === false) {
       setResult({ type: "invalid", status, pincode });
     } else if (response.fastDelivery) {
       setResult({ type: "fast", areaName: response.areaName, status, pincode });
     } else {
-      setResult({ type: "standard", status, pincode });
+      setResult({ type: "standard", status, pincode, confirm, ...place });
     }
   };
+
+  const showEnquiry = Boolean(
+    result?.confirm &&
+      enquiry &&
+      buildDeliveryEnquiryUrl({ phone: enquiry.phone, items: enquiry.items, pincode: result.pincode }),
+  );
 
   return (
     <div className="mb-4">
@@ -126,7 +139,7 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
         </p>
       )}
 
-      {result?.type === "standard" && localDeliveryOnly && (
+      {result?.type === "standard" && localDeliveryOnly && !showEnquiry && (
         <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-2">
           {t(
             "Sorry, this item can't be delivered to your area",
@@ -144,17 +157,19 @@ function PincodeChecker({ localDeliveryOnly = false, demandSource = null, produc
         </p>
       )}
 
-      {result?.type === "unavailable" && (
+      {result?.type === "unavailable" && !showEnquiry && (
         <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-2">
           {t(result.en, result.hi)}
         </p>
       )}
 
-      {result?.type === "unavailable" && result.reason === "not_serviceable" && enquiry && (
+      {showEnquiry && (
         <WhatsAppEnquiry
           phone={enquiry.phone}
           items={enquiry.items}
           pincode={result.pincode}
+          district={result.district}
+          state={result.state}
           source={enquiry.source}
         />
       )}
