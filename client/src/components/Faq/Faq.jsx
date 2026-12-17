@@ -59,8 +59,18 @@ function Faq() {
     {
       question: t("How long does delivery take?", "डिलीवरी में कितना समय लगता है?"),
       answer: t(
-        "Delivery is currently available only to eligible PIN codes in Uttar Pradesh, and delivery availability is confirmed after PIN code verification. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day. For other eligible PIN codes in Uttar Pradesh, orders are generally dispatched within 1–2 business days after order confirmation, subject to product availability.",
-        "फिलहाल डिलीवरी केवल उत्तर प्रदेश के चुनिंदा PIN codes पर उपलब्ध है, और डिलीवरी की उपलब्धता PIN code verification के बाद ही confirm होगी। गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे के अंदर डिलीवरी की सुविधा उपलब्ध है। यह उत्पाद की उपलब्धता और ऑर्डर की पुष्टि पर निर्भर है। दिन में देर से कन्फर्म हुए ऑर्डर की डिलीवरी अगले दिन हो सकती है। उत्तर प्रदेश के अन्य eligible PIN codes के लिए, ऑर्डर की पुष्टि और उत्पाद की उपलब्धता के बाद सामान्यतः 1–2 कार्यदिवस में पार्सल भेज दिया जाता है।",
+        "Delivery is currently available only to eligible PIN codes in Uttar Pradesh, and delivery availability is confirmed after PIN code verification. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day. For other eligible PIN codes in Uttar Pradesh, orders are generally dispatched within 1–2 business days after order confirmation, subject to product availability. Outside Uttar Pradesh? Check your PIN code on any product page and ask us on WhatsApp. A WhatsApp enquiry does not confirm delivery.",
+        "फिलहाल डिलीवरी केवल उत्तर प्रदेश के चुनिंदा PIN codes पर उपलब्ध है, और डिलीवरी की उपलब्धता PIN code verification के बाद ही confirm होगी। गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे के अंदर डिलीवरी की सुविधा उपलब्ध है। यह उत्पाद की उपलब्धता और ऑर्डर की पुष्टि पर निर्भर है। दिन में देर से कन्फर्म हुए ऑर्डर की डिलीवरी अगले दिन हो सकती है। उत्तर प्रदेश के अन्य eligible PIN codes के लिए, ऑर्डर की पुष्टि और उत्पाद की उपलब्धता के बाद सामान्यतः 1–2 कार्यदिवस में पार्सल भेज दिया जाता है। उत्तर प्रदेश से बाहर हैं? किसी भी प्रोडक्ट पेज पर अपना PIN code जाँचें और WhatsApp पर हमसे पूछें। WhatsApp पर पूछताछ करने से डिलीवरी की पुष्टि नहीं होती।",
+      ),
+    },
+    {
+      question: t(
+        "Do you deliver outside Uttar Pradesh?",
+        "क्या आप उत्तर प्रदेश के बाहर डिलीवरी करते हैं?",
+      ),
+      answer: t(
+        "Not yet. Orders are currently accepted only for eligible Uttar Pradesh PIN codes. You can browse our collection from anywhere in India.",
+        "अभी नहीं। फिलहाल केवल उत्तर प्रदेश के योग्य PIN codes पर ही ऑर्डर स्वीकार किए जाते हैं। आप भारत में कहीं से भी हमारा कलेक्शन देख सकते हैं।",
       ),
     },
     {

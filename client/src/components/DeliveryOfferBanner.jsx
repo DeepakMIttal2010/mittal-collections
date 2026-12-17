@@ -57,11 +57,25 @@ function DeliveryOfferBanner() {
           </>
         ) : (
           <span>
-            <strong>{t("Delivery in Uttar Pradesh", "उत्तर प्रदेश में डिलीवरी")}</strong>{" "}
+            {/* Below sm: one short line (36px, the same height as the old strip -- a longer text wrapped to 84px
+                on a phone) that still says delivery is limited to UP; sm and up: the full sentence (copy for
+                visitors from outside UP, 2026-12-17). Browse, not shop: orders stay UP-only. */}
+            <strong className="sm:hidden">
+              {t(
+                "Browse anywhere · Delivery in UP",
+                "भारत में कहीं से भी देखें · डिलीवरी: UP",
+              )}
+            </strong>
+            <strong className="hidden sm:inline">
+              {t(
+                "Browse our collection from anywhere in India",
+                "भारत में कहीं से भी हमारा कलेक्शन देखें",
+              )}
+            </strong>{" "}
             <span className="hidden sm:inline">
               {t(
-                "— available only to eligible PIN codes (delivery within 24 hours in selected Ghaziabad PIN codes)",
-                "— केवल चुनिंदा PIN codes पर (गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे के अंदर)",
+                "— delivery currently to eligible Uttar Pradesh PIN codes.",
+                "— फिलहाल डिलीवरी उत्तर प्रदेश के योग्य PIN codes पर उपलब्ध है।",
               )}
             </span>
           </span>

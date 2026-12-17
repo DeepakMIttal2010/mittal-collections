@@ -38,7 +38,7 @@ export const GIFTING_GUIDE = {
     after: { en: " collection.", hi: " कलेक्शन देखें।" },
   },
   delivery: {
-    en: "Delivery is currently available to eligible PIN codes in Uttar Pradesh. Please check your PIN code before placing an order. For bulk or corporate gifting enquiries, contact us on WhatsApp.",
-    hi: "डिलीवरी फ़िलहाल उत्तर प्रदेश के योग्य PIN कोड पर उपलब्ध है। ऑर्डर करने से पहले अपना PIN कोड ज़रूर जांचें। बल्क या कॉर्पोरेट गिफ्टिंग से जुड़ी पूछताछ के लिए हमसे WhatsApp पर संपर्क करें।",
+    en: "You can browse from anywhere in India. Delivery is currently available to eligible PIN codes in Uttar Pradesh — check your PIN code before ordering. For bulk or corporate gifting enquiries, contact us on WhatsApp.",
+    hi: "आप भारत में कहीं से भी कलेक्शन देख सकते हैं। डिलीवरी फ़िलहाल उत्तर प्रदेश के योग्य PIN कोड पर उपलब्ध है — ऑर्डर करने से पहले अपना PIN कोड ज़रूर जांचें। बल्क या कॉर्पोरेट गिफ्टिंग से जुड़ी पूछताछ के लिए हमसे WhatsApp पर संपर्क करें।",
   },
 };

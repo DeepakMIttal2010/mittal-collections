@@ -173,8 +173,9 @@ test("bot prerender and React app use the same delivery wording", () => {
   const render = read("client/api/render.js");
   const pairs = {
     "client/src/pages/Home.jsx": [
-      "Shop bedsheets, comforters & curtains online at Mittal Collections – UP delivery to eligible PINs, 24-hour delivery in selected Ghaziabad PINs and 7-day returns on eligible products.",
-      "Mittal Collections पर बेडशीट, कम्फर्टर और पर्दे ऑनलाइन खरीदें – उत्तर प्रदेश के चुनिंदा PIN codes पर डिलीवरी, गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे में डिलीवरी, योग्य प्रोडक्ट्स के लिए 7 दिनों के भीतर रिटर्न।",
+      // PAN-India copy (2026-12-17): browse-from-anywhere lead, delivery stays UP-only.
+      "Explore bedsheets, comforters, blankets and curtains online at Mittal Collections. 7-day returns on eligible products. Delivery to eligible Uttar Pradesh PIN codes; 24-hour delivery in selected Ghaziabad PIN codes.",
+      "Mittal Collections पर बेडशीट, कम्फर्टर, कंबल और पर्दों का कलेक्शन देखें। योग्य प्रोडक्ट्स पर 7 दिनों के भीतर रिटर्न। उत्तर प्रदेश के योग्य PIN codes पर डिलीवरी; गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे में डिलीवरी।",
     ],
     "client/src/pages/About.jsx": ["Delivery to eligible UP PIN codes, returns on eligible products, 24-hour delivery in selected Ghaziabad PIN codes."],
     "client/src/pages/GhaziabadStore.jsx": [
@@ -228,7 +229,8 @@ test("FAQ JSON-LD answers in the bot prerender match the visible FAQ", () => {
   const block = render.slice(start, render.indexOf("};", start));
   const answers = [...block.matchAll(/text: (["`])((?:(?!\1).)*)\1/g)].map((m) => m[2]);
 
-  assert.equal(answers.length, 6);
+  // 7 since the PAN-India copy added "Do you deliver outside Uttar Pradesh?" (2026-12-17).
+  assert.equal(answers.length, 7);
   for (const answer of answers) {
     assert.ok(faq.includes(answer), `Faq.jsx missing FAQ answer: ${answer.slice(0, 80)}`);
   }

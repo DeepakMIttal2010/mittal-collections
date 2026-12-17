@@ -11,8 +11,8 @@ import { getSeededProductPath } from "./helpers";
 
 // The English banner itself contains one Hindi word ("आसपास"), so match the
 // fixed headline in each language instead of "any Devanagari".
-const HINDI_BANNER = /तेज़ डिलीवरी|उत्तर प्रदेश में डिलीवरी/;
-const ENGLISH_BANNER = /FAST DELIVERY|Delivery in Uttar Pradesh/;
+const HINDI_BANNER = /तेज़ डिलीवरी|भारत में कहीं से भी/;
+const ENGLISH_BANNER = /FAST DELIVERY|Browse (our collection )?from anywhere in India/;
 
 // Records the delivery banner's text the first time it appears, plus every
 // layout shift, before any app code runs.
@@ -30,7 +30,7 @@ async function watch(page, savedLanguage) {
       const el = document.querySelector("[class*='from-orange-600']");
       if (!el || !el.textContent.trim()) return;
       if (window.__firstBannerText === null) window.__firstBannerText = el.textContent.trim();
-      const lang = /तेज़ डिलीवरी|उत्तर प्रदेश में डिलीवरी/.test(el.textContent) ? "hi" : "en";
+      const lang = /तेज़ डिलीवरी|भारत में कहीं से भी/.test(el.textContent) ? "hi" : "en";
       if (lang !== lastLang) { lastLang = lang; window.__bannerTimeline.push({ lang, path: location.pathname }); }
     };
     new MutationObserver(grab).observe(document, { childList: true, subtree: true, characterData: true });
