@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+﻿import { useLocation } from "react-router-dom";
 
 import AppRoutes from "./routes/AppRoutes";
 import ScrollToTop from "./components/ScrollToTop";
@@ -47,7 +47,7 @@ function App() {
       </ErrorBoundary>
       {!isAuthPage && !isGamePage && !isCsSite && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
-{!isCsSite && <VisitTracker />}
+      {!isCsSite && <VisitTracker />}
       {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && <WhatsAppButton />}
       {!isAdmin && !isGamePage && !isCsSite && <CompareBar />}
     </>
