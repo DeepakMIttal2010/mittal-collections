@@ -1,4 +1,4 @@
-﻿# CS Geetika Mittal site (module)
+# CS Geetika Mittal site (module)
 
 Individual professional profile of CS Geetika Mittal, Associate Member of ICSI (ACS). No Certificate of Practice yet.
 Hosted at `/cs-geetika-mittal` inside the shop app for now; built to be lifted out later.
@@ -7,6 +7,7 @@ Hosted at `/cs-geetika-mittal` inside the shop app for now; built to be lifted o
 - Individual profile only. No "Company Secretary in Practice", "Practising CS", firm or proprietor wording.
 - Practice services stay off (`PRACTICE_SERVICES_ENABLED = false` in `content.js`) until COP and ICSI formalities are done.
   When flipping it, also update `buildCsGeetikaMeta` in `client/api/render.js` (it 301s `/services` to About) and the sitemap.
+- Contact page shows plain email/phone/WhatsApp links and city only (no residential address, no form, no booking). Contact details are public by owner decision.
 - Never invent membership number, contact details, qualifications or experience. Blank fields are hidden.
 - Verify the name / designation wording with ICSI before public launch.
 

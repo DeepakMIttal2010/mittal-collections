@@ -41,7 +41,16 @@ test("hand-kept copy matches the client content module", () => {
   assert.equal(C.tagline, content.PROFILE.tagline);
   assert.equal(C.membership, content.PROFILE.membership);
   assert.deepEqual(C.about, content.PROFILE.about);
-  assert.deepEqual(C.seo, content.ABOUT_SEO);
+  assert.deepEqual(C.seo, content.HOME_SEO);
+  assert.equal(C.city, content.PROFILE.city);
+  assert.equal(C.email, content.PROFILE.email);
+  assert.equal(C.phone, content.PROFILE.phone);
+  assert.equal(C.phoneDisplay, content.PROFILE.phoneDisplay);
+  assert.deepEqual(C.qualifications, content.PROFILE.qualifications);
+  assert.deepEqual(C.interests, content.PROFILE.interests);
+  assert.equal(content.PHOTO_SRC, "", "no photo configured: bot copy and monogram assume none");
+  assert.deepEqual(C.contactSeo, content.CONTACT_SEO);
+  assert.equal(C.contactNote, content.CONTACT_NOTE);
   assert.equal(C.ogImagePath, content.OG_IMAGE_PATH);
   assert.equal(C.disclaimer, content.DISCLAIMER);
   assert.ok(fs.existsSync(new URL(`../public${content.OG_IMAGE_PATH}`, import.meta.url)), "og image file exists");
@@ -56,7 +65,7 @@ test("bot gets CS-specific head tags in the initial HTML", async () => {
   const h = r.body;
   assert.equal(r.status, 200);
   assert.equal(apiCalls, 0);
-  assert.match(h, /<title>About \| CS Geetika Mittal, Associate Member, ICSI \(ACS\)<\/title>/);
+  assert.match(h, /<title>CS Geetika Mittal \| Associate Member, ICSI \(ACS\)<\/title>/);
   assert.ok(h.includes(`<meta name="description" content="${C.seo.description}" />`));
   assert.ok(h.includes(`<link rel="canonical" href="${SITE}/cs-geetika-mittal" />`));
   assert.ok(h.includes(`<meta property="og:url" content="${SITE}/cs-geetika-mittal" />`));
@@ -97,4 +106,34 @@ test("services 301s to the base page for bots; deeper/unknown paths 404", async 
 
 test("trailing slash from the rewrite still resolves", async () => {
   assert.equal((await call("/cs-geetika-mittal/")).status, 200);
+});
+
+test("About bot body carries qualifications and a contact link", async () => {
+  const h = (await call("/cs-geetika-mittal")).body;
+  assert.match(h, /<li>Bachelor of Commerce \(B\.Com\)<\/li>/);
+  assert.match(h, /<li>Company Secretary - Associate Member, ICSI \(ACS\)<\/li>/);
+  assert.match(h, /<li>Company law<\/li>/);
+  assert.match(h, /<li>Corporate compliance<\/li>/);
+  assert.ok(h.includes(`href="${SITE}/cs-geetika-mittal/contact"`));
+});
+
+test("bot gets the Contact page: own tags, clickable email/phone/WhatsApp, no address or form", async () => {
+  const r = await call("/cs-geetika-mittal/contact");
+  const h = r.body;
+  assert.equal(r.status, 200);
+  assert.equal(apiCalls, 0);
+  assert.match(h, /<title>Contact \| CS Geetika Mittal, Associate Member, ICSI \(ACS\)<\/title>/);
+  assert.ok(h.includes(`<link rel="canonical" href="${SITE}/cs-geetika-mittal/contact" />`));
+  assert.ok(h.includes(`<meta property="og:url" content="${SITE}/cs-geetika-mittal/contact" />`));
+  assert.ok(h.includes('href="mailto:geetikacs.jindal@gmail.com"'));
+  assert.ok(h.includes('href="tel:+919971678662"'));
+  assert.ok(h.includes('href="https://wa.me/919971678662"'));
+  assert.ok(h.includes("Ghaziabad, Uttar Pradesh, India"));
+  const ld = JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  assert.equal(ld[0]["@type"], "Person");
+  assert.equal(ld[0].email, "geetikacs.jindal@gmail.com");
+  assert.equal(ld[0].telephone, "+919971678662");
+  assert.deepEqual(Object.keys(ld[0].address).sort(), ["@type", "addressCountry", "addressLocality", "addressRegion"]);
+  const root = h.slice(h.indexOf('<div id="root">'));
+  assert.ok(!/<form|<input|book|appointment|enquir|streetAddress/i.test(root + JSON.stringify(ld)), "no form/booking/street address");
 });

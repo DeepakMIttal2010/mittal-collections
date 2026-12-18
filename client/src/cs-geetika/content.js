@@ -17,6 +17,11 @@ export const SITE_ORIGIN = "https://www.mittalcollections.com";
 // 1200x630 PNG in /public, used for link previews (WhatsApp/Facebook/LinkedIn).
 export const OG_IMAGE_PATH = "/cs-geetika/og.png";
 
+// Professional photograph for the hero frame. Empty = "GM" monogram is shown.
+// TODO: add the real photo (e.g. "/cs-geetika/geetika.jpg" in /public) once
+// supplied. Never use stock or AI-generated faces.
+export const PHOTO_SRC = "";
+
 // Flip to true ONLY after COP is obtained and ICSI permissions are clear.
 // Shows the Services page + nav link and allows practice-service copy.
 export const PRACTICE_SERVICES_ENABLED = false;
@@ -26,24 +31,40 @@ export const PROFILE = {
   designation: "Associate Member, ICSI (ACS)",
   tagline: "Company law and corporate compliance professional.",
   membership: "", // TODO: ACS membership number, exactly as on the ICSI record
-  email: "", // TODO
-  phone: "", // TODO (digits only with country code, e.g. 919999999999)
-  city: "", // TODO
+  email: "geetikacs.jindal@gmail.com",
+  phone: "919971678662", // digits with country code: used for tel: and wa.me links
+  phoneDisplay: "+91 99716 78662",
+  city: "Ghaziabad, Uttar Pradesh, India", // city only: never publish a residential address
   about: [
     "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI), with a professional focus on company law and corporate compliance.",
     "This website is her individual professional profile.",
   ],
-  // TODO: add real, verifiable items only (qualifications, experience, topics).
+  // Owner-confirmed. Add experience/topics only when verified; never invent.
+  qualifications: [
+    { title: "Bachelor of Commerce (B.Com)", detail: "" },
+    { title: "Company Secretary", detail: "Associate Member, ICSI (ACS)" },
+  ],
+  // Only what the existing verified copy already says (focus on company law and
+  // corporate compliance). Not a list of services.
+  interests: ["Company law", "Corporate compliance"],
   highlights: [],
 };
 
-// About page SEO. Hand-mirrored in client/api/render.js (CS_GEETIKA_COPY) for
+// Homepage (About) SEO. Hand-mirrored in client/api/render.js (CS_GEETIKA_COPY) for
 // bots that do not run JavaScript; scripts/render-cs-geetika.test.mjs fails if
 // the two copies drift apart.
-export const ABOUT_SEO = {
-  title: `About | ${PROFILE.name}, ${PROFILE.designation}`,
+export const HOME_SEO = {
+  title: `${PROFILE.name} | ${PROFILE.designation}`,
   description: `${PROFILE.name}, ${PROFILE.designation}. Individual professional profile focused on company law and corporate compliance.`,
 };
+
+// Contact page. Hand-mirrored in client/api/render.js (CS_GEETIKA_COPY.contact).
+export const CONTACT_SEO = {
+  title: `Contact | ${PROFILE.name}, ${PROFILE.designation}`,
+  description: `Contact ${PROFILE.name}, ${PROFILE.designation}, ${PROFILE.city}, by email, phone or WhatsApp.`,
+};
+export const CONTACT_NOTE =
+  "For general contact only. This website does not offer professional practice services.";
 
 // Used only when PRACTICE_SERVICES_ENABLED is true.
 export const SERVICES = [
