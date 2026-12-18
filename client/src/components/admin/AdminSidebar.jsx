@@ -17,6 +17,7 @@ import {
   FaNewspaper,
   FaAward,
   FaEnvelopeOpenText,
+  FaBriefcase,
   FaLink,
   FaImages,
   FaTag,
@@ -107,6 +108,7 @@ const NAV_GROUPS = [
     label: "Support",
     items: [
       { to: "/admin/messages", icon: FaEnvelopeOpenText, label: "Messages" },
+      { to: "/admin/business-enquiries", icon: FaBriefcase, label: "Business Enquiries" },
       { to: "/admin/tickets", icon: FaTicketAlt, label: "Support Tickets" },
     ],
   },

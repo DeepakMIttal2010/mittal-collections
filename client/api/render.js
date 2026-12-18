@@ -14,6 +14,14 @@
 // is what actually tells the two apart now that vercel.json's routing
 // layer no longer always does.
 
+// IT Services copy is shared with the React page (src/config/itServices.js,
+// dependency-free) instead of being re-typed here, so bot HTML and the page
+// cannot drift apart.
+import {
+  IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS,
+  IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl,
+} from "../src/config/itServices.js";
+
 const SITE_NAME = "Mittal Collections";
 const SITE_URL = "https://www.mittalcollections.com";
 const API_BASE =
@@ -1105,6 +1113,44 @@ const buildSimpleBodyHtml = (breadcrumbItems, heading, description) => `
     ${description ? `<p>${escapeHtml(description)}</p>` : ""}
   `;
 
+// /it-services and /hi/it-services: the full landing page as plain HTML
+// (same sections and wording as src/pages/ITServices.jsx, from one shared
+// config), so crawlers get the services, process, work and FAQ.
+const buildItServicesBodyHtml = (isHindi, breadcrumbItems) => {
+  const i = isHindi ? 1 : 0;
+  const li = (items) => `<ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  return `
+    <nav aria-label="breadcrumb">${buildBreadcrumbHtml(breadcrumbItems)}</nav>
+    <p>${escapeHtml(IT_HERO.eyebrow)}</p>
+    <h1>${escapeHtml(IT_HERO.h1[i])}</h1>
+    <p>${escapeHtml(IT_HERO.sub[i])}</p>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.services[i])}</h2>
+      ${IT_SERVICES.map((s) => `<article><h3>${escapeHtml(s.title[i])}</h3>${li(s.points.map((p) => p[i]))}</article>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.why[i])}</h2>
+      ${IT_WHY.map((w) => `<h3>${escapeHtml(w[i])}</h3><p>${escapeHtml(w[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.process[i])}</h2>
+      <ol>${IT_STEPS.map((st) => `<li><h3>${escapeHtml(st[i])}</h3><p>${escapeHtml(st[i + 2])}</p></li>`).join("")}</ol>
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.work[i])}</h2>
+      ${IT_PROJECTS.map((p) => `<h3>${escapeHtml(p[i])}</h3><p>${escapeHtml(p[i + 2])}</p>${p[4] ? `<a href="${escapeHtml(p[4])}">${escapeHtml(p[i])}</a>` : ""}`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.faq[i])}</h2>
+      ${IT_FAQS.map((f) => `<h3>${escapeHtml(f[i])}</h3><p>${escapeHtml(f[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.quote[i])}</h2>
+      <p><a href="${escapeHtml(buildItWhatsAppUrl())}">WhatsApp</a></p>
+    </section>
+  `;
+};
+
 const trendingProductPath = (p) => (p.slug ? `/product/${p._id}/${p.slug}` : `/product/${p._id}`);
 
 // One <section> per category -- heading, product links, "View all" link --
@@ -1547,6 +1593,36 @@ const STATIC_PAGES = {
     description:
       "Get in touch with Mittal Collections for order support, returns, bulk orders or general questions about our home furnishing products.",
     breadcrumb: "Contact Us",
+  },
+  "/business": {
+    title: "Take Your Business Online",
+    description:
+      "Start selling online. Get an e-commerce website for your small business or register interest in selling on Mittal Collections. Serving businesses across India.",
+    breadcrumb: "For Businesses",
+  },
+  "/business/website-development": {
+    title: "E-Commerce Website Development India",
+    description:
+      "Get an online store built for your small business in India. Share your products and requirements and get a website development quote.",
+    breadcrumb: "Website Development",
+  },
+  "/business/sell-with-us": {
+    title: "Sell Products Online - Seller Interest",
+    description:
+      "Have products to sell? Register your interest in selling on the upcoming Mittal Collections marketplace. We are currently collecting enquiries only.",
+    breadcrumb: "Sell With Us",
+  },
+  "/business/how-it-works": {
+    title: "How It Works - Online Business Solutions",
+    description:
+      "How Mittal Collections helps small businesses in India get online: send an enquiry, discuss your requirements and get a quote.",
+    breadcrumb: "How It Works",
+  },
+  "/business/contact": {
+    title: "Business Enquiry - Online Store Help",
+    description:
+      "Send an enquiry about an e-commerce website for your business or selling on Mittal Collections. Serving businesses across India.",
+    breadcrumb: "Contact",
   },
   "/ghaziabad-home-furnishing-store": {
     title: "Home Furnishing Store in Ghaziabad — Mittal Collections",
@@ -2610,6 +2686,32 @@ const buildMeta = async (path, query = {}) => {
       lang: staticPage.lang,
       jsonLd: [buildBreadcrumbJsonLd(staticBreadcrumbItems), ...(staticPage.extraJsonLd || [])],
       bodyHtml: buildCurtainCalculatorBodyHtml(staticBreadcrumbItems),
+    };
+  }
+
+  if (path === "/it-services" || path === "/hi/it-services") {
+    const isHindi = path.startsWith("/hi/");
+    const lang = isHindi ? "hi" : "en";
+    const url = `${SITE_URL}${path}`;
+    const breadcrumbItems = [
+      { name: isHindi ? "होम" : "Home", path: isHindi ? "/hi" : "/" },
+      { name: isHindi ? "IT सर्विसेज़" : "IT Services" },
+    ];
+
+    return {
+      title: withBrandSuffix(IT_TITLE[lang]),
+      description: IT_DESCRIPTION[lang],
+      image: DEFAULT_IMAGE,
+      url,
+      ogType: "website",
+      lang,
+      alternateLangs: [
+        { lang: "en", url: `${SITE_URL}/it-services` },
+        { lang: "hi", url: `${SITE_URL}/hi/it-services` },
+        { lang: "x-default", url: `${SITE_URL}/it-services` },
+      ],
+      jsonLd: [buildBreadcrumbJsonLd(breadcrumbItems), ...buildItJsonLd(isHindi, url, SITE_URL)],
+      bodyHtml: buildItServicesBodyHtml(isHindi, breadcrumbItems),
     };
   }
 

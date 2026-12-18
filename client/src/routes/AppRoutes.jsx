@@ -76,6 +76,7 @@ function preloadableRoute(importer) {
 
 const About = lazyWithReload(() => import("../pages/About"));
 const Contact = lazyWithReload(() => import("../pages/Contact"));
+const ITServices = lazyWithReload(() => import("../pages/ITServices"));
 const GhaziabadStore = lazyWithReload(() => import("../pages/GhaziabadStore"));
 const Cart = lazyWithReload(() => import("../pages/Cart"));
 const Wishlist = lazyWithReload(() => import("../pages/Wishlist"));
@@ -164,6 +165,12 @@ const AdminRewardsSettings = lazyWithReload(
   () => import("../pages/admin/AdminRewardsSettings"),
 );
 const AdminMessages = lazyWithReload(() => import("../pages/admin/AdminMessages"));
+const AdminBusinessEnquiries = lazyWithReload(() => import("../pages/admin/AdminBusinessEnquiries"));
+const BusinessHome = lazyWithReload(() => import("../pages/business/BusinessHome"));
+const WebsiteDevelopment = lazyWithReload(() => import("../pages/business/WebsiteDevelopment"));
+const SellWithUs = lazyWithReload(() => import("../pages/business/SellWithUs"));
+const HowItWorks = lazyWithReload(() => import("../pages/business/HowItWorks"));
+const BusinessContact = lazyWithReload(() => import("../pages/business/BusinessContact"));
 const AdminFooterLinks = lazyWithReload(
   () => import("../pages/admin/AdminFooterLinks"),
 );
@@ -253,6 +260,13 @@ function AppRoutes() {
           />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/it-services" element={<ITServices />} />
+          <Route path="/hi/it-services" element={<ITServices />} />
+          <Route path="/business" element={<BusinessHome />} />
+          <Route path="/business/website-development" element={<WebsiteDevelopment />} />
+          <Route path="/business/sell-with-us" element={<SellWithUs />} />
+          <Route path="/business/how-it-works" element={<HowItWorks />} />
+          <Route path="/business/contact" element={<BusinessContact />} />
           <Route
             path="/ghaziabad-home-furnishing-store"
             element={<GhaziabadStore />}
@@ -370,6 +384,7 @@ function AppRoutes() {
           <Route path="newsletter" element={<AdminNewsletter />} />
           <Route path="rewards-settings" element={<AdminRewardsSettings />} />
           <Route path="messages" element={<AdminMessages />} />
+          <Route path="business-enquiries" element={<AdminBusinessEnquiries />} />
           <Route path="footer-links" element={<AdminFooterLinks />} />
           <Route path="banners" element={<AdminBanners />} />
           <Route path="price-ranges" element={<AdminPriceRanges />} />

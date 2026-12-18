@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+﻿import { useLocation } from "react-router-dom";
 
 import AppRoutes from "./routes/AppRoutes";
 import ScrollToTop from "./components/ScrollToTop";
@@ -35,6 +35,10 @@ function App() {
   // buttons sit, so none of them is shown there.
   const isGamePage = isGamePath(pathname);
 
+  // IT Services has its own WhatsApp line (config/itServices.js); the shop
+  // chat button must not send those leads to the shop number.
+  const isItServicesPage = /^\/(hi\/)?it-services\/?$/.test(pathname);
+
   return (
     <>
       <ScrollToTop />
@@ -44,7 +48,7 @@ function App() {
       {!isAuthPage && !isGamePage && !isCsSite && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       {!isCsSite && <VisitTracker />}
-      {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && <WhatsAppButton />}
+      {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && <WhatsAppButton />}
       {!isAdmin && !isGamePage && !isCsSite && <CompareBar />}
     </>
   );
