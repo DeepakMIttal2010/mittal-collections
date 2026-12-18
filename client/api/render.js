@@ -1665,8 +1665,71 @@ const buildBreadcrumbJsonLd = (items) => ({
 
 // `query` carries the page's own query string (Vercel passes it through
 // the rewrite); only ?size= on product pages is used.
+// CS Geetika Mittal profile site (/cs-geetika-mittal) -- a separate person's
+// site hosted under this domain, NOT shop content. Hand-kept mirror of
+// client/src/cs-geetika/content.js (this function can't import from src/);
+// scripts/render-cs-geetika.test.mjs deep-equals the two so they can't drift.
+// While PRACTICE_SERVICES_ENABLED is false there, /services 301s to the base
+// page (update that branch in buildMeta when the flag is flipped).
+const CS_GEETIKA_COPY = {
+  basePath: "/cs-geetika-mittal",
+  name: "CS Geetika Mittal",
+  designation: "Associate Member, ICSI (ACS)",
+  tagline: "Company law and corporate compliance professional.",
+  membership: "",
+  about: [
+    "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI), with a professional focus on company law and corporate compliance.",
+    "This website is her individual professional profile.",
+  ],
+  seo: {
+    title: "About | CS Geetika Mittal, Associate Member, ICSI (ACS)",
+    description:
+      "CS Geetika Mittal, Associate Member, ICSI (ACS). Individual professional profile focused on company law and corporate compliance.",
+  },
+  ogImagePath: "/cs-geetika/og.png",
+  disclaimer:
+    "This website is an individual professional profile. It is general information, not professional or legal advice, and does not offer or solicit professional practice services.",
+};
+
+function buildCsGeetikaMeta(parts) {
+  const c = CS_GEETIKA_COPY;
+  if (parts.length > 2) return null;
+  // Practice services are disabled: mirror the client redirect with a real 301.
+  if (parts.length === 2) {
+    return parts[1] === "services" ? { redirect: `${SITE_URL}${c.basePath}` } : null;
+  }
+  const url = `${SITE_URL}${c.basePath}`;
+  return {
+    title: c.seo.title,
+    description: c.seo.description,
+    image: `${SITE_URL}${c.ogImagePath}`,
+    siteName: c.name,
+    url,
+    ogType: "website",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: c.name,
+        jobTitle: c.designation,
+        url,
+        description: c.seo.description,
+      },
+    ],
+    bodyHtml: `
+      <h1>${escapeHtml(c.name)}</h1>
+      <p>${escapeHtml(c.designation)}${c.membership ? ` · ${escapeHtml(c.membership)}` : ""}</p>
+      <p>${escapeHtml(c.tagline)}</p>
+      ${c.about.map((t) => `<p>${escapeHtml(t)}</p>`).join("\n      ")}
+      <p>${escapeHtml(c.disclaimer)}</p>
+    `,
+  };
+}
+
 const buildMeta = async (path, query = {}) => {
   const parts = path.split("/").filter(Boolean);
+
+  if (parts[0] === "cs-geetika-mittal") return buildCsGeetikaMeta(parts);
 
   if (parts.length === 0 || (parts.length === 1 && parts[0] === "hi")) {
     // Homepage (English "/" and Hindi "/hi") — mirrors Home.jsx's <Seo>
@@ -2755,7 +2818,7 @@ const injectMeta = (html, meta, isBot) => {
     <title>${escapeHtml(meta.title)}</title>
     <meta name="description" content="${escapeHtml(meta.description)}" />
     <meta property="og:type" content="${meta.ogType}" />
-    <meta property="og:site_name" content="${SITE_NAME}" />
+    <meta property="og:site_name" content="${escapeHtml(meta.siteName || SITE_NAME)}" />
     <meta property="og:locale" content="${meta.lang === "hi" ? "hi_IN" : "en_US"}" />
     <meta property="og:title" content="${escapeHtml(meta.title)}" />
     <meta property="og:description" content="${escapeHtml(meta.description)}" />
@@ -2842,7 +2905,7 @@ const injectMeta = (html, meta, isBot) => {
 // Named exports for scripts/render-curtain-calculator.test.mjs (R7) and
 // scripts/render-ghaziabad-store.test.mjs (G10/G11) only -- deep-equal
 // checks against the client copy; not used by the handler itself.
-export { CURTAIN_PAGE_EN, GHAZIABAD_COPY_EN, GHAZIABAD_WALK_IN_OPEN, buildGhaziabadBodyHtml };
+export { CURTAIN_PAGE_EN, GHAZIABAD_COPY_EN, GHAZIABAD_WALK_IN_OPEN, buildGhaziabadBodyHtml, CS_GEETIKA_COPY };
 
 export default async function handler(req, res) {
   const rawPath = (req.query.path || "/").toString();

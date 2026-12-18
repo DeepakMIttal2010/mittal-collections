@@ -1,0 +1,100 @@
+// CS Geetika Mittal profile site (/cs-geetika-mittal): the HTTP response a
+// non-JS bot (WhatsApp/Facebook/LinkedIn/Googlebot first pass) gets from
+// api/render.js must carry this page's own metadata -- never the shop's --
+// and the hand-kept copy there must match client/src/cs-geetika/content.js.
+//   node --test scripts/render-cs-geetika.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+process.env.VITE_API_URL = "https://api.test";
+const { default: handler, CS_GEETIKA_COPY: C } = await import("../api/render.js");
+const content = await import("../src/cs-geetika/content.js");
+
+const SITE = "https://www.mittalcollections.com";
+const SHELL = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+let apiCalls = 0;
+globalThis.fetch = async (url) => {
+  url = String(url);
+  if (url === `${SITE}/index.html`) return { ok: true, status: 200, text: async () => SHELL };
+  apiCalls += 1; // the CS branch must not touch the shop API at all
+  throw new Error(`unexpected fetch ${url}`);
+};
+
+async function call(path, ua = "WhatsApp/2.23") {
+  const headers = {};
+  const out = { status: 200, headers, body: "", redirectTo: null };
+  const res = {
+    setHeader: (k, v) => { headers[k] = v; },
+    status(c) { out.status = c; return this; },
+    send(b) { out.body = b; return this; },
+    redirect(c, u) { out.status = c; out.redirectTo = u; },
+  };
+  await handler({ query: { path }, headers: { "user-agent": ua, host: "www.mittalcollections.com" } }, res);
+  return out;
+}
+
+test("hand-kept copy matches the client content module", () => {
+  assert.equal(C.basePath, content.BASE_PATH);
+  assert.equal(C.name, content.PROFILE.name);
+  assert.equal(C.designation, content.PROFILE.designation);
+  assert.equal(C.tagline, content.PROFILE.tagline);
+  assert.equal(C.membership, content.PROFILE.membership);
+  assert.deepEqual(C.about, content.PROFILE.about);
+  assert.deepEqual(C.seo, content.ABOUT_SEO);
+  assert.equal(C.ogImagePath, content.OG_IMAGE_PATH);
+  assert.equal(C.disclaimer, content.DISCLAIMER);
+  assert.ok(fs.existsSync(new URL(`../public${content.OG_IMAGE_PATH}`, import.meta.url)), "og image file exists");
+});
+
+test("practice services stay disabled (render.js 301s /services; update both when flipping)", () => {
+  assert.equal(content.PRACTICE_SERVICES_ENABLED, false);
+});
+
+test("bot gets CS-specific head tags in the initial HTML", async () => {
+  const r = await call("/cs-geetika-mittal");
+  const h = r.body;
+  assert.equal(r.status, 200);
+  assert.equal(apiCalls, 0);
+  assert.match(h, /<title>About \| CS Geetika Mittal, Associate Member, ICSI \(ACS\)<\/title>/);
+  assert.ok(h.includes(`<meta name="description" content="${C.seo.description}" />`));
+  assert.ok(h.includes(`<link rel="canonical" href="${SITE}/cs-geetika-mittal" />`));
+  assert.ok(h.includes(`<meta property="og:url" content="${SITE}/cs-geetika-mittal" />`));
+  assert.ok(h.includes(`<meta property="og:title" content="${C.seo.title}" />`));
+  assert.ok(h.includes(`<meta property="og:description" content="${C.seo.description}" />`));
+  assert.ok(h.includes(`<meta property="og:image" content="${SITE}/cs-geetika/og.png" />`));
+  assert.ok(h.includes(`<meta property="og:site_name" content="CS Geetika Mittal" />`));
+  assert.ok(h.includes('<meta name="twitter:card" content="summary_large_image" />'));
+  assert.ok(h.includes(`<meta name="twitter:image" content="${SITE}/cs-geetika/og.png" />`));
+  const ld = JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  assert.equal(ld[0]["@type"], "Person");
+  assert.equal(ld[0].jobTitle, "Associate Member, ICSI (ACS)");
+  assert.equal(ld.length, 1, "no shop Organization/Store schema");
+  assert.ok(!/<meta name="robots"/.test(h), "page must stay indexable");
+  // body copy for non-JS readers
+  assert.match(h, /<div id="root">[\s\S]*<h1>CS Geetika Mittal<\/h1>/);
+  assert.ok(h.includes(C.disclaimer));
+});
+
+test("no shop metadata or practising claims in the generated tags/body", async () => {
+  const r = await call("/cs-geetika-mittal");
+  const tags = r.body.slice(r.body.lastIndexOf("<title>"), r.body.indexOf("</head>"));
+  assert.ok(!tags.includes("Mittal Collections"), "shop name in generated head tags");
+  for (const s of ["bedsheet", "Bedsheet", "Home Furnishing", "HomeGoodsStore", "res.cloudinary.com"]) {
+    assert.ok(!tags.includes(s), `generated head leaks ${s}`);
+  }
+  const root = r.body.slice(r.body.indexOf('<div id="root">'));
+  assert.ok(!/Practi[sc]ing|in Practice|CS firm|Proprietor/i.test(root), "practising wording in body");
+});
+
+test("services 301s to the base page for bots; deeper/unknown paths 404", async () => {
+  const s = await call("/cs-geetika-mittal/services");
+  assert.equal(s.status, 301);
+  assert.equal(s.redirectTo, `${SITE}/cs-geetika-mittal`);
+  assert.equal((await call("/cs-geetika-mittal/nope")).status, 404);
+  assert.equal((await call("/cs-geetika-mittal/services/x")).status, 404);
+});
+
+test("trailing slash from the rewrite still resolves", async () => {
+  assert.equal((await call("/cs-geetika-mittal/")).status, 200);
+});

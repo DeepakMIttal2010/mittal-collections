@@ -6,6 +6,7 @@ import NotFound from "../pages/NotFound";
 import MainLayout from "../layouts/MainLayout";
 import PageLoader from "../components/PageLoader";
 import ProtectedRoute from "./ProtectedRoute";
+import { csGeetikaRoutes } from "../cs-geetika";
 
 // Every route below this point is code-split, so its JS chunk is only
 // fetched from the CDN the first time someone navigates there. If a
@@ -208,6 +209,8 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
+        {/* Separate site (CS Geetika Mittal): own layout, outside the shop MainLayout. */}
+        {csGeetikaRoutes}
         <Route element={<MainLayout />}>
           <Route path="/" element={<Home />} />
           {/* Hindi homepage — same component, self-detects the /hi prefix
