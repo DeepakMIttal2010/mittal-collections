@@ -1681,13 +1681,17 @@ const CS_GEETIKA_COPY = {
   email: "geetikacs.jindal@gmail.com",
   phone: "919971678662",
   phoneDisplay: "+91 99716 78662",
-  qualifications: ["B.Com", "Company Secretary (ACS Member, ICSI)"],
+  qualifications: [
+    { title: "Bachelor of Commerce (B.Com)", detail: "" },
+    { title: "Company Secretary", detail: "Associate Member, ICSI (ACS)" },
+  ],
+  interests: ["Company law", "Corporate compliance"],
   about: [
     "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI), with a professional focus on company law and corporate compliance.",
     "This website is her individual professional profile.",
   ],
   seo: {
-    title: "About | CS Geetika Mittal, Associate Member, ICSI (ACS)",
+    title: "CS Geetika Mittal | Associate Member, ICSI (ACS)",
     description:
       "CS Geetika Mittal, Associate Member, ICSI (ACS). Individual professional profile focused on company law and corporate compliance.",
   },
@@ -1735,7 +1739,9 @@ function buildCsGeetikaMeta(parts) {
       <p>${escapeHtml(c.tagline)}</p>
       ${c.about.map((t) => `<p>${escapeHtml(t)}</p>`).join("\n      ")}
       <h2>Qualifications</h2>
-      <ul>${c.qualifications.map((q) => `<li>${escapeHtml(q)}</li>`).join("")}</ul>
+      <ul>${c.qualifications.map((q) => `<li>${escapeHtml(q.title)}${q.detail ? ` - ${escapeHtml(q.detail)}` : ""}</li>`).join("")}</ul>
+      <h2>Areas of focus</h2>
+      <ul>${c.interests.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
       <p><a href="${escapeHtml(`${SITE_URL}${c.basePath}/contact`)}">Contact</a></p>
       <p>${escapeHtml(c.disclaimer)}</p>
     `;

@@ -4,9 +4,11 @@ import { BASE_PATH, OG_IMAGE_PATH, PROFILE, SITE_ORIGIN } from "./content";
 
 // Own SEO component on purpose: the shop's <Seo> appends "Mittal Collections"
 // to every title and uses shop defaults, which would be wrong here.
-function CsSeo({ title, description, path = "" }) {
+// Pass `title` for inner pages ("Contact | Name, Designation") or `fullTitle`
+// to set the whole title (homepage).
+function CsSeo({ title, fullTitle: fullTitleProp, description, path = "" }) {
   const url = `${SITE_ORIGIN}${BASE_PATH}${path}`;
-  const fullTitle = `${title} | ${PROFILE.name}, ${PROFILE.designation}`;
+  const fullTitle = fullTitleProp || `${title} | ${PROFILE.name}, ${PROFILE.designation}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",

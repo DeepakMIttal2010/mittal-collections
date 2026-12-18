@@ -1,0 +1,181 @@
+/* CS Geetika Mittal site theme. Every rule is scoped under .cs-site so nothing
+   leaks into the shop. This file is only imported by CsLayout (lazy chunk), so
+   it is not loaded on shop pages. System fonts only: no web-font requests. */
+.cs-site {
+  --cs-navy: #0f2347;
+  --cs-navy-2: #1a3668;
+  --cs-ivory: #faf7f0;
+  --cs-ivory-2: #f1ebdd;
+  --cs-gold: #b08d57; /* decorative / large text only (low contrast on ivory) */
+  --cs-gold-soft: #dcc391; /* text and lines on navy */
+  --cs-ink: #1f2937;
+  --cs-muted: #475569;
+  color: var(--cs-ink);
+  background: var(--cs-ivory);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.cs-site .cs-serif {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+  letter-spacing: -0.01em;
+}
+
+.cs-site .cs-eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cs-site .cs-rule {
+  display: block;
+  width: 3rem;
+  height: 2px;
+  background: var(--cs-gold);
+}
+
+/* Hero backdrop: layered gradient with soft geometric shapes (no images). */
+.cs-site .cs-hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(220, 195, 145, 0.16), transparent 60%),
+    linear-gradient(135deg, var(--cs-navy) 0%, var(--cs-navy-2) 100%);
+}
+.cs-site .cs-hero::before,
+.cs-site .cs-hero::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(220, 195, 145, 0.22);
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.cs-site .cs-hero::before {
+  width: 34rem;
+  height: 34rem;
+  right: -10rem;
+  top: -12rem;
+}
+.cs-site .cs-hero::after {
+  width: 22rem;
+  height: 22rem;
+  left: -9rem;
+  bottom: -11rem;
+}
+
+/* Monogram circle. Holds a future real photo in the same frame. */
+.cs-site .cs-monogram {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  color: var(--cs-gold-soft);
+  background: radial-gradient(circle at 30% 25%, #234281, var(--cs-navy) 70%);
+  box-shadow: 0 0 0 3px rgba(220, 195, 145, 0.55), 0 0 0 10px rgba(220, 195, 145, 0.12),
+    0 24px 48px -16px rgba(0, 0, 0, 0.55);
+}
+.cs-site .cs-monogram img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9999px;
+}
+
+.cs-site .cs-card {
+  background: #fff;
+  border: 1px solid #e6dfcf;
+  border-top: 3px solid var(--cs-gold);
+  border-radius: 0.75rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.cs-site .cs-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -14px rgba(15, 35, 71, 0.35);
+}
+
+.cs-site .cs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.cs-site .cs-btn-gold {
+  background: var(--cs-gold-soft);
+  color: var(--cs-navy);
+}
+.cs-site .cs-btn-gold:hover {
+  background: #e8d3a6;
+  transform: translateY(-1px);
+}
+.cs-site .cs-btn-ghost {
+  border: 1px solid rgba(220, 195, 145, 0.6);
+  color: #fff;
+}
+.cs-site .cs-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cs-site a:focus-visible,
+.cs-site button:focus-visible {
+  outline: 2px solid var(--cs-gold);
+  outline-offset: 3px;
+}
+
+.cs-site .cs-navlink {
+  position: relative;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--cs-navy);
+}
+.cs-site .cs-navlink::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--cs-gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+.cs-site .cs-navlink:hover::after,
+.cs-site .cs-navlink[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-site .cs-fade-up {
+    animation: cs-fade-up 0.7s ease both;
+  }
+  .cs-site .cs-fade-up.cs-d1 {
+    animation-delay: 0.12s;
+  }
+  .cs-site .cs-fade-up.cs-d2 {
+    animation-delay: 0.24s;
+  }
+  @keyframes cs-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-site .cs-card,
+  .cs-site .cs-btn,
+  .cs-site .cs-navlink::after {
+    transition: none;
+  }
+}

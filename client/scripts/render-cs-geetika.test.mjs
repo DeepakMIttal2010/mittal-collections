@@ -41,12 +41,14 @@ test("hand-kept copy matches the client content module", () => {
   assert.equal(C.tagline, content.PROFILE.tagline);
   assert.equal(C.membership, content.PROFILE.membership);
   assert.deepEqual(C.about, content.PROFILE.about);
-  assert.deepEqual(C.seo, content.ABOUT_SEO);
+  assert.deepEqual(C.seo, content.HOME_SEO);
   assert.equal(C.city, content.PROFILE.city);
   assert.equal(C.email, content.PROFILE.email);
   assert.equal(C.phone, content.PROFILE.phone);
   assert.equal(C.phoneDisplay, content.PROFILE.phoneDisplay);
   assert.deepEqual(C.qualifications, content.PROFILE.qualifications);
+  assert.deepEqual(C.interests, content.PROFILE.interests);
+  assert.equal(content.PHOTO_SRC, "", "no photo configured: bot copy and monogram assume none");
   assert.deepEqual(C.contactSeo, content.CONTACT_SEO);
   assert.equal(C.contactNote, content.CONTACT_NOTE);
   assert.equal(C.ogImagePath, content.OG_IMAGE_PATH);
@@ -63,7 +65,7 @@ test("bot gets CS-specific head tags in the initial HTML", async () => {
   const h = r.body;
   assert.equal(r.status, 200);
   assert.equal(apiCalls, 0);
-  assert.match(h, /<title>About \| CS Geetika Mittal, Associate Member, ICSI \(ACS\)<\/title>/);
+  assert.match(h, /<title>CS Geetika Mittal \| Associate Member, ICSI \(ACS\)<\/title>/);
   assert.ok(h.includes(`<meta name="description" content="${C.seo.description}" />`));
   assert.ok(h.includes(`<link rel="canonical" href="${SITE}/cs-geetika-mittal" />`));
   assert.ok(h.includes(`<meta property="og:url" content="${SITE}/cs-geetika-mittal" />`));
@@ -108,8 +110,10 @@ test("trailing slash from the rewrite still resolves", async () => {
 
 test("About bot body carries qualifications and a contact link", async () => {
   const h = (await call("/cs-geetika-mittal")).body;
-  assert.match(h, /<li>B\.Com<\/li>/);
-  assert.match(h, /<li>Company Secretary \(ACS Member, ICSI\)<\/li>/);
+  assert.match(h, /<li>Bachelor of Commerce \(B\.Com\)<\/li>/);
+  assert.match(h, /<li>Company Secretary - Associate Member, ICSI \(ACS\)<\/li>/);
+  assert.match(h, /<li>Company law<\/li>/);
+  assert.match(h, /<li>Corporate compliance<\/li>/);
   assert.ok(h.includes(`href="${SITE}/cs-geetika-mittal/contact"`));
 });
 

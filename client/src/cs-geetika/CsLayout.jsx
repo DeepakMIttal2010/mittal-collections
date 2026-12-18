@@ -1,28 +1,35 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 
+import "./cs-theme.css";
 import { BASE_PATH, DISCLAIMER, PRACTICE_SERVICES_ENABLED, PROFILE } from "./content";
 
-const linkClass = ({ isActive }) =>
-  `px-3 py-2 text-sm font-medium rounded ${
-    isActive ? "text-indigo-900 bg-indigo-50" : "text-slate-600 hover:text-indigo-900"
-  }`;
-
 // Self-contained shell: no shop header, cart, login, banners or WhatsApp.
+// Only two top-level links, so they stay inline on mobile (no hamburger needed).
 function CsLayout() {
   const { email, phone } = PROFILE;
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-800">
-      <header className="border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <Link to={BASE_PATH} className="text-lg font-semibold text-indigo-900">
-            {PROFILE.name}
-            <span className="block text-xs font-normal text-slate-500">{PROFILE.designation}</span>
+    <div className="cs-site min-h-screen flex flex-col">
+      <header className="bg-[var(--cs-ivory)] border-b border-[#e6dfcf]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <Link to={BASE_PATH} className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span
+              aria-hidden="true"
+              className="cs-serif grid place-items-center shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--cs-navy)] text-[var(--cs-gold-soft)] text-xs sm:text-sm font-semibold ring-2 ring-[var(--cs-gold)]/50"
+            >
+              GM
+            </span>
+            <span className="min-w-0">
+              <span className="cs-serif block text-base sm:text-lg font-semibold text-[var(--cs-navy)] leading-tight">
+                {PROFILE.name}
+              </span>
+              <span className="block text-[11px] sm:text-xs text-[var(--cs-muted)] leading-tight">{PROFILE.designation}</span>
+            </span>
           </Link>
-          <nav className="flex gap-1" aria-label="Main">
-            <NavLink to={BASE_PATH} end className={linkClass}>About</NavLink>
-            <NavLink to={`${BASE_PATH}/contact`} className={linkClass}>Contact</NavLink>
+          <nav className="flex items-center gap-3 sm:gap-6 shrink-0" aria-label="Main">
+            <NavLink to={BASE_PATH} end className="cs-navlink">About</NavLink>
+            <NavLink to={`${BASE_PATH}/contact`} className="cs-navlink">Contact</NavLink>
             {PRACTICE_SERVICES_ENABLED && (
-              <NavLink to={`${BASE_PATH}/services`} className={linkClass}>Services</NavLink>
+              <NavLink to={`${BASE_PATH}/services`} className="cs-navlink">Services</NavLink>
             )}
           </nav>
         </div>
@@ -30,20 +37,25 @@ function CsLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 bg-slate-50">
-        <div className="max-w-5xl mx-auto px-4 py-6 text-sm text-slate-600 space-y-2">
-          <p className="font-medium text-slate-800">
-            {PROFILE.name}, {PROFILE.designation}
+      <footer className="bg-[var(--cs-navy)] text-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-sm space-y-3">
+          <p className="cs-serif text-base text-white">
+            {PROFILE.name}
+            <span className="text-[var(--cs-gold-soft)]"> · {PROFILE.designation}</span>
             {PROFILE.membership ? ` · ${PROFILE.membership}` : ""}
           </p>
           {(email || phone) && (
             <p>
-              {email && <a className="underline" href={`mailto:${email}`}>{email}</a>}
-              {email && phone && " · "}
-              {phone && <a className="underline" href={`tel:+${phone}`}>{PROFILE.phoneDisplay}</a>}
+              {email && <a className="underline underline-offset-2 hover:text-white" href={`mailto:${email}`}>{email}</a>}
+              {email && phone && <span className="mx-2 text-[var(--cs-gold-soft)]">·</span>}
+              {phone && (
+                <a className="underline underline-offset-2 hover:text-white" href={`tel:+${phone}`}>
+                  {PROFILE.phoneDisplay}
+                </a>
+              )}
             </p>
           )}
-          <p className="text-xs text-slate-500">{DISCLAIMER}</p>
+          <p className="text-xs text-slate-300 max-w-3xl">{DISCLAIMER}</p>
         </div>
       </footer>
     </div>
