@@ -81,15 +81,15 @@ const botHtml = async (path) => {
 
 for (const [path, lang, hi] of [["/it-services", "en", false], ["/hi/it-services", "hi", true]]) {
   test(`bot HTML for ${path} carries the full landing page`, async () => {
-    const { status, body: raw } = await botHtml(path);
-    const body = raw.replace(/<!--[\s\S]*?-->/g, ""); // the shell's own comments mention <title>
+    const { status, body } = await botHtml(path);
     const i = hi ? 1 : 0;
     const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     const has = (t) => body.includes(esc(t)) || body.includes(t);
     assert.equal(status, 200);
     assert.match(body, new RegExp(`<html[^>]*lang="${lang}"`));
     assert.equal((body.match(/<h1>/g) || []).length, 1);
-    assert.equal((body.match(/<title>/g) || []).length, 1);
+    // a real <title> element starts its own line; the shell's comments only mention it mid-line
+    assert.equal((body.match(/^\s*<title>/gm) || []).length, 1);
     assert.equal((body.match(/rel="canonical"/g) || []).length, 1);
     assert.ok(body.includes(`rel="canonical" href="https://www.mittalcollections.com${path}"`));
     for (const l of ["en", "hi", "x-default"]) assert.match(body, new RegExp(`hreflang="${l}"`));
