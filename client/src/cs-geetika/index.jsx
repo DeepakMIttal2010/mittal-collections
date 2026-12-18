@@ -8,10 +8,12 @@ import { BASE_PATH, PRACTICE_SERVICES_ENABLED } from "./content";
 const CsLayout = lazy(() => import("./CsLayout"));
 const CsAbout = lazy(() => import("./CsAbout"));
 const CsServices = lazy(() => import("./CsServices"));
+const CsContact = lazy(() => import("./CsContact"));
 
 export const csGeetikaRoutes = (
   <Route path={BASE_PATH} element={<CsLayout />}>
     <Route index element={<CsAbout />} />
+    <Route path="contact" element={<CsContact />} />
     {/* Restricted practice services stay off until COP/ICSI eligibility is
         established: the URL redirects to About while the flag is false. */}
     <Route

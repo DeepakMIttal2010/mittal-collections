@@ -1677,6 +1677,11 @@ const CS_GEETIKA_COPY = {
   designation: "Associate Member, ICSI (ACS)",
   tagline: "Company law and corporate compliance professional.",
   membership: "",
+  city: "Ghaziabad, Uttar Pradesh, India",
+  email: "geetikacs.jindal@gmail.com",
+  phone: "919971678662",
+  phoneDisplay: "+91 99716 78662",
+  qualifications: ["B.Com", "Company Secretary (ACS Member, ICSI)"],
   about: [
     "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI), with a professional focus on company law and corporate compliance.",
     "This website is her individual professional profile.",
@@ -1686,6 +1691,13 @@ const CS_GEETIKA_COPY = {
     description:
       "CS Geetika Mittal, Associate Member, ICSI (ACS). Individual professional profile focused on company law and corporate compliance.",
   },
+  contactSeo: {
+    title: "Contact | CS Geetika Mittal, Associate Member, ICSI (ACS)",
+    description:
+      "Contact CS Geetika Mittal, Associate Member, ICSI (ACS), Ghaziabad, Uttar Pradesh, India, by email, phone or WhatsApp.",
+  },
+  contactNote:
+    "For general contact only. This website does not offer professional practice services.",
   ogImagePath: "/cs-geetika/og.png",
   disclaimer:
     "This website is an individual professional profile. It is general information, not professional or legal advice, and does not offer or solicit professional practice services.",
@@ -1694,35 +1706,58 @@ const CS_GEETIKA_COPY = {
 function buildCsGeetikaMeta(parts) {
   const c = CS_GEETIKA_COPY;
   if (parts.length > 2) return null;
+  const sub = parts[1];
   // Practice services are disabled: mirror the client redirect with a real 301.
-  if (parts.length === 2) {
-    return parts[1] === "services" ? { redirect: `${SITE_URL}${c.basePath}` } : null;
-  }
-  const url = `${SITE_URL}${c.basePath}`;
-  return {
-    title: c.seo.title,
+  if (sub === "services") return { redirect: `${SITE_URL}${c.basePath}` };
+  if (sub && sub !== "contact") return null;
+  const isContact = sub === "contact";
+  const seo = isContact ? c.contactSeo : c.seo;
+  const url = `${SITE_URL}${c.basePath}${isContact ? "/contact" : ""}`;
+  const personJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: c.name,
+    jobTitle: c.designation,
+    email: c.email,
+    telephone: `+${c.phone}`,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Ghaziabad",
+      addressRegion: "Uttar Pradesh",
+      addressCountry: "IN",
+    },
+    url: `${SITE_URL}${c.basePath}`,
     description: c.seo.description,
+  };
+  const aboutBody = `
+      <h1>${escapeHtml(c.name)}</h1>
+      <p>${escapeHtml(c.designation)}${c.membership ? ` · ${escapeHtml(c.membership)}` : ""} · ${escapeHtml(c.city)}</p>
+      <p>${escapeHtml(c.tagline)}</p>
+      ${c.about.map((t) => `<p>${escapeHtml(t)}</p>`).join("\n      ")}
+      <h2>Qualifications</h2>
+      <ul>${c.qualifications.map((q) => `<li>${escapeHtml(q)}</li>`).join("")}</ul>
+      <p><a href="${escapeHtml(`${SITE_URL}${c.basePath}/contact`)}">Contact</a></p>
+      <p>${escapeHtml(c.disclaimer)}</p>
+    `;
+  const contactBody = `
+      <h1>Contact</h1>
+      <p>${escapeHtml(c.name)} · ${escapeHtml(c.designation)}</p>
+      <p>Email: <a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a></p>
+      <p>Phone: <a href="tel:+${escapeHtml(c.phone)}">${escapeHtml(c.phoneDisplay)}</a></p>
+      <p>WhatsApp: <a href="https://wa.me/${escapeHtml(c.phone)}">${escapeHtml(c.phoneDisplay)}</a></p>
+      <p>Location: ${escapeHtml(c.city)}</p>
+      <p>${escapeHtml(c.contactNote)}</p>
+      <p>${escapeHtml(c.disclaimer)}</p>
+    `;
+  return {
+    title: seo.title,
+    description: seo.description,
     image: `${SITE_URL}${c.ogImagePath}`,
     siteName: c.name,
     url,
     ogType: "website",
-    jsonLd: [
-      {
-        "@context": "https://schema.org",
-        "@type": "Person",
-        name: c.name,
-        jobTitle: c.designation,
-        url,
-        description: c.seo.description,
-      },
-    ],
-    bodyHtml: `
-      <h1>${escapeHtml(c.name)}</h1>
-      <p>${escapeHtml(c.designation)}${c.membership ? ` · ${escapeHtml(c.membership)}` : ""}</p>
-      <p>${escapeHtml(c.tagline)}</p>
-      ${c.about.map((t) => `<p>${escapeHtml(t)}</p>`).join("\n      ")}
-      <p>${escapeHtml(c.disclaimer)}</p>
-    `,
+    jsonLd: [personJsonLd],
+    bodyHtml: isContact ? contactBody : aboutBody,
   };
 }
 

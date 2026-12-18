@@ -12,6 +12,9 @@ function CsSeo({ title, description, path = "" }) {
     "@type": "Person",
     name: PROFILE.name,
     jobTitle: PROFILE.designation,
+    email: PROFILE.email,
+    telephone: `+${PROFILE.phone}`,
+    address: { "@type": "PostalAddress", addressLocality: "Ghaziabad", addressRegion: "Uttar Pradesh", addressCountry: "IN" },
     url: `${SITE_ORIGIN}${BASE_PATH}`,
     description,
   };

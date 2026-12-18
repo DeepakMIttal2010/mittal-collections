@@ -20,6 +20,7 @@ function CsLayout() {
           </Link>
           <nav className="flex gap-1" aria-label="Main">
             <NavLink to={BASE_PATH} end className={linkClass}>About</NavLink>
+            <NavLink to={`${BASE_PATH}/contact`} className={linkClass}>Contact</NavLink>
             {PRACTICE_SERVICES_ENABLED && (
               <NavLink to={`${BASE_PATH}/services`} className={linkClass}>Services</NavLink>
             )}
@@ -39,7 +40,7 @@ function CsLayout() {
             <p>
               {email && <a className="underline" href={`mailto:${email}`}>{email}</a>}
               {email && phone && " · "}
-              {phone && <a className="underline" href={`tel:+${phone}`}>+{phone}</a>}
+              {phone && <a className="underline" href={`tel:+${phone}`}>{PROFILE.phoneDisplay}</a>}
             </p>
           )}
           <p className="text-xs text-slate-500">{DISCLAIMER}</p>
