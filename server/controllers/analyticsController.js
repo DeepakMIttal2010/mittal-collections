@@ -7,7 +7,7 @@ import DeliveryDemand from "../models/DeliveryDemand.js";
 import { hashVisitorId } from "../utils/deliveryDemandKey.js";
 import { isDatacenterIp } from "../utils/isDatacenterIp.js";
 
-const getDeviceType = (userAgent = "") => {
+export const getDeviceType = (userAgent = "") => {
   const ua = userAgent.toLowerCase();
 
   if (/tablet|ipad/.test(ua)) return "Tablet";
@@ -87,7 +87,7 @@ const isPubliclyRoutableIPv4 = (ip) => {
 // through each hop, so the leftmost entry is whichever IP the FIRST hop
 // saw — the real client — regardless of how many untrusted hops follow
 // it before reaching us.
-const getClientIpForGeo = (req) => {
+export const getClientIpForGeo = (req) => {
   const xff = req.headers["x-forwarded-for"];
 
   if (typeof xff === "string" && xff.trim()) {
@@ -108,7 +108,7 @@ const getClientIpForGeo = (req) => {
   return req.ip;
 };
 
-const getLocation = (rawIp = "") => {
+export const getLocation = (rawIp = "") => {
   const ip = rawIp.replace("::ffff:", "");
   const geo = geoip.lookup(ip);
 

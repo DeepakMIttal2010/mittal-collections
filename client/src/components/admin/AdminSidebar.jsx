@@ -37,6 +37,7 @@ import {
   FaUserShield,
   FaUserLock,
   FaHistory,
+  FaGlobe,
   FaCalculator,
 } from "react-icons/fa";
 
@@ -117,6 +118,7 @@ const NAV_GROUPS = [
       // Full Admin only, whatever a restricted role grants. (Its path would
       // otherwise fall under the "/admin" dashboard permission.)
       { to: "/admin/audit-log", icon: FaHistory, label: "Audit Log", fullAdminOnly: true },
+      { to: "/admin/cs-visits", icon: FaGlobe, label: "CS Site Visits", fullAdminOnly: true },
     ],
   },
   {
