@@ -1548,6 +1548,36 @@ const STATIC_PAGES = {
       "Get in touch with Mittal Collections for order support, returns, bulk orders or general questions about our home furnishing products.",
     breadcrumb: "Contact Us",
   },
+  "/business": {
+    title: "Take Your Business Online",
+    description:
+      "Start selling online. Get an e-commerce website for your small business or register interest in selling on Mittal Collections. Serving businesses across India.",
+    breadcrumb: "For Businesses",
+  },
+  "/business/website-development": {
+    title: "E-Commerce Website Development India",
+    description:
+      "Get an online store built for your small business in India. Share your products and requirements and get a website development quote.",
+    breadcrumb: "Website Development",
+  },
+  "/business/sell-with-us": {
+    title: "Sell Products Online - Seller Interest",
+    description:
+      "Have products to sell? Register your interest in selling on the upcoming Mittal Collections marketplace. We are currently collecting enquiries only.",
+    breadcrumb: "Sell With Us",
+  },
+  "/business/how-it-works": {
+    title: "How It Works - Online Business Solutions",
+    description:
+      "How Mittal Collections helps small businesses in India get online: send an enquiry, discuss your requirements and get a quote.",
+    breadcrumb: "How It Works",
+  },
+  "/business/contact": {
+    title: "Business Enquiry - Online Store Help",
+    description:
+      "Send an enquiry about an e-commerce website for your business or selling on Mittal Collections. Serving businesses across India.",
+    breadcrumb: "Contact",
+  },
   "/ghaziabad-home-furnishing-store": {
     title: "Home Furnishing Store in Ghaziabad — Mittal Collections",
     description:

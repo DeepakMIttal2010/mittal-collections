@@ -210,6 +210,11 @@ function Footer() {
                     </li>
                   ),
                 )}
+                <li>
+                  <Link to="/business" className="hover:text-white transition-colors">
+                    {t("For Businesses", "बिज़नेस के लिए")}
+                  </Link>
+                </li>
               </ul>
             </div>
 
