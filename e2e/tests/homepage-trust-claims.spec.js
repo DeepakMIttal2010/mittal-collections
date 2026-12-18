@@ -56,10 +56,11 @@ test.describe("Homepage trust claims", () => {
     await expect(why.getByRole("link", { name: "Returns Policy" })).toHaveAttribute("href", "/policies/returns");
     await expect(why).toContainText("Secure checkout.");
 
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-      "content",
-      /7-day returns on eligible products\.$/,
-    );
+    // Returns stay qualified ("on eligible products", never "easy 7-day returns"). The description no longer
+    // ENDS with the returns sentence: delivery (limited to UP) now follows it (PAN-India copy, 2026-12-17).
+    const metaEn = page.locator('meta[name="description"]');
+    await expect(metaEn).toHaveAttribute("content", /7-day returns on eligible products\./);
+    await expect(metaEn).not.toHaveAttribute("content", /easy 7-day returns/i);
   });
 
   test("TC-E2 Hindi (/hi): TrustBar, WhyChooseUs, meta", async ({ page }) => {
@@ -75,10 +76,9 @@ test.describe("Homepage trust claims", () => {
     await expect(why).not.toContainText(/असली प्रोडक्ट फोटो|स्टॉक इमेज|आसान रिटर्न|100%/);
     await expect(why.getByRole("link", { name: "रिटर्न पॉलिसी" })).toHaveAttribute("href", "/policies/returns");
 
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-      "content",
-      /योग्य प्रोडक्ट्स के लिए 7 दिनों के भीतर रिटर्न।$/,
-    );
+    const metaHi = page.locator('meta[name="description"]');
+    await expect(metaHi).toHaveAttribute("content", /योग्य प्रोडक्ट्स पर 7 दिनों के भीतर रिटर्न।/);
+    await expect(metaHi).not.toHaveAttribute("content", /आसान 7 दिन में रिटर्न/);
   });
 
   test("TC-E4 grid: tablet centres the lone last card at normal width; desktop and mobile unchanged", async ({ page }) => {

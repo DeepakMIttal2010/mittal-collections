@@ -1156,7 +1156,7 @@ const GIFTING_GUIDE_EN = {
     path: "/category/bedsheets/gift-bedsheet",
   },
   delivery:
-    "Delivery is currently available to eligible PIN codes in Uttar Pradesh. Please check your PIN code before placing an order. For bulk or corporate gifting enquiries, contact us on WhatsApp.",
+    "You can browse from anywhere in India. Delivery is currently available to eligible PIN codes in Uttar Pradesh — check your PIN code before ordering. For bulk or corporate gifting enquiries, contact us on WhatsApp.",
 };
 
 const buildGiftingGuideHtml = () => {
@@ -1748,7 +1748,15 @@ const buildMeta = async (path, query = {}) => {
           name: "How long does delivery take?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Delivery is currently available only to eligible PIN codes in Uttar Pradesh, and delivery availability is confirmed after PIN code verification. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day. For other eligible PIN codes in Uttar Pradesh, orders are generally dispatched within 1–2 business days after order confirmation, subject to product availability.",
+            text: "Delivery is currently available only to eligible PIN codes in Uttar Pradesh, and delivery availability is confirmed after PIN code verification. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day. For other eligible PIN codes in Uttar Pradesh, orders are generally dispatched within 1–2 business days after order confirmation, subject to product availability. Outside Uttar Pradesh? Check your PIN code on any product page and ask us on WhatsApp. A WhatsApp enquiry does not confirm delivery.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Do you deliver outside Uttar Pradesh?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Not yet. Orders are currently accepted only for eligible Uttar Pradesh PIN codes. You can browse our collection from anywhere in India.",
           },
         },
         {
@@ -1849,8 +1857,8 @@ const buildMeta = async (path, query = {}) => {
       ? "बेडशीट, कम्फर्टर और पर्दे ऑनलाइन खरीदें"
       : "Shop Bedsheets, Comforters & Curtains Online";
     const homeDescription = isHindi
-      ? "Mittal Collections पर बेडशीट, कम्फर्टर और पर्दे ऑनलाइन खरीदें – उत्तर प्रदेश के चुनिंदा PIN codes पर डिलीवरी, गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे में डिलीवरी, योग्य प्रोडक्ट्स के लिए 7 दिनों के भीतर रिटर्न।"
-      : "Shop bedsheets, comforters & curtains online at Mittal Collections – UP delivery to eligible PINs, 24-hour delivery in selected Ghaziabad PINs and 7-day returns on eligible products.";
+      ? "Mittal Collections पर बेडशीट, कम्फर्टर, कंबल और पर्दों का कलेक्शन देखें। योग्य प्रोडक्ट्स पर 7 दिनों के भीतर रिटर्न। उत्तर प्रदेश के योग्य PIN codes पर डिलीवरी; गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे में डिलीवरी।"
+      : "Explore bedsheets, comforters, blankets and curtains online at Mittal Collections. 7-day returns on eligible products. Delivery to eligible Uttar Pradesh PIN codes; 24-hour delivery in selected Ghaziabad PIN codes.";
     const enHomeUrl = `${SITE_URL}/`;
     const hiHomeUrl = `${SITE_URL}/hi`;
 

@@ -271,12 +271,12 @@ function Footer() {
             ) : (
               <>
                 <h3 className="text-amber-500 font-semibold mb-1">
-                  {t("Delivery in Uttar Pradesh", "उत्तर प्रदेश में डिलीवरी")}
+                  {t("Browse from Anywhere in India", "भारत में कहीं से भी कलेक्शन देखें")}
                 </h3>
                 <p className="text-sm text-slate-400">
                   {t(
-                    "🚚 Browse our collection from anywhere in India. Delivery is currently available only to eligible PIN codes in Uttar Pradesh — check your PIN code before ordering. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day.",
-                    "🚚 आप भारत के किसी भी हिस्से से हमारा कलेक्शन देख सकते हैं। फिलहाल डिलीवरी केवल उत्तर प्रदेश के चुनिंदा PIN codes पर उपलब्ध है — ऑर्डर करने से पहले अपना PIN code जाँचें। गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे के अंदर डिलीवरी की सुविधा उपलब्ध है। यह उत्पाद की उपलब्धता और ऑर्डर की पुष्टि पर निर्भर है। दिन में देर से कन्फर्म हुए ऑर्डर की डिलीवरी अगले दिन हो सकती है।",
+                    "🚚 Browse our collection from anywhere in India. Delivery is currently available only to eligible PIN codes in Uttar Pradesh — check your PIN code before ordering. Delivery within 24 hours in selected Ghaziabad PIN codes, subject to product availability and order confirmation. Orders confirmed later in the day may be delivered the following day. Outside Uttar Pradesh? Check your PIN code on any product page and ask us on WhatsApp. A WhatsApp enquiry does not confirm delivery.",
+                    "🚚 आप भारत के किसी भी हिस्से से हमारा कलेक्शन देख सकते हैं। फिलहाल डिलीवरी केवल उत्तर प्रदेश के चुनिंदा PIN codes पर उपलब्ध है — ऑर्डर करने से पहले अपना PIN code जाँचें। गाजियाबाद के चुनिंदा PIN कोड पर 24 घंटे के अंदर डिलीवरी की सुविधा उपलब्ध है। यह उत्पाद की उपलब्धता और ऑर्डर की पुष्टि पर निर्भर है। दिन में देर से कन्फर्म हुए ऑर्डर की डिलीवरी अगले दिन हो सकती है। उत्तर प्रदेश से बाहर हैं? किसी भी प्रोडक्ट पेज पर अपना PIN code जाँचें और WhatsApp पर हमसे पूछें। WhatsApp पर पूछताछ करने से डिलीवरी की पुष्टि नहीं होती।",
                   )}
                 </p>
               </>
