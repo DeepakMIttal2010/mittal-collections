@@ -101,3 +101,16 @@ for (const [path, lang, hi] of [["/it-services", "en", false], ["/hi/it-services
     assert.ok(body.includes("wa.me/919711208074"));
   });
 }
+
+test("footer links to the IT Services page in both languages", () => {
+  const footer = read("src/components/Footer/Footer.jsx");
+  assert.match(footer, /to=\{isHindi \? "\/hi\/it-services" : "\/it-services"\}/);
+  assert.ok(footer.includes('t("IT Services", "आईटी सेवाएँ")'));
+  // not added to the main header navigation or the homepage
+  for (const f of ["src/components/Header", "src/components/Navbar", "src/components/MegaMenu.jsx", "src/components/MobileMenu.jsx", "src/pages/Home.jsx"]) {
+    const files = fs.statSync(new URL(`../${f}`, import.meta.url)).isDirectory()
+      ? fs.readdirSync(new URL(`../${f}/`, import.meta.url)).map((n) => `${f}/${n}`)
+      : [f];
+    for (const file of files) assert.ok(!/it-services/.test(read(file)), `${file} must not link to it-services`);
+  }
+});
