@@ -10,7 +10,7 @@ import { test, expect } from "@playwright/test";
 
 test.setTimeout(120_000);
 
-const EN_MOBILE = "Browse anywhere · Delivery in UP";
+const EN_MOBILE = "Browse anywhere · UP delivery";
 const HI_MOBILE = "भारत में कहीं से भी देखें · डिलीवरी: UP";
 const EN_FULL_HEAD = "Browse our collection from anywhere in India";
 const EN_FULL_TAIL = "— delivery currently to eligible Uttar Pradesh PIN codes.";

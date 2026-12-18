@@ -62,7 +62,7 @@ function DeliveryOfferBanner() {
                 visitors from outside UP, 2026-12-17). Browse, not shop: orders stay UP-only. */}
             <strong className="sm:hidden">
               {t(
-                "Browse anywhere · Delivery in UP",
+                "Browse anywhere · UP delivery",
                 "भारत में कहीं से भी देखें · डिलीवरी: UP",
               )}
             </strong>

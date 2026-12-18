@@ -31,7 +31,7 @@ test("P1 homepage strip (non-Ghaziabad): short mobile text, full text from sm up
   const strip = read("client/src/components/DeliveryOfferBanner.jsx");
   includesAll("DeliveryOfferBanner.jsx", strip, [
     // mobile (below sm): one short line (36px, like the old strip) that still says delivery is UP-only
-    "Browse anywhere · Delivery in UP",
+    "Browse anywhere · UP delivery",
     "भारत में कहीं से भी देखें · डिलीवरी: UP",
     // sm and up
     "Browse our collection from anywhere in India",
