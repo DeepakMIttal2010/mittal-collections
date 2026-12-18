@@ -202,6 +202,7 @@ const AdminTicketDetail = lazyWithReload(
 const AdminReturns = lazyWithReload(() => import("../pages/admin/AdminReturns"));
 const AdminDeliveryDemand = lazyWithReload(() => import("../pages/admin/AdminDeliveryDemand"));
 const AdminAuditLog = lazyWithReload(() => import("../pages/admin/AdminAuditLog"));
+const AdminCsVisits = lazyWithReload(() => import("../pages/admin/AdminCsVisits"));
 const AdminMailLog = lazyWithReload(() => import("../pages/admin/AdminMailLog"));
 const AdminPOS = lazyWithReload(() => import("../pages/admin/AdminPOS"));
 const AdminPOSSales = lazyWithReload(() => import("../pages/admin/AdminPOSSales"));
@@ -404,6 +405,7 @@ function AppRoutes() {
           <Route path="returns" element={<AdminReturns />} />
           <Route path="delivery-demand" element={<AdminDeliveryDemand />} />
           <Route path="audit-log" element={<AdminAuditLog />} />
+          <Route path="cs-visits" element={<AdminCsVisits />} />
           <Route path="mail-log" element={<AdminMailLog />} />
           <Route path="pos" element={<AdminPOS />} />
           <Route path="pos/:id" element={<AdminPOS />} />

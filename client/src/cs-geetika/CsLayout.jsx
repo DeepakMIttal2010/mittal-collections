@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 
 import "./cs-theme.css";
+import CsVisitTracker from "./CsVisitTracker";
 import { BASE_PATH, DISCLAIMER, PRACTICE_SERVICES_ENABLED, PROFILE } from "./content";
 
 // Self-contained shell: no shop header, cart, login, banners or WhatsApp.
@@ -34,6 +35,7 @@ function CsLayout() {
           </nav>
         </div>
       </header>
+      <CsVisitTracker />
       <main className="flex-1">
         <Outlet />
       </main>
