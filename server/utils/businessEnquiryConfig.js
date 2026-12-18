@@ -80,9 +80,9 @@ const REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const generateReferenceNo = (now = new Date()) => {
   const yy = String(now.getUTCFullYear()).slice(2);
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const bytes = crypto.randomBytes(5);
+  // randomInt draws uniformly (no modulo bias on random bytes).
   let tail = "";
-  for (const b of bytes) tail += REF_CHARS[b % REF_CHARS.length];
+  for (let i = 0; i < 5; i++) tail += REF_CHARS[crypto.randomInt(REF_CHARS.length)];
   return `MCBP-${yy}${mm}-${tail}`;
 };
 
