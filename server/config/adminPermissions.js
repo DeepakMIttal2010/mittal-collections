@@ -69,6 +69,7 @@ export const PERMISSION_GROUPS = [
     label: "Support",
     items: [
       { key: "messages", label: "Messages" },
+      { key: "business-enquiries", label: "Business Enquiries" },
       { key: "tickets", label: "Support Tickets" },
     ],
   },

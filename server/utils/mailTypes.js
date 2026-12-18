@@ -22,6 +22,7 @@ export const MAIL_TYPES = [
   "admin_ticket_new",
   "question_answer",
   "admin_question_new",
+  "admin_business_enquiry",
   // Reminders and marketing
   "cart_reminder",
   "back_in_stock",
