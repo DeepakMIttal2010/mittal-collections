@@ -8,6 +8,7 @@ import VisitTracker from "./components/VisitTracker";
 import WhatsAppButton from "./components/WhatsAppButton";
 import CompareBar from "./components/CompareBar";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { CS_GEETIKA_BASE_PATH } from "./cs-geetika";
 import { isGamePath } from "./utils/languageFromPath";
 
 // These auth pages are short, vertically-centered forms whose own
@@ -26,6 +27,8 @@ const AUTH_PAGE_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-p
 function App() {
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith("/admin");
+  // CS Geetika Mittal is a separate profile site: no shop widgets/tracking on it.
+  const isCsSite = pathname.startsWith(CS_GEETIKA_BASE_PATH);
   const isAuthPage = AUTH_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   // The Snake page has on-screen controls at the bottom of the screen, exactly where these floating
@@ -42,11 +45,11 @@ function App() {
       <ErrorBoundary resetKey={pathname}>
         <AppRoutes />
       </ErrorBoundary>
-      {!isAuthPage && !isGamePage && <BackToTopButton />}
+      {!isAuthPage && !isGamePage && !isCsSite && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
-      <VisitTracker />
-      {!isAdmin && !isAuthPage && !isGamePage && !isItServicesPage && <WhatsAppButton />}
-      {!isAdmin && !isGamePage && <CompareBar />}
+{!isCsSite && <VisitTracker />}
+      {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && <WhatsAppButton />}
+      {!isAdmin && !isGamePage && !isCsSite && <CompareBar />}
     </>
   );
 }
