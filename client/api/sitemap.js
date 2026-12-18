@@ -27,6 +27,8 @@ const STATIC_ROUTES = [
   "/rewards",
   "/about",
   "/contact",
+  "/it-services",
+  "/hi/it-services",
   "/ghaziabad-home-furnishing-store",
   "/articles",
   "/hi/articles",
