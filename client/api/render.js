@@ -21,6 +21,11 @@ import {
   IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS,
   IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl,
 } from "../src/config/itServices.js";
+// Accounting Services copy: same idea, one shared config for page and bots.
+import {
+  AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
+  AC_PRICING, AC_BOUNDARY, AC_FAQS, buildAcJsonLd, buildAcWhatsAppUrl,
+} from "../src/config/accountingServices.js";
 
 const SITE_NAME = "Mittal Collections";
 const SITE_URL = "https://www.mittalcollections.com";
@@ -1147,6 +1152,57 @@ const buildItServicesBodyHtml = (isHindi, breadcrumbItems) => {
     <section>
       <h2>${escapeHtml(IT_HEADINGS.quote[i])}</h2>
       <p><a href="${escapeHtml(buildItWhatsAppUrl())}">WhatsApp</a></p>
+    </section>
+  `;
+};
+
+// /accounting-services and /hi/accounting-services: the full landing page as
+// plain HTML (same sections and wording as src/pages/AccountingServices.jsx,
+// from one shared config).
+const buildAccountingBodyHtml = (isHindi, breadcrumbItems) => {
+  const i = isHindi ? 1 : 0;
+  const li = (items) => `<ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  const box = (b) => `<h3>${escapeHtml(b.title[i])}</h3>${li(b.items.map((x) => x[i]))}`;
+  return `
+    <nav aria-label="breadcrumb">${buildBreadcrumbHtml(breadcrumbItems)}</nav>
+    <p>${escapeHtml(AC_HERO.eyebrow)}</p>
+    <h1>${escapeHtml(AC_HERO.h1[i])}</h1>
+    <p>${escapeHtml(AC_HERO.sub[i])}</p>
+    <p>${escapeHtml(AC_HERO.note[i])}</p>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.services[i])}</h2>
+      ${AC_SERVICES.map((s) => `<article><h3>${escapeHtml(s.title[i])}</h3>${li(s.points.map((p) => p[i]))}</article>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.who[i])}</h2>
+      ${li(AC_WHO.map((w) => w[i]))}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.why[i])}</h2>
+      ${AC_WHY.map((w) => `<h3>${escapeHtml(w[i])}</h3><p>${escapeHtml(w[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.process[i])}</h2>
+      <ol>${AC_STEPS.map((st) => `<li><h3>${escapeHtml(st[i])}</h3><p>${escapeHtml(st[i + 2])}</p></li>`).join("")}</ol>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.pricing[i])}</h2>
+      <h3>${escapeHtml(AC_PRICING.label[i])}</h3>
+      <p>${escapeHtml(AC_PRICING.text[i])}</p>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.boundary[i])}</h2>
+      ${box(AC_BOUNDARY.does)}
+      ${box(AC_BOUNDARY.needs)}
+      <p>${escapeHtml(AC_BOUNDARY.note[i])}</p>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.faq[i])}</h2>
+      ${AC_FAQS.map((f) => `<h3>${escapeHtml(f[i])}</h3><p>${escapeHtml(f[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.enquiry[i])}</h2>
+      <p><a href="${escapeHtml(buildAcWhatsAppUrl())}">WhatsApp</a></p>
     </section>
   `;
 };
@@ -2712,6 +2768,32 @@ const buildMeta = async (path, query = {}) => {
       ],
       jsonLd: [buildBreadcrumbJsonLd(breadcrumbItems), ...buildItJsonLd(isHindi, url, SITE_URL)],
       bodyHtml: buildItServicesBodyHtml(isHindi, breadcrumbItems),
+    };
+  }
+
+  if (path === "/accounting-services" || path === "/hi/accounting-services") {
+    const isHindi = path.startsWith("/hi/");
+    const lang = isHindi ? "hi" : "en";
+    const url = `${SITE_URL}${path}`;
+    const breadcrumbItems = [
+      { name: isHindi ? "होम" : "Home", path: isHindi ? "/hi" : "/" },
+      { name: isHindi ? "अकाउंटिंग सर्विसेज़" : "Accounting Services" },
+    ];
+
+    return {
+      title: withBrandSuffix(AC_TITLE[lang]),
+      description: AC_DESCRIPTION[lang],
+      image: DEFAULT_IMAGE,
+      url,
+      ogType: "website",
+      lang,
+      alternateLangs: [
+        { lang: "en", url: `${SITE_URL}/accounting-services` },
+        { lang: "hi", url: `${SITE_URL}/hi/accounting-services` },
+        { lang: "x-default", url: `${SITE_URL}/accounting-services` },
+      ],
+      jsonLd: [buildBreadcrumbJsonLd(breadcrumbItems), ...buildAcJsonLd(isHindi, url, SITE_URL)],
+      bodyHtml: buildAccountingBodyHtml(isHindi, breadcrumbItems),
     };
   }
 

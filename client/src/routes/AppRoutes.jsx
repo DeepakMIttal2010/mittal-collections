@@ -77,6 +77,7 @@ function preloadableRoute(importer) {
 
 const About = lazyWithReload(() => import("../pages/About"));
 const Contact = lazyWithReload(() => import("../pages/Contact"));
+const AccountingServices = lazyWithReload(() => import("../pages/AccountingServices"));
 const GhaziabadStore = lazyWithReload(() => import("../pages/GhaziabadStore"));
 const Cart = lazyWithReload(() => import("../pages/Cart"));
 const Wishlist = lazyWithReload(() => import("../pages/Wishlist"));
@@ -262,6 +263,8 @@ function AppRoutes() {
           />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/accounting-services" element={<AccountingServices />} />
+          <Route path="/hi/accounting-services" element={<AccountingServices />} />
           <Route path="/business" element={<BusinessHome />} />
           <Route path="/business/website-development" element={<WebsiteDevelopment />} />
           <Route path="/business/sell-with-us" element={<SellWithUs />} />
