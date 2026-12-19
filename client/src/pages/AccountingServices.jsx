@@ -197,6 +197,10 @@ function AccountingServices() {
               </details>
             ))}
           </div>
+          <p className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 text-slate-700">
+            <span>{t("Still have questions? Chat with us on WhatsApp.", "अभी भी कोई सवाल है? WhatsApp पर हमसे बात करें।")}</span>
+            {whatsappCta}
+          </p>
         </section>
 
         <section id="enquiry" className="pb-16 scroll-mt-24" aria-labelledby="ac-enq-h">
