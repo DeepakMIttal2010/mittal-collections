@@ -67,7 +67,7 @@ export const AC_HEADINGS = {
   pricing: ["Pricing", "कीमत"],
   boundary: ["What We Do, and What Needs a CA", "हम क्या करते हैं और क्या CA से करवाना होता है"],
   faq: ["Frequently Asked Questions", "अक्सर पूछे जाने वाले सवाल"],
-  enquiry: ["Free Consultation", "फ्री कंसल्टेशन"],
+  enquiry: ["Send Your Enquiry", "अपनी पूछताछ भेजें"],
 };
 
 // `title`/`points` entries are [English, Hindi].
@@ -129,7 +129,7 @@ export const AC_WHY = [
 
 // [title en, title hi, text en, text hi]
 export const AC_STEPS = [
-  ["Free consultation", "फ्री कंसल्टेशन", "Tell us about your business and what is not working in your books today.", "अपने बिज़नेस के बारे में बताइए और यह भी कि आपकी बुक्स में अभी क्या दिक्कत है।"],
+  ["Enquiry", "पूछताछ", "Tell us about your business and what is not working in your books today.", "अपने बिज़नेस के बारे में बताइए और यह भी कि आपकी बुक्स में अभी क्या दिक्कत है।"],
   ["Scope and quote", "दायरा और कोटेशन", "We agree what work is needed and send a clear quote before starting.", "कौन-सा काम चाहिए, यह तय करते हैं और शुरू करने से पहले साफ़ कोटेशन भेजते हैं।"],
   ["Setup", "सेटअप", "Tally Prime setup or cleanup. Document-sharing arrangements will be agreed with each client before any financial documents are exchanged.", "Tally Prime का सेटअप या सफ़ाई। फ़ाइनेंशियल दस्तावेज़ साझा करने से पहले हर क्लाइंट के साथ साझा करने का तरीका तय किया जाएगा।"],
   ["Monthly work", "मंथली काम", "You share your records, we enter, reconcile and keep the books current.", "आप अपने रिकॉर्ड भेजते हैं, हम एंट्री और रिकंसिलिएशन करके बुक्स अप-टू-डेट रखते हैं।"],

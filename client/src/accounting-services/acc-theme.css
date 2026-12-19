@@ -1,0 +1,84 @@
+/* Accounting Services site theme. Every rule is scoped under .acc-site so nothing leaks
+   into the shop or into IT Services. Imported only by AccountingLayout (lazy chunk), so shop
+   pages never load it. System fonts only: no web-font requests.
+   Same palette family as IT Services so the two business services read as one brand:
+   deep navy #10243A, teal #0D9488, light background #F4F7FA, white #FFFFFF. */
+.acc-site {
+  --acc-navy: #10243A;
+  --acc-teal: #0D9488;
+  --acc-teal-dark: #0F766E; /* filled buttons (white text 5.5:1) and teal text on light backgrounds (5.1:1) */
+  --acc-teal-light: #5EEAD4; /* small teal text on the dark navy hero / header / footer */
+  --acc-teal-tint: #E6F6F4;
+  --acc-teal-line: #99D8D1;
+  --acc-bg: #F4F7FA;
+  --acc-white: #FFFFFF;
+  --acc-ink: #1E293B;
+  --acc-muted: #475569;
+  color: var(--acc-ink);
+  background: var(--acc-bg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Devanagari", sans-serif;
+}
+
+.acc-site .acc-mark {
+  background: var(--acc-teal-dark);
+  color: var(--acc-white);
+}
+
+.acc-site .acc-navlink {
+  color: #E2E8F0;
+  font-size: 0.9rem;
+}
+
+.acc-site .acc-navlink:hover {
+  color: var(--acc-white);
+}
+
+.acc-site .acc-cta-btn {
+  background: var(--acc-teal-dark);
+  color: var(--acc-white);
+  font-weight: 600;
+}
+
+.acc-site .acc-cta-btn:hover {
+  filter: brightness(0.9);
+}
+
+.acc-site .acc-lang button {
+  color: #E2E8F0;
+}
+
+.acc-site .acc-lang button[aria-pressed="true"] {
+  background: var(--acc-teal-dark);
+  color: var(--acc-white);
+}
+
+.acc-site .acc-footer {
+  background: var(--acc-navy);
+  color: #CBD5E1;
+}
+
+.acc-site .acc-footer a:hover {
+  color: var(--acc-white);
+}
+
+.acc-site a:focus-visible,
+.acc-site button:focus-visible {
+  outline: 2px solid var(--acc-teal);
+  outline-offset: 2px;
+}
+
+.acc-site .acc-skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 60;
+  background: var(--acc-white);
+  color: var(--acc-navy);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.acc-site .acc-skip:focus {
+  top: 0.5rem;
+}
