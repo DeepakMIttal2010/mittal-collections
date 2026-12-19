@@ -85,7 +85,9 @@ test("enquiry payload fits the existing /contact API and carries no documents", 
 });
 
 test("routes, sitemap, vercel rewrites, bot prerender are wired for en + hi", () => {
-  const routes = read("src/routes/AppRoutes.jsx");
+  // The routes now live in the standalone Accounting site (src/accounting-services/index.jsx), mounted outside
+  // the shop MainLayout the same way IT Services is. See accounting-layout.test.mjs.
+  const routes = read("src/accounting-services/index.jsx");
   assert.match(routes, /path="\/accounting-services"/);
   assert.match(routes, /path="\/hi\/accounting-services"/);
   const sitemap = read("api/sitemap.js");
@@ -111,7 +113,7 @@ test("language is the URL's on first paint (no flip), English and Hindi", () => 
   assert.match(read("src/utils/hindiPath.js"), /accounting-services/);
 });
 
-test("shop WhatsApp button is hidden on both accounting URLs and still on IT ones; other widgets are untouched", () => {
+test("shop floating widgets are hidden on both accounting URLs and still on IT ones (exact regexes)", () => {
   const app = read("src/App.jsx");
   const grab = (name) => {
     const m = app.match(new RegExp(`const ${name} = (\\/.*\\/)\\.test\\(pathname\\)`));
@@ -125,13 +127,13 @@ test("shop WhatsApp button is hidden on both accounting URLs and still on IT one
   for (const p of ["/", "/category/bedsheets", "/accounting-services/x", "/business", "/hi"]) assert.ok(!it.test(p) && !acc.test(p), p);
   const wa = app.match(/<WhatsAppButton \/>/g) || [];
   assert.equal(wa.length, 1);
-  assert.match(app, /!isItServicesPage && !isAccountingServicesPage && <WhatsAppButton \/>/);
-  // the Accounting flag must NOT leak into the other floating widgets (BackToTop, CompareBar)
+  // with its own layout (no shop chrome) the page hides ALL shop floating widgets, exactly like IT Services
   const lines = app.split("\n");
-  for (const w of ["BackToTopButton", "CompareBar"]) {
+  for (const w of ["BackToTopButton", "WhatsAppButton", "CompareBar"]) {
     const line = lines.find((l) => l.includes(`<${w} />`));
-    assert.ok(line && !line.includes("isAccountingServicesPage"), `${w} unaffected on accounting pages`);
+    assert.ok(line && line.includes("!isItServicesPage") && line.includes("!isAccountingServicesPage"), `${w} hidden on IT and accounting pages`);
   }
+  assert.ok(lines.find((l) => l.includes("<VisitTracker />") && !l.includes("isAccountingServicesPage")), "visit tracking stays on");
 });
 
 test("business hub and footer link to the new page; footer still has one /business link", () => {
@@ -273,15 +275,13 @@ test("in-person wording appears only inside the approved sentence", () => {
   for (const re of [/on[- ]?site/i, /visit you/i, /local in NCR/i, /home visit/i]) assert.ok(!re.test(everything), `unapproved wording ${re}`);
 });
 
-test("no free-meeting, free-visit or travel-charge promise (the generic word 'free' is allowed elsewhere)", () => {
+test("no free-meeting, free-visit or travel-charge promise (see the separate free-consultation guard below)", () => {
   const everything = `${allText}\n${pageSrc}`;
   for (const re of [
     /free (meeting|visit|travel|home|in-person)/i, /(meeting|visit)s? (is|are) free/i, /complimentary (meeting|visit)/i,
     /travel/i, /conveyance/i, /transport (charge|cost)/i, /charges? (apply|applicable|extra)/i,
     /मुफ़्त (बैठक|मीटिंग|विज़िट|यात्रा)/, /यात्रा/, /आने-जाने/,
   ]) assert.ok(!re.test(everything), `unapproved promise ${re}`);
-  // the existing, separate 'free consultation' offer is untouched by this guard
-  assert.match(allText, /Free Consultation/i);
 });
 
 const walkKeys = (v, out = []) => {
@@ -343,4 +343,46 @@ test("IT Services page SEO data is untouched: no Delhi NCR / accounting content 
   const { body } = await botHtml("/it-services");
   assert.ok(!/Delhi NCR|AdministrativeArea/i.test(body));
   assert.equal((body.match(/"@type":"ProfessionalService"/g) || []).length, 1);
+});
+
+// ---- Free-consultation wording removed everywhere (owner + reviewer, 2026-12-19) ----
+// No free-consultation commitment has been approved, so none may appear: not in the page, the shell,
+// the shared copy, the metadata, the JSON-LD or the bot-rendered HTML.
+const FREE_CONSULT = /free[\s-]*(initial[\s-]*)?(consult|advice|assessment|review)|complimentary[\s-]*consult|no[\s-]*cost[\s-]*consult|फ्री\s*(कंसल्टेशन|परामर्श|सलाह)|मुफ़्त\s*(कंसल्टेशन|परामर्श|सलाह)|निःशुल्क\s*(कंसल्टेशन|परामर्श|सलाह)/i;
+
+test("no free-consultation promise remains in the shared copy, the page source or the layout", () => {
+  for (const [name, text] of [["config copy", allText], ["AccountingServices.jsx", pageSrc], ["AccountingLayout.jsx", read("src/accounting-services/AccountingLayout.jsx")]]) {
+    const m = text.match(FREE_CONSULT);
+    assert.ok(!m, `${name} still contains "${m && m[0]}"`);
+  }
+});
+
+test("bot HTML (title, description, body and JSON-LD) in English and Hindi has no free-consultation promise", async () => {
+  for (const path of ["/accounting-services", "/hi/accounting-services"]) {
+    const { body } = await botHtml(path);
+    const m = body.match(FREE_CONSULT);
+    assert.ok(!m, `${path} bot HTML still contains "${m && m[0]}"`);
+  }
+});
+
+test("the four approved replacements are in place, EN and HI, and the form behaviour is untouched", async () => {
+  // 1. hero button and 4. form submit button
+  const sendEnquiry = pageSrc.split('t("Send Enquiry", "पूछताछ भेजें")').length - 1;
+  assert.equal(sendEnquiry, 2, "hero button + form submit button use the approved wording");
+  assert.match(pageSrc, /href="#enquiry"[^>]*>\s*\{t\("Send Enquiry", "पूछताछ भेजें"\)\}/, "hero button still points at the form");
+  assert.match(pageSrc, /status === "sending" \? t\("Sending…", "भेज रहे हैं…"\) : t\("Send Enquiry", "पूछताछ भेजें"\)/, "submit button keeps its sending state");
+  // 2. enquiry heading
+  assert.deepEqual(cfg.AC_HEADINGS.enquiry, ["Send Your Enquiry", "अपनी पूछताछ भेजें"]);
+  // 3. how-it-works step 1 title (text unchanged)
+  assert.deepEqual(cfg.AC_STEPS[0].slice(0, 2), ["Enquiry", "पूछताछ"]);
+  assert.match(cfg.AC_STEPS[0][2], /Tell us about your business/);
+  // heading and step title are also what bots get
+  const en = (await botHtml("/accounting-services")).body;
+  const hi = (await botHtml("/hi/accounting-services")).body;
+  assert.ok(en.includes("Send Your Enquiry") && en.includes(">Enquiry<"));
+  assert.ok(hi.includes("अपनी पूछताछ भेजें") && hi.includes(">पूछताछ<"));
+  // form behaviour, validation inputs and API payload are untouched
+  for (const needle of ["onSubmit={onSubmit}", "buildAcEnquiryPayload(form)", "submitContactMessage", 'name="website"', 'name="businessName"', 'name="businessType"', 'name="service"', 'name="details"', "required"]) {
+    assert.ok(pageSrc.includes(needle), needle);
+  }
 });

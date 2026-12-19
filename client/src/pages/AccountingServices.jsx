@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FaWhatsapp, FaCheckCircle } from "react-icons/fa";
 
 import Seo from "../components/Seo";
-import Breadcrumbs from "../components/Breadcrumbs";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
 import { SITE_URL } from "../utils/siteUrl";
@@ -18,7 +17,7 @@ import {
 const EMPTY = { name: "", businessName: "", mobile: "", email: "", businessType: "", service: "", details: "", website: "" };
 
 const inputClass =
-  "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-teal-600";
+  "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-[var(--acc-teal)]";
 
 // /accounting-services and /hi/accounting-services are one component in two
 // languages; the URL decides the language and the header toggle navigates
@@ -79,7 +78,7 @@ function AccountingServices() {
   );
 
   return (
-    <div className="text-slate-800">
+    <div className="text-[var(--acc-ink)]">
       <Seo
         title={AC_TITLE[lang]}
         description={AC_DESCRIPTION[lang]}
@@ -93,20 +92,16 @@ function AccountingServices() {
         jsonLd={jsonLd}
       />
 
-      <div className="max-w-5xl mx-auto px-4 pt-6">
-        <Breadcrumbs items={crumbs} />
-      </div>
-
       {/* Hero: text only, no image, so LCP is the heading and nothing shifts. */}
-      <section className="bg-slate-900 text-white">
+      <section className="bg-[var(--acc-navy)] text-white">
         <div className="max-w-5xl mx-auto px-4 py-14 md:py-20">
-          <p className="text-teal-300 font-semibold mb-3">{AC_HERO.eyebrow}</p>
+          <p className="text-[var(--acc-teal-light)] font-semibold mb-3">{AC_HERO.eyebrow}</p>
           <h1 className="text-3xl md:text-5xl font-bold leading-tight mb-5">{pick(...AC_HERO.h1)}</h1>
           <p className="text-slate-200 text-lg max-w-2xl mb-3">{pick(...AC_HERO.sub)}</p>
           <p className="text-slate-300 text-sm mb-8">{pick(...AC_HERO.note)}</p>
           <div className="flex flex-col sm:flex-row gap-3">
-            <a href="#enquiry" className="inline-flex items-center justify-center rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-900 font-semibold px-6 py-3">
-              {t("Get a Free Consultation", "फ्री कंसल्टेशन पाएँ")}
+            <a href="#enquiry" className="inline-flex items-center justify-center rounded-lg bg-[var(--acc-teal-dark)] hover:brightness-90 text-white font-semibold px-6 py-3">
+              {t("Send Enquiry", "पूछताछ भेजें")}
             </a>
             {whatsappCta}
           </div>
@@ -115,7 +110,7 @@ function AccountingServices() {
 
       <div className="max-w-5xl mx-auto px-4">
         <section className="py-14" aria-labelledby="ac-services-h">
-          <h2 id="ac-services-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.services)}</h2>
+          <h2 id="ac-services-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.services)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {AC_SERVICES.map((s) => (
               <article key={s.key} className="border border-slate-200 rounded-xl p-6 bg-white">
@@ -123,7 +118,7 @@ function AccountingServices() {
                 <ul className="space-y-2 text-slate-700">
                   {s.points.map((p) => (
                     <li key={p[0]} className="flex gap-2">
-                      <FaCheckCircle className="text-teal-600 mt-1 shrink-0" aria-hidden="true" />
+                      <FaCheckCircle className="text-[var(--acc-teal-dark)] mt-1 shrink-0" aria-hidden="true" />
                       <span>{pick(...p)}</span>
                     </li>
                   ))}
@@ -134,7 +129,7 @@ function AccountingServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="ac-who-h">
-          <h2 id="ac-who-h" className="text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.who)}</h2>
+          <h2 id="ac-who-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.who)}</h2>
           <ul className="flex flex-wrap gap-3">
             {AC_WHO.map((w) => (
               <li key={w[0]} className="bg-slate-100 text-slate-800 rounded-full px-4 py-2 text-sm font-medium">
@@ -145,10 +140,10 @@ function AccountingServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="ac-why-h">
-          <h2 id="ac-why-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.why)}</h2>
+          <h2 id="ac-why-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.why)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {AC_WHY.map((w) => (
-              <div key={w[0]} className="bg-slate-50 rounded-xl p-6">
+              <div key={w[0]} className="bg-white border border-slate-200 rounded-xl p-6">
                 <h3 className="font-semibold mb-2">{pick(w[0], w[1])}</h3>
                 <p className="text-slate-700">{pick(w[2], w[3])}</p>
               </div>
@@ -157,11 +152,11 @@ function AccountingServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="ac-process-h">
-          <h2 id="ac-process-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.process)}</h2>
+          <h2 id="ac-process-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...AC_HEADINGS.process)}</h2>
           <ol className="grid gap-4 md:grid-cols-5">
             {AC_STEPS.map((s, i) => (
               <li key={s[0]} className="border border-slate-200 rounded-xl p-4">
-                <span className="text-teal-700 font-bold">{i + 1}</span>
+                <span className="text-[var(--acc-teal-dark)] font-bold">{i + 1}</span>
                 <h3 className="font-semibold my-1">{pick(s[0], s[1])}</h3>
                 <p className="text-sm text-slate-700">{pick(s[2], s[3])}</p>
               </li>
@@ -170,15 +165,15 @@ function AccountingServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="ac-pricing-h">
-          <h2 id="ac-pricing-h" className="text-2xl md:text-3xl font-bold mb-4">{pick(...AC_HEADINGS.pricing)}</h2>
-          <div className="border border-teal-200 bg-teal-50 rounded-xl p-6">
+          <h2 id="ac-pricing-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-4">{pick(...AC_HEADINGS.pricing)}</h2>
+          <div className="border border-[var(--acc-teal-line)] bg-[var(--acc-teal-tint)] rounded-xl p-6">
             <h3 className="font-semibold text-lg mb-2">{pick(...AC_PRICING.label)}</h3>
             <p className="text-slate-700">{pick(...AC_PRICING.text)}</p>
           </div>
         </section>
 
         <section className="pb-14" aria-labelledby="ac-boundary-h">
-          <h2 id="ac-boundary-h" className="text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.boundary)}</h2>
+          <h2 id="ac-boundary-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.boundary)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {[AC_BOUNDARY.does, AC_BOUNDARY.needs].map((box) => (
               <div key={box.title[0]} className="border border-slate-200 rounded-xl p-6">
@@ -193,7 +188,7 @@ function AccountingServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="ac-faq-h">
-          <h2 id="ac-faq-h" className="text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.faq)}</h2>
+          <h2 id="ac-faq-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-6">{pick(...AC_HEADINGS.faq)}</h2>
           <div className="space-y-3">
             {AC_FAQS.map((f) => (
               <details key={f[0]} className="border border-slate-200 rounded-lg p-4">
@@ -208,7 +203,7 @@ function AccountingServices() {
           </p>
         </section>
 
-        <section id="enquiry" className="pb-14 scroll-mt-20" aria-labelledby="ac-enq-h">
+        <section id="enquiry" className="pb-16 scroll-mt-24" aria-labelledby="ac-enq-h">
           <h2 id="ac-enq-h" className="text-2xl md:text-3xl font-bold mb-2">{pick(...AC_HEADINGS.enquiry)}</h2>
           <p className="text-slate-700 mb-2">
             {t("Tell us about your business. Prefer chat? Message us directly on WhatsApp.", "अपने बिज़नेस के बारे में बताइए। चैट पसंद है? सीधे WhatsApp पर संदेश भेजें।")}
@@ -236,8 +231,8 @@ function AccountingServices() {
             {/* Honeypot: hidden from people and assistive tech, bots fill it. */}
             <input type="text" name="website" value={form.website} onChange={onChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
             <div className="md:col-span-2 flex flex-col sm:flex-row gap-3 items-start">
-              <button type="submit" disabled={status === "sending"} className="rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold px-6 py-3">
-                {status === "sending" ? t("Sending…", "भेज रहे हैं…") : t("Request Free Consultation", "फ्री कंसल्टेशन माँगें")}
+              <button type="submit" disabled={status === "sending"} className="rounded-lg bg-[var(--acc-navy)] hover:brightness-125 disabled:opacity-60 text-white font-semibold px-6 py-3">
+                {status === "sending" ? t("Sending…", "भेज रहे हैं…") : t("Send Enquiry", "पूछताछ भेजें")}
               </button>
               {whatsappCta}
             </div>
@@ -254,19 +249,12 @@ function AccountingServices() {
           {/* The real, live policy page (admin-managed content), not a placeholder. */}
           <p className="text-sm text-slate-600">
             {t("The details you submit here are used only to respond to your enquiry. See our ", "आप यहाँ जो जानकारी भरते हैं, उसका इस्तेमाल सिर्फ़ आपकी पूछताछ का जवाब देने के लिए होता है। देखें हमारी ")}
-            <Link to="/policies/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-teal-700 underline font-semibold">
+            <Link to="/policies/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[var(--acc-teal-dark)] underline font-semibold">
               {t("Privacy Policy", "गोपनीयता नीति")}
             </Link>
             .
           </p>
         </section>
-
-        <p className="pb-16 text-sm text-slate-600">
-          {t("Looking for bedsheets, curtains or towels? ", "बेडशीट, पर्दे या तौलिये चाहिए? ")}
-          <Link to={isHindi ? "/hi" : "/"} className="text-teal-700 underline font-semibold">
-            {t("Visit our home-furnishing store", "हमारा होम फर्निशिंग स्टोर देखें")}
-          </Link>
-        </p>
       </div>
     </div>
   );
