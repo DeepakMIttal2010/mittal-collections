@@ -46,3 +46,14 @@ The site is hosted on another website's domain, so its HTML must not carry that 
    with HTTP 200 for browsers).
 3. Git: revert the merge commit of this change and deploy.
 No data or database changes are involved, so nothing needs restoring. After any rollback re-run the shop baseline comparison.
+
+## Disclaimer and Useful Links pages
+- `/cs-geetika-mittal/disclaimer` and `/cs-geetika-mittal/links`; footer links on every CS page.
+- Wording and the 19-link list live in `legalContent.js` (owner/reviewer-approved; edit only with approval). `client/api/render.js`
+  keeps a hand copy for bots; `scripts/cs-legal-pages.test.mjs` asserts the exact wording and list and fails if the copies drift.
+- Rules enforced by tests: no contact email / phone on these two pages (their structured data is the minimal Person), no COP wording,
+  no shop brand, no competitor links, homepage URLs only (no deep links), external links use `target="_blank" rel="noopener noreferrer"`,
+  hostname shown under each link, no "Official" in link names, text links only.
+- Not in the sitemap (separate decision). The links are not live-checked in CI (some government sites return 403 to bots);
+  run a manual check after changing the list.
+- Adding a page means updating `CS_KNOWN_PATHS` (content.js), `CS_PAGES` (middleware.js) and the routes in index.jsx (drift-tested).

@@ -59,7 +59,12 @@ const CANONICAL_HOST = "www.mittalcollections.com";
 export const CS_SHELL_ENABLED = true;
 export const CS_BASE = "/cs-geetika-mittal";
 export const CS_SHELL_PATH = "/cs-geetika.html";
-export const CS_PAGES = ["/cs-geetika-mittal", "/cs-geetika-mittal/contact"];
+export const CS_PAGES = [
+  "/cs-geetika-mittal",
+  "/cs-geetika-mittal/contact",
+  "/cs-geetika-mittal/disclaimer",
+  "/cs-geetika-mittal/links",
+];
 // Practice services are off, so this URL is a permanent redirect to the CS home page.
 export const CS_REDIRECTS = { "/cs-geetika-mittal/services": "/cs-geetika-mittal" };
 
