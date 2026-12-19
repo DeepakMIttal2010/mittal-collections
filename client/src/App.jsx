@@ -38,8 +38,8 @@ function App() {
   // IT Services has its own WhatsApp line (config/itServices.js); the shop
   // chat button must not send those leads to the shop number.
   const isItServicesPage = /^\/(hi\/)?it-services\/?$/.test(pathname);
-  // Accounting Services reuses that same business WhatsApp line, so the shop chat button is hidden there too.
-  // (Kept as its own flag so the other widgets keep their behaviour on this page.)
+  // Accounting Services has the same standalone layout and reuses that business WhatsApp line, so the shop
+  // floating widgets are hidden there too.
   const isAccountingServicesPage = /^\/(hi\/)?accounting-services\/?$/.test(pathname);
 
   return (
@@ -48,11 +48,11 @@ function App() {
       <ErrorBoundary resetKey={pathname}>
         <AppRoutes />
       </ErrorBoundary>
-      {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && <BackToTopButton />}
+      {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       {!isCsSite && <VisitTracker />}
       {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <WhatsAppButton />}
-      {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && <CompareBar />}
+      {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <CompareBar />}
     </>
   );
 }
