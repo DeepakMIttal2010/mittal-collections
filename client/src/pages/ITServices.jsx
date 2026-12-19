@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FaWhatsapp, FaCheckCircle } from "react-icons/fa";
 
 import Seo from "../components/Seo";
@@ -8,11 +8,11 @@ import { isHindiPath } from "../utils/hindiPath";
 import { SITE_URL } from "../utils/siteUrl";
 import { submitContactMessage } from "../services/contactService";
 import {
-  IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS, IT_BUDGETS,
+  IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS, IT_COUNTRIES, IT_WHATSAPP_NOTE, IT_PRIVACY_NOTE, IT_PRIVACY_LINK_LABEL, IT_PRIVACY_POLICY_PATH, isValidPhone, isCountryValid,
   IT_HERO, IT_HEADINGS, buildEnquiryPayload, buildItWhatsAppUrl, buildItJsonLd,
 } from "../config/itServices";
 
-const EMPTY = { name: "", businessName: "", mobile: "", email: "", service: "", budget: "", details: "", website: "" };
+const EMPTY = { name: "", businessName: "", mobile: "", country: "", otherCountry: "", email: "", service: "", budget: "", details: "", website: "" };
 
 const inputClass =
   "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-teal-600";
@@ -48,6 +48,14 @@ function ITServices() {
   const onSubmit = async (e) => {
     e.preventDefault();
     if (form.website) return; // honeypot: real visitors never see this field
+    if (!isCountryValid(form.country, form.otherCountry)) {
+      setStatus("badcountry");
+      return;
+    }
+    if (!isValidPhone(form.mobile)) {
+      setStatus("badphone");
+      return;
+    }
     setStatus("sending");
     const res = await submitContactMessage(buildEnquiryPayload(form));
     if (res?.success) {
@@ -64,14 +72,17 @@ function ITServices() {
   const jsonLd = buildItJsonLd(isHindi, url, SITE_URL);
 
   const whatsappCta = (
-    <a
-      href={waUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3"
-    >
-      <FaWhatsapp aria-hidden="true" /> {t("Chat on WhatsApp", "WhatsApp पर बात करें")}
-    </a>
+    <div className="flex flex-col items-center sm:items-start gap-1">
+      <a
+        href={waUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3"
+      >
+        <FaWhatsapp aria-hidden="true" /> {t("Chat on WhatsApp", "WhatsApp पर बात करें")}
+      </a>
+      <span className="text-xs opacity-80">{pick(IT_WHATSAPP_NOTE.en, IT_WHATSAPP_NOTE.hi)}</span>
+    </div>
   );
 
   return (
@@ -188,21 +199,25 @@ function ITServices() {
             {t("Tell us what you need. Prefer chat? Message us directly on WhatsApp.", "बताइए आपको क्या चाहिए। चैट पसंद है? सीधे WhatsApp पर संदेश भेजें।")}
           </p>
           <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
-            <input className={inputClass} name="name" value={form.name} onChange={onChange} required placeholder={t("Your name *", "आपका नाम *")} aria-label={t("Your name", "आपका नाम")} autoComplete="name" />
-            <input className={inputClass} name="businessName" value={form.businessName} onChange={onChange} required placeholder={t("Business name *", "बिज़नेस का नाम *")} aria-label={t("Business name", "बिज़नेस का नाम")} autoComplete="organization" />
-            <input className={inputClass} name="mobile" value={form.mobile} onChange={onChange} required type="tel" inputMode="numeric" pattern="[0-9+ \-]{10,15}" placeholder={t("Mobile number *", "मोबाइल नंबर *")} aria-label={t("Mobile number", "मोबाइल नंबर")} autoComplete="tel" />
-            <input className={inputClass} name="email" value={form.email} onChange={onChange} required type="email" placeholder={t("Email *", "ईमेल *")} aria-label={t("Email", "ईमेल")} autoComplete="email" />
+            <input className={inputClass} name="name" value={form.name} onChange={onChange} required maxLength={100} placeholder={t("Your name *", "आपका नाम *")} aria-label={t("Your name", "आपका नाम")} autoComplete="name" />
+            <input className={inputClass} name="businessName" value={form.businessName} onChange={onChange} required maxLength={100} placeholder={t("Business name *", "बिज़नेस का नाम *")} aria-label={t("Business name", "बिज़नेस का नाम")} autoComplete="organization" />
+            <select className={inputClass} name="country" value={form.country} onChange={onChange} required aria-label={t("Country", "देश")} autoComplete="country-name">
+              <option value="">{t("Country *", "देश *")}</option>
+              {IT_COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            {form.country === "Other" && (
+              <input className={inputClass} type="text" name="otherCountry" value={form.otherCountry} onChange={onChange} required maxLength={60} placeholder={t("Your country name *", "आपके देश का नाम *")} aria-label={t("Your country name", "आपके देश का नाम")} autoComplete="country-name" />
+            )}
+            <input className={inputClass} name="mobile" value={form.mobile} onChange={onChange} required type="tel" inputMode="tel" pattern="\+[0-9 ()\-]{6,23}" maxLength={24} placeholder={t("Phone with country code * (e.g. +1 555…)", "देश कोड सहित फ़ोन * (जैसे +91 98…)")} aria-label={t("Phone number with country code", "देश कोड सहित फ़ोन नंबर")} autoComplete="tel" />
+            <input className={inputClass} name="email" value={form.email} onChange={onChange} required maxLength={254} type="email" placeholder={t("Email *", "ईमेल *")} aria-label={t("Email", "ईमेल")} autoComplete="email" />
             <select className={inputClass} name="service" value={form.service} onChange={onChange} required aria-label={t("Required service", "ज़रूरी सेवा")}>
               <option value="">{t("Required service *", "ज़रूरी सेवा *")}</option>
               {IT_SERVICES.map((s) => (
                 <option key={s.key} value={s.title[0]}>{pick(...s.title)}</option>
               ))}
             </select>
-            <select className={inputClass} name="budget" value={form.budget} onChange={onChange} aria-label={t("Project budget (optional)", "प्रोजेक्ट बजट (वैकल्पिक)")}>
-              <option value="">{t("Project budget (optional)", "प्रोजेक्ट बजट (वैकल्पिक)")}</option>
-              {IT_BUDGETS.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-            <textarea className={`${inputClass} md:col-span-2`} name="details" value={form.details} onChange={onChange} required rows={5} placeholder={t("Project details *", "प्रोजेक्ट की जानकारी *")} aria-label={t("Project details", "प्रोजेक्ट की जानकारी")} />
+            <input className={inputClass} type="text" name="budget" value={form.budget} onChange={onChange} maxLength={60} placeholder={t("Budget (optional, any currency)", "बजट (वैकल्पिक, किसी भी करेंसी में)")} aria-label={t("Project budget (optional, any currency)", "प्रोजेक्ट बजट (वैकल्पिक, किसी भी करेंसी में)")} />
+            <textarea className={`${inputClass} md:col-span-2`} name="details" value={form.details} onChange={onChange} required rows={5} maxLength={2000} placeholder={t("Project details *", "प्रोजेक्ट की जानकारी *")} aria-label={t("Project details", "प्रोजेक्ट की जानकारी")} />
             {/* Honeypot: hidden from people and assistive tech, bots fill it. */}
             <input type="text" name="website" value={form.website} onChange={onChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
             <div className="md:col-span-2 flex flex-col sm:flex-row gap-3 items-start">
@@ -216,9 +231,19 @@ function ITServices() {
               {status === "sent" && (
                 <span className="text-green-700">{t("Thank you! Your enquiry was received. We will contact you soon.", "धन्यवाद! आपकी पूछताछ मिल गई। हम जल्द संपर्क करेंगे।")}</span>
               )}
+              {status === "badcountry" && (
+                <span className="text-red-700">{t("Please choose your country (and type its name if you chose Other).", "कृपया अपना देश चुनें (Other चुनने पर देश का नाम लिखें)।")}</span>
+              )}
+              {status === "badphone" && (
+                <span className="text-red-700">{t("Please enter your phone number starting with + and the country code, e.g. +1 555 123 4567.", "कृपया फ़ोन नंबर + और देश कोड से शुरू करके लिखें, जैसे +91 98765 43210।")}</span>
+              )}
               {status === "failed" && (
                 <span className="text-red-700">{t("We could not send your enquiry. Please try again or message us on WhatsApp.", "आपकी पूछताछ नहीं भेजी जा सकी। कृपया फिर कोशिश करें या WhatsApp पर संदेश भेजें।")}</span>
               )}
+            </p>
+            <p className="md:col-span-2 text-xs text-slate-600">
+              {pick(IT_PRIVACY_NOTE.en, IT_PRIVACY_NOTE.hi)}{" "}
+              <Link to={IT_PRIVACY_POLICY_PATH} className="underline">{pick(IT_PRIVACY_LINK_LABEL.en, IT_PRIVACY_LINK_LABEL.hi)}</Link>
             </p>
           </form>
         </section>

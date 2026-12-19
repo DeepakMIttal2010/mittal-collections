@@ -5,6 +5,11 @@
 // nothing here reads or writes it, and nothing in the shop reads this file.
 // Change the IT number in this one place only.
 export const IT_WHATSAPP_NUMBER = "919711208074"; // +91 9711208074
+// Shown under the WhatsApp button: an India-based line, without implying the services are India-only.
+export const IT_WHATSAPP_NOTE = {
+  en: "India-based contact: +91 9711208074",
+  hi: "भारत-आधारित संपर्क: +91 9711208074",
+};
 
 export const IT_WHATSAPP_MESSAGE =
   "Hello Mittal Collections, I am interested in your IT Services. Please share more details about your services and pricing.";
@@ -17,17 +22,43 @@ export const buildItWhatsAppUrl = (message = IT_WHATSAPP_MESSAGE) =>
 // the subject marks them so they are easy to tell apart in the admin inbox.
 export const IT_ENQUIRY_SUBJECT = "IT Services Enquiry";
 
-export const buildEnquiryPayload = ({ name, businessName, mobile, email, service, budget, details }) => ({
-  name: String(name || "").trim(),
-  email: String(email || "").trim(),
-  mobile: String(mobile || "").trim(),
+// Structured fields are collapsed to one line and capped, so user text can never
+// add its own "Country:" / "Subject:" style lines to the message.
+const oneLine = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+// International numbers: leading + (country code) required, then digits, spaces, ( ) and -, with 7-15 real digits.
+export const isValidPhone = (v) => {
+  const t = String(v ?? "").trim();
+  if (!/^\+[0-9 ()-]{6,23}$/.test(t)) return false;
+  const digits = t.replace(/\D/g, "").length;
+  return digits >= 7 && digits <= 15;
+};
+
+// Country must be one of the list; "Other" additionally needs the typed country name.
+export const isCountryValid = (country, otherCountry) => {
+  if (!IT_COUNTRIES.includes(country)) return false;
+  return country !== "Other" || String(otherCountry ?? "").trim().length > 0;
+};
+
+export const IT_PRIVACY_POLICY_PATH = "/policies/privacy-policy";
+export const IT_PRIVACY_NOTE = {
+  en: "We use the information you provide to respond to your enquiry and discuss the requested services. Please do not submit passwords, payment details or other sensitive personal information.",
+  hi: "आपकी दी गई जानकारी का उपयोग आपकी पूछताछ का जवाब देने और संबंधित सेवाओं पर चर्चा के लिए किया जाएगा। कृपया पासवर्ड, भुगतान की जानकारी या अन्य संवेदनशील निजी जानकारी न भेजें।",
+};
+export const IT_PRIVACY_LINK_LABEL = { en: "Privacy Policy", hi: "प्राइवेसी पॉलिसी" };
+
+export const buildEnquiryPayload = ({ name, businessName, mobile, country, otherCountry, email, service, budget, details }) => ({
+  name: oneLine(name, 100),
+  email: oneLine(email, 254),
+  mobile: oneLine(mobile, 24),
   subject: IT_ENQUIRY_SUBJECT,
   message: [
-    `Business: ${String(businessName || "").trim() || "-"}`,
-    `Service: ${service || "-"}`,
-    `Budget: ${budget || "Not specified"}`,
+    `Country: ${country === "Other" && oneLine(otherCountry, 60) ? `Other - ${oneLine(otherCountry, 60)}` : oneLine(country, 60) || "-"}`,
+    `Business: ${oneLine(businessName, 100) || "-"}`,
+    `Service: ${oneLine(service, 80) || "-"}`,
+    `Budget: ${oneLine(budget, 60) || "Not specified"}`,
     "",
-    String(details || "").trim(),
+    String(details ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 2000),
   ].join("\n"),
 });
 
@@ -82,8 +113,8 @@ export const IT_TITLE = {
   hi: "IT सर्विसेज़ — वेबसाइट, ई-कॉमर्स, SEO और कस्टम सॉफ्टवेयर",
 };
 export const IT_DESCRIPTION = {
-  en: "Mittal Collections IT Services: business websites, e-commerce stores, SEO & Google Business setup and custom software for small businesses, retailers and startups across India.",
-  hi: "मित्तल कलेक्शंस IT सर्विसेज़: छोटे बिज़नेस, रिटेलर और स्टार्टअप के लिए बिज़नेस वेबसाइट, ई-कॉमर्स स्टोर, SEO और Google Business सेटअप और कस्टम सॉफ्टवेयर — पूरे भारत में।",
+  en: "Mittal Collections IT Services: business websites, e-commerce stores, SEO & Google Business setup and custom software for small businesses, retailers and startups worldwide.",
+  hi: "मित्तल कलेक्शंस IT सर्विसेज़: छोटे बिज़नेस, रिटेलर और स्टार्टअप के लिए बिज़नेस वेबसाइट, ई-कॉमर्स स्टोर, SEO और Google Business सेटअप और कस्टम सॉफ्टवेयर — दुनिया भर में।",
 };
 
 export const IT_STEPS = [
@@ -96,7 +127,7 @@ export const IT_STEPS = [
 
 export const IT_WHY = [
   ["We run our own live online store", "हम खुद एक लाइव ऑनलाइन स्टोर चलाते हैं", "mittalcollections.com is built and maintained by us, so we know real business problems first-hand.", "mittalcollections.com हमने खुद बनाया और चलाया है, इसलिए असली बिज़नेस की दिक्कतें हम जानते हैं।"],
-  ["Built for Indian small businesses", "भारतीय छोटे बिज़नेस के लिए", "Hindi and English, mobile-first, UPI/COD-friendly shops, WhatsApp-first enquiries.", "हिंदी और अंग्रेज़ी, मोबाइल-फर्स्ट, UPI/COD वाली दुकानें, WhatsApp पर पूछताछ।"],
+  ["Built for small and growing businesses", "छोटे और बढ़ते बिज़नेस के लिए", "Practical, mobile-first websites and tools sized to your business, in English and Hindi.", "आपके बिज़नेस के हिसाब से व्यावहारिक, मोबाइल-फर्स्ट वेबसाइट और टूल्स, अंग्रेज़ी और हिंदी में।"],
   ["Clear, honest quotes", "साफ़ और ईमानदार कोटेशन", "We tell you what is realistic and what it costs before you commit.", "हम पहले ही बताते हैं कि क्या हो सकता है और कितना खर्च होगा।"],
   ["One team for build and growth", "बनाने से बढ़ाने तक एक टीम", "Website, SEO and tools from the same people.", "वेबसाइट, SEO और टूल्स एक ही टीम से।"],
 ];
@@ -108,23 +139,222 @@ export const IT_PROJECTS = [
 
 export const IT_FAQS = [
   ["How much does a website cost?", "वेबसाइट की कीमत कितनी होती है?", "It depends on pages and features. Share your requirement and we will send a clear quote — there is no obligation.", "यह पेज और फीचर्स पर निर्भर है। अपनी ज़रूरत बताइए, हम साफ़ कोटेशन भेजेंगे — कोई बाध्यता नहीं।"],
-  ["Do you work with businesses outside Ghaziabad?", "क्या आप गाज़ियाबाद के बाहर भी काम करते हैं?", "Yes. We work with businesses across India over call, WhatsApp and screen-share.", "हाँ, कॉल, WhatsApp और स्क्रीन-शेयर से पूरे भारत में।"],
+  ["Can you work with my business from another country?", "क्या आप दूसरे देश के बिज़नेस के साथ काम कर सकते हैं?", "Yes. Projects are handled remotely by email, WhatsApp, calls and screen-share. Tell us your country and requirement and we will reply with a custom quote.", "हाँ, प्रोजेक्ट ईमेल, WhatsApp, कॉल और स्क्रीन-शेयर से दूर से संभाले जाते हैं। अपना देश और ज़रूरत बताइए, हम कस्टम कोटेशन भेजेंगे।"],
   ["Can I manage the website myself?", "क्या मैं वेबसाइट खुद चला सकता हूँ?", "Yes. Where needed we build an admin panel so you can update products, prices and content yourself.", "हाँ, ज़रूरत हो तो हम एडमिन पैनल बनाते हैं ताकि आप खुद प्रोडक्ट, कीमत और कंटेंट बदल सकें।"],
-  ["Will my website be in Hindi too?", "क्या वेबसाइट हिंदी में भी होगी?", "We can build bilingual Hindi/English sites, like our own store.", "हाँ, हम हिंदी/अंग्रेज़ी दोनों वाली वेबसाइट बना सकते हैं।"],
+  ["Can my website be in Hindi as well as English?", "क्या वेबसाइट अंग्रेज़ी के साथ हिंदी में भी हो सकती है?", "Yes, we can build bilingual Hindi/English sites, like our own store.", "हाँ, हम हिंदी/अंग्रेज़ी दोनों वाली वेबसाइट बना सकते हैं, जैसे हमारा अपना स्टोर।"],
   ["Do you guarantee Google rankings?", "क्या आप Google रैंकिंग की गारंटी देते हैं?", "No one honestly can. We set up the technical foundations — indexing, speed, structure, Google Business — that give you the best chance.", "कोई ईमानदारी से नहीं दे सकता। हम इंडेक्सिंग, स्पीड, स्ट्रक्चर और Google Business जैसी नींव ठीक करते हैं।"],
   ["Do you offer support after launch?", "क्या लॉन्च के बाद सपोर्ट मिलता है?", "Yes. We stay available for fixes and changes after go-live.", "हाँ, लाइव होने के बाद भी बदलाव और फिक्स के लिए हम उपलब्ध हैं।"],
 ];
 
-export const IT_BUDGETS = ["Under ₹15,000", "₹15,000 – ₹50,000", "₹50,000 – ₹1,50,000", "Above ₹1,50,000", "Not sure yet"];
+export const IT_COUNTRIES = [
+  "Afghanistan",
+  "Albania",
+  "Algeria",
+  "Andorra",
+  "Angola",
+  "Antigua and Barbuda",
+  "Argentina",
+  "Armenia",
+  "Australia",
+  "Austria",
+  "Azerbaijan",
+  "Bahamas",
+  "Bahrain",
+  "Bangladesh",
+  "Barbados",
+  "Belarus",
+  "Belgium",
+  "Belize",
+  "Benin",
+  "Bhutan",
+  "Bolivia",
+  "Bosnia and Herzegovina",
+  "Botswana",
+  "Brazil",
+  "Brunei",
+  "Bulgaria",
+  "Burkina Faso",
+  "Burundi",
+  "Cambodia",
+  "Cameroon",
+  "Canada",
+  "Cape Verde",
+  "Central African Republic",
+  "Chad",
+  "Chile",
+  "China",
+  "Colombia",
+  "Comoros",
+  "Congo",
+  "Costa Rica",
+  "Croatia",
+  "Cuba",
+  "Cyprus",
+  "Czech Republic",
+  "Denmark",
+  "Djibouti",
+  "Dominica",
+  "Dominican Republic",
+  "DR Congo",
+  "Ecuador",
+  "Egypt",
+  "El Salvador",
+  "Equatorial Guinea",
+  "Eritrea",
+  "Estonia",
+  "Eswatini",
+  "Ethiopia",
+  "Fiji",
+  "Finland",
+  "France",
+  "Gabon",
+  "Gambia",
+  "Georgia",
+  "Germany",
+  "Ghana",
+  "Greece",
+  "Grenada",
+  "Guatemala",
+  "Guinea",
+  "Guinea-Bissau",
+  "Guyana",
+  "Haiti",
+  "Honduras",
+  "Hong Kong",
+  "Hungary",
+  "Iceland",
+  "India",
+  "Indonesia",
+  "Iran",
+  "Iraq",
+  "Ireland",
+  "Israel",
+  "Italy",
+  "Ivory Coast",
+  "Jamaica",
+  "Japan",
+  "Jordan",
+  "Kazakhstan",
+  "Kenya",
+  "Kiribati",
+  "Kuwait",
+  "Kyrgyzstan",
+  "Laos",
+  "Latvia",
+  "Lebanon",
+  "Lesotho",
+  "Liberia",
+  "Libya",
+  "Liechtenstein",
+  "Lithuania",
+  "Luxembourg",
+  "Madagascar",
+  "Malawi",
+  "Malaysia",
+  "Maldives",
+  "Mali",
+  "Malta",
+  "Marshall Islands",
+  "Mauritania",
+  "Mauritius",
+  "Mexico",
+  "Micronesia",
+  "Moldova",
+  "Monaco",
+  "Mongolia",
+  "Montenegro",
+  "Morocco",
+  "Mozambique",
+  "Myanmar",
+  "Namibia",
+  "Nauru",
+  "Nepal",
+  "Netherlands",
+  "New Zealand",
+  "Nicaragua",
+  "Niger",
+  "Nigeria",
+  "North Korea",
+  "North Macedonia",
+  "Norway",
+  "Oman",
+  "Pakistan",
+  "Palau",
+  "Palestine",
+  "Panama",
+  "Papua New Guinea",
+  "Paraguay",
+  "Peru",
+  "Philippines",
+  "Poland",
+  "Portugal",
+  "Qatar",
+  "Romania",
+  "Russia",
+  "Rwanda",
+  "Saint Kitts and Nevis",
+  "Saint Lucia",
+  "Saint Vincent and the Grenadines",
+  "Samoa",
+  "San Marino",
+  "Sao Tome and Principe",
+  "Saudi Arabia",
+  "Senegal",
+  "Serbia",
+  "Seychelles",
+  "Sierra Leone",
+  "Singapore",
+  "Slovakia",
+  "Slovenia",
+  "Solomon Islands",
+  "Somalia",
+  "South Africa",
+  "South Korea",
+  "South Sudan",
+  "Spain",
+  "Sri Lanka",
+  "Sudan",
+  "Suriname",
+  "Sweden",
+  "Switzerland",
+  "Syria",
+  "Taiwan",
+  "Tajikistan",
+  "Tanzania",
+  "Thailand",
+  "Timor-Leste",
+  "Togo",
+  "Tonga",
+  "Trinidad and Tobago",
+  "Tunisia",
+  "Turkey",
+  "Turkmenistan",
+  "Tuvalu",
+  "Uganda",
+  "Ukraine",
+  "United Arab Emirates",
+  "United Kingdom",
+  "United States",
+  "Uruguay",
+  "Uzbekistan",
+  "Vanuatu",
+  "Vatican City",
+  "Venezuela",
+  "Vietnam",
+  "Yemen",
+  "Zambia",
+  "Zimbabwe",
+  "Other",
+];
 
 
 // Hero and section headings: [English, Hindi].
 export const IT_HERO = {
   eyebrow: "Mittal Collections · IT Services",
-  h1: ["Technology Solutions for Businesses", "बिज़नेस के लिए टेक्नोलॉजी सॉल्यूशंस"],
+  h1: ["Technology Solutions for Businesses Worldwide", "दुनिया भर के बिज़नेस के लिए टेक्नोलॉजी सॉल्यूशंस"],
   sub: [
-    "Websites, online stores, SEO and custom software for small businesses, retailers, startups and traders across India.",
-    "छोटे बिज़नेस, रिटेलर, स्टार्टअप और ट्रेडर्स के लिए वेबसाइट, ऑनलाइन स्टोर, SEO और कस्टम सॉफ्टवेयर — पूरे भारत में।",
+    "Websites, online stores, SEO and custom software for small businesses, retailers, startups and traders worldwide.",
+    "छोटे बिज़नेस, रिटेलर, स्टार्टअप और ट्रेडर्स के लिए वेबसाइट, ऑनलाइन स्टोर, SEO और कस्टम सॉफ्टवेयर — दुनिया भर में।",
   ],
 };
 export const IT_HEADINGS = {
@@ -148,7 +378,7 @@ export const buildItJsonLd = (isHindi, url, siteUrl) => {
       name: "Mittal Collections IT Services",
       url,
       description: IT_DESCRIPTION[lang],
-      areaServed: { "@type": "Country", name: "India" },
+      areaServed: "Worldwide",
       parentOrganization: { "@type": "Organization", name: "Mittal Collections", url: siteUrl },
       hasOfferCatalog: {
         "@type": "OfferCatalog",
