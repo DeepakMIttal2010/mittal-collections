@@ -47,9 +47,9 @@ test("enquiry payload maps to the existing /contact API shape", () => {
 });
 
 test("routes, sitemap, bot prerender are wired for en + hi", () => {
-  const routes = read("src/routes/AppRoutes.jsx");
-  assert.match(routes, /path="\/it-services"/);
-  assert.match(routes, /path="\/hi\/it-services"/);
+  const itRoutes = read("src/it-services/index.jsx");
+  assert.match(itRoutes, /path="\/it-services"/);
+  assert.match(itRoutes, /path="\/hi\/it-services"/);
   const sitemap = read("api/sitemap.js");
   assert.match(sitemap, /"\/it-services"/);
   assert.match(sitemap, /"\/hi\/it-services"/);
@@ -241,4 +241,98 @@ test("phone placeholder is short enough for 375px and keeps the required marker"
     assert.ok([...text].length <= 42, `"${text}" is ${[...text].length} chars (must fit one line at 375px)`);
   }
   assert.ok(m[1].includes("+1 555"), "keeps the example");
+});
+
+// ---- Standalone IT Services shell (own layout/theme, like the CS Geetika site) ----
+test("IT routes are mounted outside the shop MainLayout, via one hook line", () => {
+  const routes = read("src/routes/AppRoutes.jsx");
+  assert.match(routes, /import \{ itServicesRoutes \} from "\.\.\/it-services"/);
+  const tag = "{itServicesRoutes}";
+  assert.ok(routes.includes(tag));
+  assert.ok(routes.indexOf(tag) < routes.indexOf("<Route element={<MainLayout />}>"), "mounted before (outside) MainLayout");
+  assert.ok(!/path="\/(hi\/)?it-services"/.test(routes), "no it-services route left inside the shop routes");
+  const idx = read("src/it-services/index.jsx");
+  assert.match(idx, /element=\{<ITLayout \/>\}/);
+});
+
+test("IT layout does not use any shop chrome or shop data", () => {
+  const layout = read("src/it-services/ITLayout.jsx");
+  for (const banned of ["components/Header", "components/Footer", "MegaMenu", "MobileMenu", "Navbar", "CouponBanner", "DeliveryOfferBanner", "WhatsAppButton", "BottomNav", "settingsService", "CartContext", "AuthContext", "WelcomeBenefitsPopup"]) {
+    assert.ok(!layout.includes(banned), `ITLayout must not reference ${banned}`);
+  }
+});
+
+test("IT theme is scoped under .it-site and imported only by the IT layout", () => {
+  const css = read("src/it-services/it-theme.css");
+  for (const hex of ["#10243A", "#0D9488", "#F4F7FA", "#FFFFFF"]) assert.ok(css.toUpperCase().includes(hex), hex);
+  const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean);
+  for (const sel of selectors) for (const part of sel.split(",")) assert.ok(part.trim().startsWith(".it-site"), `selector not scoped: ${part.trim()}`);
+  assert.ok(read("src/it-services/ITLayout.jsx").includes("it-theme.css"));
+  for (const f of ["src/App.jsx", "src/main.jsx", "src/index.css", "src/layouts/MainLayout.jsx"]) assert.ok(!read(f).includes("it-theme"), `${f} must not import the IT theme`);
+});
+
+test("shop floating widgets are hidden on IT pages", () => {
+  const app = read("src/App.jsx");
+  assert.match(app, /isItServicesPage/);
+  for (const w of ["BackToTopButton", "WhatsAppButton", "CompareBar"]) {
+    const line = app.split("\n").find((l) => l.includes(`<${w} />`));
+    assert.ok(line && line.includes("!isItServicesPage"), `${w} must be hidden on IT pages`);
+  }
+  assert.ok(app.split("\n").find((l) => l.includes("<VisitTracker />") && !l.includes("isItServicesPage")), "visit tracking stays on");
+});
+
+test("IT header: brand, anchors, language toggle, get-a-quote; footer: store link, privacy", () => {
+  const layout = read("src/it-services/ITLayout.jsx");
+  assert.ok(layout.includes("Mittal Collections") && layout.includes("IT Services"));
+  for (const anchor of ["#services-h", "#process-h", "#faq-h", "#enquiry"]) assert.ok(layout.includes(anchor), anchor);
+  assert.ok(layout.includes("setLanguage"), "EN/hi toggle");
+  assert.ok(layout.includes("/policies/privacy-policy"));
+  assert.match(layout, /to=\{isHindi \? "\/hi" : "\/"\}/);
+  assert.ok(!layout.includes("9711208074"), "WhatsApp number stays in the config only");
+});
+
+// ---- Review round 1 (accessibility) ----
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test("filled teal controls meet WCAG AA (4.5:1) for their text", () => {
+  const css = read("src/it-services/it-theme.css");
+  const vars = Object.fromEntries([...css.matchAll(/--(it-[a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
+  const resolve = (v) => (v.startsWith("var(") ? vars[v.slice(6, -1)] : v.toUpperCase() === "WHITE" ? "#FFFFFF" : v);
+  const block = (sel) => css.split("}").map((b) => b.split("{")).find(([h]) => h.trim() === sel)?.[1] ?? "";
+  for (const sel of [".it-site .it-mark", ".it-site .it-quote-btn", '.it-site .it-lang button[aria-pressed="true"]']) {
+    const body = block(sel);
+    const bg = resolve(body.match(/background:\s*([^;]+);/)[1].trim());
+    const fg = resolve(body.match(/(?:^|[\s;])color:\s*([^;]+);/)[1].trim());
+    assert.ok(contrast(bg, fg) >= 4.5, `${sel}: ${fg} on ${bg} = ${contrast(bg, fg).toFixed(2)}`);
+  }
+  const page = read("src/pages/ITServices.jsx");
+  assert.ok(!/bg-\[var\(--it-teal\)\][^"]*text-\[var\(--it-navy\)\]/.test(page), "page CTA must not be navy-on-teal");
+  assert.ok(contrast("#0F766E", "#FFFFFF") >= 4.5 && contrast("#0F766E", "#F4F7FA") >= 4.5);
+});
+
+test("skip link, visible mobile quote CTA", () => {
+  const layout = read("src/it-services/ITLayout.jsx");
+  assert.match(layout, /href="#it-main"/);
+  assert.match(layout, /<main id="it-main"/);
+  const quote = layout.split("\n").find((l) => l.includes('href="#enquiry"') && l.includes("it-quote-btn"));
+  assert.ok(quote, "header quote link");
+  assert.ok(!/\bhidden\b/.test(quote), "quote CTA must stay visible on mobile");
+});
+
+test("enquiry and section anchors clear the sticky header", () => {
+  const page = read("src/pages/ITServices.jsx");
+  assert.match(page, /id="enquiry"[^>]*scroll-mt-2\d|scroll-mt-2\d[^>]*id="enquiry"/);
+  for (const id of ["services-h", "process-h", "faq-h"]) assert.match(page, new RegExp(`id="${id}" className="scroll-mt-24`));
+});
+
+test("shop-widget regex is exact (no accidental matches)", () => {
+  const app = read("src/App.jsx");
+  const src = app.match(/const isItServicesPage = (\/.*\/)\.test\(pathname\)/)[1];
+  const re = new RegExp(src.slice(1, -1));
+  for (const ok of ["/it-services", "/it-services/", "/hi/it-services", "/hi/it-services/"]) assert.ok(re.test(ok), ok);
+  for (const no of ["/it-services-extra", "/it-services/x", "/hi/it-servicesx", "/xit-services", "/", "/about"]) assert.ok(!re.test(no), no);
 });

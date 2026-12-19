@@ -15,7 +15,7 @@ import {
 const EMPTY = { name: "", businessName: "", mobile: "", country: "", otherCountry: "", email: "", service: "", budget: "", details: "", website: "" };
 
 const inputClass =
-  "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-teal-600";
+  "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-[var(--it-teal)]";
 
 // /it-services and /hi/it-services are one component in two languages; the
 // URL decides the language and the header toggle navigates between them.
@@ -86,7 +86,7 @@ function ITServices() {
   );
 
   return (
-    <div className="text-slate-800">
+    <div className="text-[var(--it-ink)]">
       <Seo
         title={IT_TITLE[lang]}
         description={IT_DESCRIPTION[lang]}
@@ -101,7 +101,7 @@ function ITServices() {
       />
 
       {/* Hero: text only, no image, so LCP is the heading and nothing shifts. */}
-      <section className="bg-slate-900 text-white">
+      <section className="bg-[var(--it-navy)] text-white">
         <div className="max-w-5xl mx-auto px-4 py-16 md:py-24">
           <p className="text-teal-300 font-semibold mb-3">{IT_HERO.eyebrow}</p>
           <h1 className="text-3xl md:text-5xl font-bold leading-tight mb-5">
@@ -111,7 +111,7 @@ function ITServices() {
             {pick(...IT_HERO.sub)}
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
-            <a href="#enquiry" className="inline-flex items-center justify-center rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-900 font-semibold px-6 py-3">
+            <a href="#enquiry" className="inline-flex items-center justify-center rounded-lg bg-[var(--it-teal-dark)] hover:brightness-90 text-white font-semibold px-6 py-3">
               {t("Get a Free Quote", "फ्री कोटेशन पाएँ")}
             </a>
             {whatsappCta}
@@ -121,7 +121,7 @@ function ITServices() {
 
       <div className="max-w-5xl mx-auto px-4">
         <section className="py-14" aria-labelledby="services-h">
-          <h2 id="services-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.services)}</h2>
+          <h2 id="services-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.services)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {IT_SERVICES.map((s) => (
               <article key={s.key} className="border border-slate-200 rounded-xl p-6 bg-white">
@@ -129,7 +129,7 @@ function ITServices() {
                 <ul className="space-y-2 text-slate-700">
                   {s.points.map((p) => (
                     <li key={p[0]} className="flex gap-2">
-                      <FaCheckCircle className="text-teal-600 mt-1 shrink-0" aria-hidden="true" />
+                      <FaCheckCircle className="text-[var(--it-teal-dark)] mt-1 shrink-0" aria-hidden="true" />
                       <span>{pick(...p)}</span>
                     </li>
                   ))}
@@ -140,10 +140,10 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="why-h">
-          <h2 id="why-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.why)}</h2>
+          <h2 id="why-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.why)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {IT_WHY.map((w) => (
-              <div key={w[0]} className="bg-slate-50 rounded-xl p-6">
+              <div key={w[0]} className="bg-white border border-slate-200 rounded-xl p-6">
                 <h3 className="font-semibold mb-2">{pick(w[0], w[1])}</h3>
                 <p className="text-slate-700">{pick(w[2], w[3])}</p>
               </div>
@@ -152,11 +152,11 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="process-h">
-          <h2 id="process-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.process)}</h2>
+          <h2 id="process-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.process)}</h2>
           <ol className="grid gap-4 md:grid-cols-5">
             {IT_STEPS.map((s, i) => (
               <li key={s[0]} className="border border-slate-200 rounded-xl p-4">
-                <span className="text-teal-700 font-bold">{i + 1}</span>
+                <span className="text-[var(--it-teal-dark)] font-bold">{i + 1}</span>
                 <h3 className="font-semibold my-1">{pick(s[0], s[1])}</h3>
                 <p className="text-sm text-slate-700">{pick(s[2], s[3])}</p>
               </li>
@@ -165,14 +165,14 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="work-h">
-          <h2 id="work-h" className="text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.work)}</h2>
+          <h2 id="work-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.work)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {IT_PROJECTS.map((p) => (
               <div key={p[0]} className="border border-slate-200 rounded-xl p-6">
                 <h3 className="font-semibold mb-2">{pick(p[0], p[1])}</h3>
                 <p className="text-slate-700 mb-3">{pick(p[2], p[3])}</p>
                 {p[4] && (
-                  <a href={p[4]} className="text-teal-700 font-semibold underline" target="_blank" rel="noopener noreferrer">
+                  <a href={p[4]} className="text-[var(--it-teal-dark)] font-semibold underline" target="_blank" rel="noopener noreferrer">
                     {t("Visit the store", "स्टोर देखें")}
                   </a>
                 )}
@@ -182,7 +182,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="faq-h">
-          <h2 id="faq-h" className="text-2xl md:text-3xl font-bold mb-6">{pick(...IT_HEADINGS.faq)}</h2>
+          <h2 id="faq-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-6">{pick(...IT_HEADINGS.faq)}</h2>
           <div className="space-y-3">
             {IT_FAQS.map((f) => (
               <details key={f[0]} className="border border-slate-200 rounded-lg p-4">
@@ -221,7 +221,7 @@ function ITServices() {
             {/* Honeypot: hidden from people and assistive tech, bots fill it. */}
             <input type="text" name="website" value={form.website} onChange={onChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
             <div className="md:col-span-2 flex flex-col sm:flex-row gap-3 items-start">
-              <button type="submit" disabled={status === "sending"} className="rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold px-6 py-3">
+              <button type="submit" disabled={status === "sending"} className="rounded-lg bg-[var(--it-navy)] hover:brightness-125 disabled:opacity-60 text-white font-semibold px-6 py-3">
                 {status === "sending" ? t("Sending…", "भेज रहे हैं…") : t("Send Enquiry", "पूछताछ भेजें")}
               </button>
               {whatsappCta}
