@@ -7,6 +7,7 @@ import MainLayout from "../layouts/MainLayout";
 import PageLoader from "../components/PageLoader";
 import ProtectedRoute from "./ProtectedRoute";
 import { csGeetikaRoutes } from "../cs-geetika";
+import { itServicesRoutes } from "../it-services";
 
 // Every route below this point is code-split, so its JS chunk is only
 // fetched from the CDN the first time someone navigates there. If a
@@ -76,7 +77,6 @@ function preloadableRoute(importer) {
 
 const About = lazyWithReload(() => import("../pages/About"));
 const Contact = lazyWithReload(() => import("../pages/Contact"));
-const ITServices = lazyWithReload(() => import("../pages/ITServices"));
 const AccountingServices = lazyWithReload(() => import("../pages/AccountingServices"));
 const GhaziabadStore = lazyWithReload(() => import("../pages/GhaziabadStore"));
 const Cart = lazyWithReload(() => import("../pages/Cart"));
@@ -220,6 +220,8 @@ function AppRoutes() {
       <Routes>
         {/* Separate site (CS Geetika Mittal): own layout, outside the shop MainLayout. */}
         {csGeetikaRoutes}
+        {/* IT Services: own layout/theme, outside the shop MainLayout. */}
+        {itServicesRoutes}
         <Route element={<MainLayout />}>
           <Route path="/" element={<Home />} />
           {/* Hindi homepage — same component, self-detects the /hi prefix
@@ -261,8 +263,6 @@ function AppRoutes() {
           />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="/it-services" element={<ITServices />} />
-          <Route path="/hi/it-services" element={<ITServices />} />
           <Route path="/accounting-services" element={<AccountingServices />} />
           <Route path="/hi/accounting-services" element={<AccountingServices />} />
           <Route path="/business" element={<BusinessHome />} />

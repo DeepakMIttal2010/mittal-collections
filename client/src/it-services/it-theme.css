@@ -1,0 +1,80 @@
+/* IT Services site theme. Every rule is scoped under .it-site so nothing leaks
+   into the shop. Imported only by ITLayout (lazy chunk), so shop pages never
+   load it. System fonts only: no web-font requests.
+   Palette: deep navy #10243A, teal #0D9488, light background #F4F7FA, white #FFFFFF. */
+.it-site {
+  --it-navy: #10243A;
+  --it-teal: #0D9488;
+  --it-teal-dark: #0F766E; /* filled buttons (white text 5.5:1) and teal text on light backgrounds (5.1:1) */
+  --it-bg: #F4F7FA;
+  --it-white: #FFFFFF;
+  --it-ink: #1E293B;
+  --it-muted: #475569;
+  color: var(--it-ink);
+  background: var(--it-bg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.it-site .it-mark {
+  background: var(--it-teal-dark);
+  color: var(--it-white);
+}
+
+.it-site .it-navlink {
+  color: #E2E8F0;
+  font-size: 0.9rem;
+}
+
+.it-site .it-navlink:hover {
+  color: var(--it-white);
+}
+
+.it-site .it-quote-btn {
+  background: var(--it-teal-dark);
+  color: var(--it-white);
+  font-weight: 600;
+}
+
+.it-site .it-quote-btn:hover {
+  filter: brightness(0.9);
+}
+
+.it-site .it-lang button {
+  color: #E2E8F0;
+}
+
+.it-site .it-lang button[aria-pressed="true"] {
+  background: var(--it-teal-dark);
+  color: var(--it-white);
+}
+
+.it-site .it-footer {
+  background: var(--it-navy);
+  color: #CBD5E1;
+}
+
+.it-site .it-footer a:hover {
+  color: var(--it-white);
+}
+
+.it-site a:focus-visible,
+.it-site button:focus-visible {
+  outline: 2px solid var(--it-teal);
+  outline-offset: 2px;
+}
+
+.it-site .it-skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 60;
+  background: var(--it-white);
+  color: var(--it-navy);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.it-site .it-skip:focus {
+  top: 0.5rem;
+}

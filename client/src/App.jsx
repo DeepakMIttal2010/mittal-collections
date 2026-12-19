@@ -48,11 +48,11 @@ function App() {
       <ErrorBoundary resetKey={pathname}>
         <AppRoutes />
       </ErrorBoundary>
-      {!isAuthPage && !isGamePage && !isCsSite && <BackToTopButton />}
+      {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       {!isCsSite && <VisitTracker />}
       {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <WhatsAppButton />}
-      {!isAdmin && !isGamePage && !isCsSite && <CompareBar />}
+      {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && <CompareBar />}
     </>
   );
 }
