@@ -6,20 +6,30 @@ import { BASE_PATH, OG_IMAGE_PATH, PROFILE, SITE_ORIGIN } from "./content";
 // to every title and uses shop defaults, which would be wrong here.
 // Pass `title` for inner pages ("Contact | Name, Designation") or `fullTitle`
 // to set the whole title (homepage).
-function CsSeo({ title, fullTitle: fullTitleProp, description, path = "" }) {
+// `minimalLd`: Person with name, job title and url only (no email/phone/address), for the legal pages.
+function CsSeo({ title, fullTitle: fullTitleProp, description, path = "", minimalLd = false }) {
   const url = `${SITE_ORIGIN}${BASE_PATH}${path}`;
   const fullTitle = fullTitleProp || `${title} | ${PROFILE.name}, ${PROFILE.designation}`;
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: PROFILE.name,
-    jobTitle: PROFILE.designation,
-    email: PROFILE.email,
-    telephone: `+${PROFILE.phone}`,
-    address: { "@type": "PostalAddress", addressLocality: "Ghaziabad", addressRegion: "Uttar Pradesh", addressCountry: "IN" },
-    url: `${SITE_ORIGIN}${BASE_PATH}`,
-    description,
-  };
+  const jsonLd = minimalLd
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: PROFILE.name,
+        jobTitle: PROFILE.designation,
+        url: `${SITE_ORIGIN}${BASE_PATH}`,
+        description,
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: PROFILE.name,
+        jobTitle: PROFILE.designation,
+        email: PROFILE.email,
+        telephone: `+${PROFILE.phone}`,
+        address: { "@type": "PostalAddress", addressLocality: "Ghaziabad", addressRegion: "Uttar Pradesh", addressCountry: "IN" },
+        url: `${SITE_ORIGIN}${BASE_PATH}`,
+        description,
+      };
   return (
     <Helmet>
       <html lang="en" />
