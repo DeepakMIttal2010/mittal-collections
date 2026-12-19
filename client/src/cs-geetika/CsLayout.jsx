@@ -57,6 +57,14 @@ function CsLayout() {
               )}
             </p>
           )}
+          <nav aria-label="Legal and resources" className="flex flex-wrap gap-x-5 gap-y-1">
+            <Link className="underline underline-offset-2 hover:text-white" to={`${BASE_PATH}/disclaimer`}>
+              Disclaimer
+            </Link>
+            <Link className="underline underline-offset-2 hover:text-white" to={`${BASE_PATH}/links`}>
+              Useful Links
+            </Link>
+          </nav>
           <p className="text-xs text-slate-300 max-w-3xl">{DISCLAIMER}</p>
         </div>
       </footer>
