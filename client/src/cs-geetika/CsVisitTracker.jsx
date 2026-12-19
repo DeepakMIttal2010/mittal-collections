@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 
 import API_BASE_URL from "../services/api";
 import { isInternalDevice } from "../utils/visitorId";
+import { CS_KNOWN_PATHS } from "./content";
 
 // Page-view beacon for the CS Geetika Mittal site, written to its own server
 // collection (not the shop's PageVisit). Own anonymous visitor id; no IP or
@@ -36,12 +37,16 @@ const isSessionEntry = () => {
   }
 };
 
+// Only real pages are counted; a mistyped URL (CS not-found page) is not a visit.
+const isKnownPage = (pathname) =>
+  CS_KNOWN_PATHS.includes(pathname.replace(/\/+$/, "").toLowerCase());
+
 function CsVisitTracker() {
   const { pathname } = useLocation();
 
   useEffect(() => {
     // navigator.webdriver = Playwright/Selenium even with a spoofed user agent.
-    if (navigator.webdriver || isInternalDevice()) return;
+    if (navigator.webdriver || isInternalDevice() || !isKnownPage(pathname)) return;
     const visitorId = getVisitorId();
     if (!visitorId) return;
     const entry = isSessionEntry();
