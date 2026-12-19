@@ -9,6 +9,7 @@ const CsLayout = lazy(() => import("./CsLayout"));
 const CsHome = lazy(() => import("./CsHome"));
 const CsServices = lazy(() => import("./CsServices"));
 const CsContact = lazy(() => import("./CsContact"));
+const CsNotFound = lazy(() => import("./CsNotFound"));
 
 export const csGeetikaRoutes = (
   <Route path={BASE_PATH} element={<CsLayout />}>
@@ -20,6 +21,9 @@ export const csGeetikaRoutes = (
       path="services"
       element={PRACTICE_SERVICES_ENABLED ? <CsServices /> : <Navigate to={BASE_PATH} replace />}
     />
+    {/* Any other URL under the CS prefix: CS-branded page (never the shop's). The HTTP 404 status
+        itself is sent by client/middleware.js (browsers) and client/api/render.js (bots). */}
+    <Route path="*" element={<CsNotFound />} />
   </Route>
 );
 

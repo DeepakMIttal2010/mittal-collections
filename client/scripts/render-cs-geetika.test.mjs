@@ -8,15 +8,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 process.env.VITE_API_URL = "https://api.test";
-const { default: handler, CS_GEETIKA_COPY: C } = await import("../api/render.js");
+const { default: handler, CS_GEETIKA_COPY: C, shellPathFor } = await import("../api/render.js");
+const { buildCsShell } = await import("./build-cs-html.mjs");
 const content = await import("../src/cs-geetika/content.js");
 
 const SITE = "https://www.mittalcollections.com";
 const SHELL = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const CS_SHELL = buildCsShell(SHELL);
+let csShellMode = "ok"; // "ok" | "fail"
+let fetchedShells = [];
 let apiCalls = 0;
 globalThis.fetch = async (url) => {
   url = String(url);
-  if (url === `${SITE}/index.html`) return { ok: true, status: 200, text: async () => SHELL };
+  if (url === `${SITE}/index.html`) { fetchedShells.push("/index.html"); return { ok: true, status: 200, text: async () => SHELL }; }
+  if (url === `${SITE}/cs-geetika.html`) {
+    fetchedShells.push("/cs-geetika.html");
+    if (csShellMode === "fail") return { ok: false, status: 404, text: async () => "The page could not be found" };
+    return { ok: true, status: 200, text: async () => CS_SHELL };
+  }
   apiCalls += 1; // the CS branch must not touch the shop API at all
   throw new Error(`unexpected fetch ${url}`);
 };
@@ -136,4 +145,53 @@ test("bot gets the Contact page: own tags, clickable email/phone/WhatsApp, no ad
   assert.deepEqual(Object.keys(ld[0].address).sort(), ["@type", "addressCountry", "addressLocality", "addressRegion"]);
   const root = h.slice(h.indexOf('<div id="root">'));
   assert.ok(!/<form|<input|book|appointment|enquir|streetAddress/i.test(root + JSON.stringify(ld)), "no form/booking/street address");
+});
+
+test("CS bot pages are built on the CS shell: whole head free of shop branding and Google Fonts", async () => {
+  fetchedShells = [];
+  const r = await call("/cs-geetika-mittal");
+  const head = r.body.slice(0, r.body.indexOf("</head>"));
+  assert.deepEqual(fetchedShells, ["/cs-geetika.html"], "only the CS shell is fetched for CS paths");
+  assert.ok(head.includes('<link rel="manifest" href="/cs-geetika/manifest.json" />'));
+  assert.ok(head.includes('<link rel="icon" type="image/svg+xml" href="/cs-geetika/favicon.svg" />'));
+  assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="CS Geetika Mittal" />'));
+  assert.ok(!/mittal\s+collections/i.test(head), "shop brand in the bot head");
+  assert.ok(!/fonts\.g(oogleapis|static)\.com/.test(head), "Google Fonts in the bot head");
+  assert.ok(!/mittal\s+collections/i.test(r.body), "shop brand anywhere in the bot HTML");
+  // trackers stay: byte-identical block, same IDs
+  assert.ok(r.body.includes("G-1HP8PP1ZDM") && r.body.includes("1309398947938801"));
+});
+
+test("unknown CS URLs: genuine 404 for bots too, with the CS shell", async () => {
+  fetchedShells = [];
+  const r = await call("/cs-geetika-mittal/privacy", "Googlebot/2.1");
+  assert.equal(r.status, 404);
+  assert.deepEqual(fetchedShells, ["/cs-geetika.html"]);
+  assert.ok(r.body.includes("/cs-geetika/manifest.json") && !/mittal\s+collections/i.test(r.body));
+});
+
+test("if the CS shell cannot be fetched, bots get a minimal unbranded shell, never the shop shell or an error page", async () => {
+  csShellMode = "fail";
+  try {
+    fetchedShells = [];
+    const r = await call("/cs-geetika-mittal");
+    assert.equal(r.status, 200);
+    assert.deepEqual(fetchedShells, ["/cs-geetika.html"], "does not fall back to index.html");
+    assert.ok(!r.body.includes("could not be found"), "error page text must not become the shell");
+    assert.ok(!/mittal\s+collections/i.test(r.body));
+    assert.ok(r.body.includes("<title>CS Geetika Mittal | Associate Member, ICSI (ACS)</title>"), "CS meta is still injected");
+  } finally {
+    csShellMode = "ok";
+  }
+});
+
+test("shop paths keep using the shop shell (index.html) in render.js", async () => {
+  assert.equal(shellPathFor("/about"), "/index.html");
+  assert.equal(shellPathFor("/cs-geetika-mittal"), "/cs-geetika.html");
+  assert.equal(shellPathFor("/cs-geetika-mittal", false), "/index.html", "kill switch off");
+  fetchedShells = [];
+  const r = await call("/definitely-not-a-page"); // 404 path: needs no shop API
+  assert.equal(r.status, 404);
+  assert.deepEqual(fetchedShells, ["/index.html"]);
+  assert.ok(r.body.includes('<meta name="apple-mobile-web-app-title" content="Mittal Collections" />'), "shop shell unchanged");
 });

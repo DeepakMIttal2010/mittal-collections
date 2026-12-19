@@ -3050,6 +3050,16 @@ const injectMeta = (html, meta, isBot) => {
 // checks against the client copy; not used by the handler itself.
 export { CURTAIN_PAGE_EN, GHAZIABAD_COPY_EN, GHAZIABAD_WALK_IN_OPEN, buildGhaziabadBodyHtml, CS_GEETIKA_COPY };
 
+// CS Geetika Mittal profile site: its bot HTML is built on dist/cs-geetika.html (CS icons, manifest,
+// title; no shop branding, no Google Fonts), not on the shop's index.html. KILL SWITCH: set
+// CS_SHELL_ENABLED to false to use index.html again for CS paths. client/middleware.js has its own
+// copy of the flag; scripts/cs-shell-middleware.test.mjs fails if they differ.
+const CS_SHELL_ENABLED = true;
+const CS_SHELL_PATH = "/cs-geetika.html";
+const isCsPath = (p) => p === "/cs-geetika-mittal" || p.startsWith("/cs-geetika-mittal/");
+// Exported for tests: which shell file the handler fetches for a path.
+export const shellPathFor = (p, enabled = CS_SHELL_ENABLED) => (enabled && isCsPath(p) ? CS_SHELL_PATH : "/index.html");
+
 export default async function handler(req, res) {
   const rawPath = (req.query.path || "/").toString();
   // vercel.json's category rewrite destination ("/category/:slug/:subslug*")
@@ -3087,7 +3097,11 @@ export default async function handler(req, res) {
   // here too, for when even this fetch can't succeed.
   let shellHtml;
   try {
-    const res = await fetch(`${origin}/index.html`, { signal: AbortSignal.timeout(6000) });
+    const shellPath = shellPathFor(path);
+    const res = await fetch(`${origin}${shellPath}`, { signal: AbortSignal.timeout(6000) });
+    // The CS shell must never be replaced by an error page: fall back to the minimal shell below
+    // (which carries no branding). The shop's own fetch keeps its existing behaviour.
+    if (shellPath === CS_SHELL_PATH && !res.ok) throw new Error(`CS shell fetch returned ${res.status}`);
     shellHtml = await res.text();
   } catch (shellError) {
     console.error("Bot prerender shell fetch error:", shellError);
