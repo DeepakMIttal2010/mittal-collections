@@ -196,7 +196,10 @@ for (const ua of [WHATSAPP, "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www
     assert.ok(!/geetikacs|@gmail|mailto:|tel:|919971678662/.test(h), "contact details on the Disclaimer page");
     const ld = JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     assert.deepEqual(Object.keys(ld[0]).sort(), ["@context", "@type", "description", "jobTitle", "name", "url"]);
-    assert.ok(!/\bCOP\b|certificate of practice/i.test(h.replace(/<script[\s\S]*?<\/script>/g, "")), "COP");
+    // COP check on the page's own text (title, description, body, structured data). No HTML stripping needed:
+    // `root` is the content of <div id="root"> and the JSON-LD is already parsed.
+    const pageText = [DISCLAIMER_PAGE.seo.title, DISCLAIMER_PAGE.seo.description, root, JSON.stringify(ld)].join(" ");
+    assert.ok(!/\bCOP\b|certificate of practice/i.test(pageText), "COP");
     assert.ok(!/mittal\s+collections/i.test(h) && !/fonts\.g(oogleapis|static)\.com/.test(h));
     assert.ok(h.includes("G-1HP8PP1ZDM") && h.includes("1309398947938801"), "trackers unchanged in the shell");
   });
