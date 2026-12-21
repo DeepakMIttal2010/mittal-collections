@@ -10,6 +10,7 @@ import "./setup.js";
 const { default: app } = await import("../app.js");
 const { default: ContactMessage } = await import("../models/ContactMessage.js");
 import { buildEnquiryPayload as buildItPayload } from "../../client/src/config/itServices.js";
+import { buildAcEnquiryPayload } from "../../client/src/config/accountingServices.js";
 
 const post = (body) => request(app).post("/api/contact").send(body);
 const good = (over = {}) => ({ name: "Ravi Sharma", email: "Ravi@Example.com", mobile: "9876543210", subject: "General Inquiry", message: "Do you deliver to Indirapuram?", ...over });
@@ -34,14 +35,18 @@ describe("existing forms still work end to end", () => {
     expect(doc.message).toContain("Verma Stores");
   });
 
-  it("Accounting Services form, Hindi text at maximum length", async () => {
-    const payload = {
-      name: "मीना गुप्ता", email: "meena@example.com", mobile: "9811223344", subject: "Accounting Services Enquiry",
-      message: ["Business: Gupta Traders", "Business type: Retail shop", "Service needed: Tally Prime entry / maintenance", "", "क".repeat(2000)].join("\n"),
-    };
+  it("Accounting Services form (real client payload builder), Hindi text at maximum length", async () => {
+    const payload = buildAcEnquiryPayload({
+      name: "मीना गुप्ता", email: "meena@example.com", mobile: "9811223344", businessName: "Gupta Traders",
+      businessType: "Retail shop", service: "Tally Prime entry / maintenance", details: "क".repeat(2000),
+    });
+    expect(payload.subject).toBe("Accounting Services Enquiry");
     const res = await post(payload);
     expect(res.status).toBe(201);
-    expect((await ContactMessage.findOne().lean()).name).toBe("मीना गुप्ता");
+    const doc = await ContactMessage.findOne().lean();
+    expect(doc.name).toBe("मीना गुप्ता");
+    expect(doc.subject).toBe("Accounting Services Enquiry");
+    expect(doc.message).toContain("Business: Gupta Traders");
   });
 
   it("a shop form with the optional mobile empty", async () => {

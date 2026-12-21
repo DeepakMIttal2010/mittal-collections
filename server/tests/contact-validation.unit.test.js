@@ -3,6 +3,8 @@ import { describe, it, expect } from "vitest";
 import { validateContactBody, CONTACT_LIMITS } from "../utils/contactValidation.js";
 // The real IT Services payload builder lives in the client config (dependency-free module).
 import { buildEnquiryPayload as buildItPayload } from "../../client/src/config/itServices.js";
+// The real Accounting Services payload builder (client/src/config/accountingServices.js is on main now).
+import { buildAcEnquiryPayload, AC_ENQUIRY_SUBJECT } from "../../client/src/config/accountingServices.js";
 
 const shopPayload = (over = {}) => ({
   name: "Ravi Sharma",
@@ -13,15 +15,11 @@ const shopPayload = (over = {}) => ({
   ...over,
 });
 
-// Same shape as client/src/config/accountingServices.js buildAcEnquiryPayload (that file is on the
-// accounting branch, not on main yet), so it is reproduced literally here.
-const accountingPayload = (details = "Need monthly bookkeeping and Tally entry.") => ({
-  name: "Meena Gupta",
-  email: "meena@example.com",
-  mobile: "9811223344",
-  subject: "Accounting Services Enquiry",
-  message: ["Business: Gupta Traders", "Business type: Retail shop", "Service needed: Tally Prime entry / maintenance", "", details].join("\n"),
-});
+const accountingPayload = (details = "Need monthly bookkeeping and Tally entry.") =>
+  buildAcEnquiryPayload({
+    name: "Meena Gupta", businessName: "Gupta Traders", mobile: "9811223344", email: "meena@example.com",
+    businessType: "Retail shop", service: "Tally Prime entry / maintenance", details,
+  });
 
 describe("backward compatibility: every existing form payload is still accepted", () => {
   it("shop Contact page payload", () => {
@@ -53,7 +51,8 @@ describe("backward compatibility: every existing form payload is still accepted"
     expect(r.value.subject).toBe("IT Services Enquiry");
   });
 
-  it("Accounting Services payload, including a maximum-length details field (2000 chars) and Hindi text", () => {
+  it("Accounting Services payload from the REAL client builder, including a maximum-length details field (2000 chars) and Hindi text", () => {
+    expect(accountingPayload().subject).toBe(AC_ENQUIRY_SUBJECT);
     expect(validateContactBody(accountingPayload("क".repeat(2000))).ok).toBe(true);
     expect(validateContactBody(accountingPayload("x".repeat(2000))).ok).toBe(true);
   });
