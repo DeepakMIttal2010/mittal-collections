@@ -223,6 +223,14 @@ function Footer() {
                     {t("IT Services", "आईटी सेवाएँ")}
                   </Link>
                 </li>
+                <li>
+                  <Link
+                    to={isHindi ? "/hi/accounting-services" : "/accounting-services"}
+                    className="hover:text-white transition-colors"
+                  >
+                    {t("Accounting Services", "अकाउंटिंग सर्विसेज़")}
+                  </Link>
+                </li>
               </ul>
             </div>
 

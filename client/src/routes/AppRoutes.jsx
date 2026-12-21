@@ -8,6 +8,7 @@ import PageLoader from "../components/PageLoader";
 import ProtectedRoute from "./ProtectedRoute";
 import { csGeetikaRoutes } from "../cs-geetika";
 import { itServicesRoutes } from "../it-services";
+import { accountingServicesRoutes } from "../accounting-services";
 
 // Every route below this point is code-split, so its JS chunk is only
 // fetched from the CDN the first time someone navigates there. If a
@@ -221,6 +222,8 @@ function AppRoutes() {
         {csGeetikaRoutes}
         {/* IT Services: own layout/theme, outside the shop MainLayout. */}
         {itServicesRoutes}
+        {/* Accounting Services: own layout/theme, outside the shop MainLayout. */}
+        {accountingServicesRoutes}
         <Route element={<MainLayout />}>
           <Route path="/" element={<Home />} />
           {/* Hindi homepage — same component, self-detects the /hi prefix

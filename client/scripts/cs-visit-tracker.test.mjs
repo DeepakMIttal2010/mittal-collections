@@ -30,3 +30,9 @@ test("admin page and sidebar entry are Full Admin only", () => {
   assert.match(read("src/components/admin/AdminSidebar.jsx"), /\/admin\/cs-visits[^\n]*fullAdminOnly: true/);
   assert.match(read("src/routes/AppRoutes.jsx"), /path="cs-visits" element=\{<AdminCsVisits \/>\}/);
 });
+
+test("the tracker only counts real pages, never the CS not-found URLs", () => {
+  const src = read("src/cs-geetika/CsVisitTracker.jsx");
+  assert.match(src, /CS_KNOWN_PATHS\.includes\(/);
+  assert.match(src, /!isKnownPage\(pathname\)/);
+});

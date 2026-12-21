@@ -11,6 +11,11 @@
 // Fields marked TODO are intentionally empty: never invent a membership number
 // or contact details. Empty values are hidden by the pages.
 export const BASE_PATH = "/cs-geetika-mittal";
+// Pages that exist. Anything else under BASE_PATH is "not found" (real HTTP 404 from
+// client/middleware.js and client/api/render.js). Those two files keep hand-copies of this
+// list; scripts/cs-shell-middleware.test.mjs fails if the copies drift. "/services" is not
+// listed on purpose: it redirects while PRACTICE_SERVICES_ENABLED is false.
+export const CS_KNOWN_PATHS = [BASE_PATH, `${BASE_PATH}/contact`, `${BASE_PATH}/disclaimer`, `${BASE_PATH}/links`];
 // Change to the new domain when this site is separated.
 export const SITE_ORIGIN = "https://www.mittalcollections.com";
 
