@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import "./it-theme.css";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
+import { IT_PRIVACY_POLICY_PATH } from "../config/itServices";
 
 // Self-contained shell for /it-services and /hi/it-services: no shop header,
 // promo bars, footer, cart, login or floating widgets (same idea as the CS
@@ -61,7 +62,7 @@ function ITLayout() {
           </p>
           <p>{t("Technology Solutions for Businesses", "बिज़नेस के लिए टेक्नोलॉजी सॉल्यूशंस")}</p>
           <p className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link to="/policies/privacy-policy" className="underline underline-offset-2">
+            <Link to={IT_PRIVACY_POLICY_PATH} className="underline underline-offset-2">
               {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
             </Link>
             <Link to={isHindi ? "/hi" : "/"} className="underline underline-offset-2">

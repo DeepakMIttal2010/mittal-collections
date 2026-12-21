@@ -210,6 +210,28 @@ test("free-text details may contain label-like lines, but only AFTER the structu
   assert.equal(p.subject, "IT Services Enquiry");
 });
 
+test("enquiry attempts carry an optional requestId; it is omitted when there is none", () => {
+  const base = { name: "A", businessName: "B", mobile: "+1 555 123 4567", country: "India", email: "a@b.in", service: "SEO", budget: "", details: "d" };
+  const id = "5b9f2c1e-8a47-4c3d-9e10-0a1b2c3d4e5f";
+  assert.equal(cfg.buildEnquiryPayload(base, id).requestId, id);
+  assert.ok(!("requestId" in cfg.buildEnquiryPayload(base)), "no requestId key when none is given");
+  assert.ok(!("requestId" in cfg.buildEnquiryPayload(base, null)));
+  // a requestId is never part of the visible message text
+  assert.ok(!cfg.buildEnquiryPayload(base, id).message.includes(id));
+  const made = cfg.newRequestId();
+  assert.ok(made === null || /^[0-9a-f-]{36}$/.test(made));
+});
+
+test("the IT form keeps one requestId per attempt (kept on failure, renewed after success)", () => {
+  const page = read("src/pages/ITServices.jsx");
+  assert.match(page, /const requestIdRef = useRef\(newRequestId\(\)\)/);
+  assert.match(page, /buildEnquiryPayload\(form, requestIdRef\.current\)/);
+  const okBranch = page.slice(page.indexOf("if (res?.success) {"), page.indexOf("} else {", page.indexOf("if (res?.success) {")));
+  assert.match(okBranch, /requestIdRef\.current = newRequestId\(\)/, "renewed only inside the success branch");
+  const failBranch = page.slice(page.indexOf("} else {", page.indexOf("if (res?.success) {")), page.indexOf("const waUrl"));
+  assert.doesNotMatch(failBranch, /newRequestId/, "a failed attempt keeps its id so a retry is not saved twice");
+});
+
 test("long fields are capped", () => {
   const p = cfg.buildEnquiryPayload({ name: "n".repeat(500), businessName: "b".repeat(500), mobile: "1".repeat(100), country: "India", email: "r@x.in", service: "s", budget: "x".repeat(500), details: "d".repeat(10000) });
   assert.ok(p.name.length <= 100 && p.mobile.length <= 24);
@@ -219,7 +241,7 @@ test("long fields are capped", () => {
 test("form shows a privacy notice (en + hi) linking to the privacy policy, and is scoped to IT only", () => {
   assert.match(cfg.IT_PRIVACY_NOTE.en, /respond to your enquiry/);
   assert.match(cfg.IT_PRIVACY_NOTE.hi, /पूछताछ/);
-  assert.equal(cfg.IT_PRIVACY_POLICY_PATH, "/policies/privacy-policy");
+  assert.equal(cfg.IT_PRIVACY_POLICY_PATH, "/policies/it-services-privacy-policy");
   const page = read("src/pages/ITServices.jsx");
   assert.ok(page.includes("IT_PRIVACY_NOTE") && page.includes("IT_PRIVACY_POLICY_PATH"));
   assert.ok(page.includes("isValidPhone"));
@@ -302,12 +324,30 @@ test("shop floating widgets are hidden on IT pages", () => {
   assert.ok(app.split("\n").find((l) => l.includes("<VisitTracker />") && !l.includes("isItServicesPage")), "visit tracking stays on");
 });
 
+test("IT has its own standalone privacy policy: form note and footer both use it, never the shop policy", () => {
+  const SHOP = "/policies/privacy-policy";
+  const OWN = "/policies/it-services-privacy-policy";
+  assert.equal(cfg.IT_PRIVACY_POLICY_PATH, OWN);
+  const page = read("src/pages/ITServices.jsx");
+  const layout = read("src/it-services/ITLayout.jsx");
+  // form privacy note link and footer link both come from the same constant
+  assert.match(page, /to=\{IT_PRIVACY_POLICY_PATH\}/);
+  assert.match(layout, /to=\{IT_PRIVACY_POLICY_PATH\}/);
+  assert.match(layout, /import \{ IT_PRIVACY_POLICY_PATH \} from "\.\.\/config\/itServices"/);
+  // the shop policy path is not hard-coded anywhere in the IT files
+  for (const f of ["src/config/itServices.js", "src/it-services/ITLayout.jsx", "src/pages/ITServices.jsx"]) {
+    assert.ok(!read(f).includes(SHOP + '"') && !read(f).includes(SHOP + "'") && !read(f).includes(SHOP + "`"), `${f} must not link to the shop privacy policy`);
+  }
+  // the new slug is a single path segment under /policies (served by the generic /policies/:slug route)
+  assert.match(OWN, /^\/policies\/[a-z0-9-]+$/);
+});
+
 test("IT header: brand, anchors, language toggle, get-a-quote; footer: store link, privacy", () => {
   const layout = read("src/it-services/ITLayout.jsx");
   assert.ok(layout.includes("Mittal Collections") && layout.includes("IT Services"));
   for (const anchor of ["#services-h", "#process-h", "#faq-h", "#enquiry"]) assert.ok(layout.includes(anchor), anchor);
   assert.ok(layout.includes("setLanguage"), "EN/hi toggle");
-  assert.ok(layout.includes("/policies/privacy-policy"));
+  assert.ok(layout.includes("IT_PRIVACY_POLICY_PATH"), "footer uses the IT privacy path constant");
   assert.match(layout, /to=\{isHindi \? "\/hi" : "\/"\}/);
   assert.ok(!layout.includes("9711208074"), "WhatsApp number stays in the config only");
 });

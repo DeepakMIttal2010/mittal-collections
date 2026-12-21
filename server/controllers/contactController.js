@@ -1,4 +1,6 @@
 import ContactMessage from "../models/ContactMessage.js";
+import { isValidRequestId } from "../utils/businessEnquiryConfig.js";
+import { IT_ENQUIRY_SUBJECT, sendItEnquiryNotification } from "../utils/itEnquiryNotification.js";
 
 // Was a single regex with 3 quantified groups over overlapping character
 // classes -- CodeQL flagged this as polynomial-backtracking-prone on
@@ -22,7 +24,7 @@ const isValidEmail = (email) => {
 // ============================
 export const submitMessage = async (req, res) => {
   try {
-    const { name, email, mobile, subject, message } = req.body;
+    const { name, email, mobile, subject, message, requestId } = req.body;
 
     if (!name || !email || !subject || !message) {
       return res.status(400).json({
@@ -38,25 +40,60 @@ export const submitMessage = async (req, res) => {
       });
     }
 
-    await ContactMessage.create({
-      name,
-      email: email.toLowerCase().trim(),
-      mobile,
-      subject,
-      message,
-    });
+    const isItEnquiry = typeof subject === "string" && subject.trim() === IT_ENQUIRY_SUBJECT;
+    // Optional UUID sent by the IT form: a retry / double-click carrying the same
+    // id is acknowledged without saving or emailing a second time.
+    const cleanRequestId = isValidRequestId(requestId) ? requestId.toLowerCase() : null;
+    const sentOk = { success: true, message: "Message sent successfully" };
 
-    res.status(201).json({
-      success: true,
-      message: "Message sent successfully",
-    });
+    if (cleanRequestId) {
+      const existing = await ContactMessage.findOne({ requestId: cleanRequestId }).select("_id").lean();
+      if (existing) return res.status(201).json(sentOk);
+    }
+
+    let saved;
+    try {
+      saved = await ContactMessage.create({
+        name,
+        email: email.toLowerCase().trim(),
+        mobile,
+        subject,
+        message,
+        ...(cleanRequestId && { requestId: cleanRequestId }),
+      });
+    } catch (error) {
+      // two simultaneous submits with the same requestId: the loser is a duplicate
+      if (error?.code === 11000 && error?.keyPattern?.requestId) {
+        return res.status(201).json(sentOk);
+      }
+      throw error;
+    }
+
+    // The enquiry is saved: answer the customer first, then notify.
+    res.status(201).json(sentOk);
+
+    if (isItEnquiry) {
+      // A mail problem must never undo or hide a saved enquiry, and nothing personal
+      // is logged: only the record id and the error class.
+      try {
+        await sendItEnquiryNotification(saved);
+        console.info("IT enquiry notification sent", { enquiryId: String(saved._id) });
+      } catch (error) {
+        console.error("IT enquiry notification failed", {
+          enquiryId: String(saved._id),
+          reason: String(error?.name || "Error").slice(0, 60),
+        });
+      }
+    }
   } catch (error) {
     console.error("Submit Message Error:", error);
 
-    res.status(500).json({
-      success: false,
-      message: "Unable to send message. Please try again.",
-    });
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        message: "Unable to send message. Please try again.",
+      });
+    }
   }
 };
 

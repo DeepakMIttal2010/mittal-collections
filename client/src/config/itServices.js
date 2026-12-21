@@ -42,14 +42,28 @@ export const isCountryValid = (country, otherCountry) => {
   return country !== "Other" || String(otherCountry ?? "").trim().length > 0;
 };
 
-export const IT_PRIVACY_POLICY_PATH = "/policies/privacy-policy";
+// IT Services has its own standalone privacy policy page (Admin > Pages, title "IT Services Privacy Policy").
+// The page must exist before this path goes live, or the links to it will 404.
+export const IT_PRIVACY_POLICY_PATH = "/policies/it-services-privacy-policy";
 export const IT_PRIVACY_NOTE = {
   en: "We use the information you provide to respond to your enquiry and discuss the requested services. Please do not submit passwords, payment details or other sensitive personal information.",
   hi: "आपकी दी गई जानकारी का उपयोग आपकी पूछताछ का जवाब देने और संबंधित सेवाओं पर चर्चा के लिए किया जाएगा। कृपया पासवर्ड, भुगतान की जानकारी या अन्य संवेदनशील निजी जानकारी न भेजें।",
 };
 export const IT_PRIVACY_LINK_LABEL = { en: "Privacy Policy", hi: "प्राइवेसी पॉलिसी" };
 
-export const buildEnquiryPayload = ({ name, businessName, mobile, country, otherCountry, email, service, budget, details }) => ({
+// A random id for ONE enquiry attempt. It is sent with the enquiry so the server can
+// recognise a retry or double-click and not save or email it twice. null when the
+// browser cannot make one (the enquiry then simply goes without it).
+export const newRequestId = () => {
+  try {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
+  } catch {
+    return null;
+  }
+};
+
+export const buildEnquiryPayload = ({ name, businessName, mobile, country, otherCountry, email, service, budget, details }, requestId = null) => ({
+  ...(requestId ? { requestId } : {}),
   name: oneLine(name, 100),
   email: oneLine(email, 254),
   mobile: oneLine(mobile, 24),

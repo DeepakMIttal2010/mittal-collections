@@ -53,7 +53,7 @@ export const parseEmailList = (value) => {
 // this email is and who/what it is about. Every send leaves one MailLog
 // record per recipient (utils/mailLog.js); that write is never awaited and
 // can never change this function's result or error.
-export const sendEmail = async ({ to, subject, html, bcc, meta = {} }) => {
+export const sendEmail = async ({ to, subject, html, text, bcc, meta = {} }) => {
   const toList = parseEmailList(to);
   if (toList.length === 0) throw new Error("sendEmail: no recipient");
   // An address already in "to" is not repeated as a BCC (Brevo rejects a
@@ -102,6 +102,7 @@ export const sendEmail = async ({ to, subject, html, bcc, meta = {} }) => {
       }),
       subject,
       htmlContent: wrapEmailHtml(html),
+      ...(typeof text === "string" && text.trim() && { textContent: text }),
     }),
     });
   } catch (error) {

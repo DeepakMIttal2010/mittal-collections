@@ -9,7 +9,7 @@ import { SITE_URL } from "../utils/siteUrl";
 import { submitContactMessage } from "../services/contactService";
 import {
   IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS, IT_COUNTRIES, IT_WHATSAPP_NOTE, IT_PRIVACY_NOTE, IT_PRIVACY_LINK_LABEL, IT_PRIVACY_POLICY_PATH, isValidPhone, isCountryValid,
-  IT_HERO, IT_HEADINGS, buildEnquiryPayload, buildItWhatsAppUrl, buildItJsonLd,
+  IT_HERO, IT_HEADINGS, buildEnquiryPayload, buildItWhatsAppUrl, buildItJsonLd, newRequestId,
 } from "../config/itServices";
 
 const EMPTY = { name: "", businessName: "", mobile: "", country: "", otherCountry: "", email: "", service: "", budget: "", details: "", website: "" };
@@ -29,6 +29,9 @@ function ITServices() {
 
   const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState("idle"); // idle | sending | sent | failed
+  // One id per enquiry attempt: a retry after a failure keeps it (so it is never saved twice),
+  // a new enquiry after a success gets a fresh one.
+  const requestIdRef = useRef(newRequestId());
 
   // The URL decides the language on first load; after that the header's
   // language toggle moves to the other URL (same as NewArrivalsPage.jsx).
@@ -57,10 +60,11 @@ function ITServices() {
       return;
     }
     setStatus("sending");
-    const res = await submitContactMessage(buildEnquiryPayload(form));
+    const res = await submitContactMessage(buildEnquiryPayload(form, requestIdRef.current));
     if (res?.success) {
       setStatus("sent");
       setForm(EMPTY);
+      requestIdRef.current = newRequestId();
     } else {
       setStatus("failed");
     }
