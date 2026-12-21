@@ -12,6 +12,7 @@ import authMiddleware from "../middleware/authMiddleware.js";
 import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
 import { emailTriggerLimiter } from "../middleware/emailTriggerLimiter.js";
+import { contactHourlyLimiter } from "../middleware/contactLimiter.js";
 
 const router = express.Router();
 
@@ -19,7 +20,7 @@ router.param("id", validateObjectId);
 const perm = requirePermission("messages");
 
 // Public
-router.post("/", emailTriggerLimiter, submitMessage);
+router.post("/", emailTriggerLimiter, contactHourlyLimiter, submitMessage);
 
 // Admin-only
 router.get("/admin", authMiddleware, adminMiddleware, perm, getMessages);

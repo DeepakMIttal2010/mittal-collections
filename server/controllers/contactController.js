@@ -1,57 +1,40 @@
 import ContactMessage from "../models/ContactMessage.js";
-
-// Was a single regex with 3 quantified groups over overlapping character
-// classes -- CodeQL flagged this as polynomial-backtracking-prone on
-// adversarial input (see productController.js's isValidEmail, same fix
-// mirrored here). Splitting on the LAST "@" with a plain string op first
-// does the same structural check with no backtracking possible.
-const isValidEmail = (email) => {
-  if (!email || typeof email !== "string" || email.length > 254) return false;
-  const atIndex = email.lastIndexOf("@");
-  if (atIndex <= 0 || atIndex === email.length - 1) return false;
-  const localPart = email.slice(0, atIndex);
-  const domainPart = email.slice(atIndex + 1);
-  if (/\s/.test(localPart) || /\s/.test(domainPart)) return false;
-  if (!domainPart.includes(".")) return false;
-  if (domainPart.startsWith(".") || domainPart.endsWith(".")) return false;
-  return true;
-};
+import { validateContactBody } from "../utils/contactValidation.js";
 
 // ============================
 // SUBMIT MESSAGE (Public)
 // ============================
 export const submitMessage = async (req, res) => {
   try {
-    const { name, email, mobile, subject, message } = req.body;
+    // Types, lengths, honeypot, trimming: see utils/contactValidation.js
+    const checked = validateContactBody(req.body);
 
-    if (!name || !email || !subject || !message) {
-      return res.status(400).json({
+    if (!checked.ok) {
+      return res.status(checked.status).json({
         success: false,
-        message: "Name, email, subject and message are required",
+        message: checked.message,
       });
     }
 
-    if (!isValidEmail(email)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address",
+    // Honeypot hit: answer exactly like a success so a bot learns nothing, and store nothing.
+    if (checked.honeypot) {
+      return res.status(201).json({
+        success: true,
+        message: "Message sent successfully",
       });
     }
 
-    await ContactMessage.create({
-      name,
-      email: email.toLowerCase().trim(),
-      mobile,
-      subject,
-      message,
-    });
+    // Only these five validated fields are stored; anything else in the body is ignored.
+    await ContactMessage.create(checked.value);
 
     res.status(201).json({
       success: true,
       message: "Message sent successfully",
     });
   } catch (error) {
-    console.error("Submit Message Error:", error);
+    // Log only the error type and code. The full error can quote what the visitor typed (names, phone
+    // numbers, PAN / GSTIN in a message) -- e.g. Mongoose validation and duplicate-key errors do.
+    console.error("Submit Message Error:", String(error?.name || "Error").slice(0, 60), error?.code ?? "");
 
     res.status(500).json({
       success: false,
