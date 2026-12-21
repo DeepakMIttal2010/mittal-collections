@@ -216,6 +216,90 @@ describe("IT enquiry notification email", () => {
     });
   });
 
+  describe("timing and failure isolation", () => {
+    it("the customer gets the 201 while the notification is still pending (answer before notify)", async () => {
+      let release;
+      sendEmail.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+
+      // this resolves even though the mailer promise has not settled: the response never waits for the email
+      const res = await post(itBody());
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+      expect(logSpy).not.toHaveBeenCalled(); // "notification sent" is not logged yet: the notify step is still pending
+
+      release();
+      await vi.waitFor(() => expect(logSpy).toHaveBeenCalledTimes(1));
+    });
+
+    it("a failing mailer never reaches the outer error handler (no second response, no 500)", async () => {
+      sendEmail.mockRejectedValue(Object.assign(new Error("boom"), { name: "BrevoError" }));
+      const res = await post(itBody());
+      expect(res.status).toBe(201);
+      await vi.waitFor(() => expect(errSpy).toHaveBeenCalled());
+      await settle();
+
+      const firstArgs = errSpy.mock.calls.map((c) => String(c[0]));
+      expect(firstArgs.filter((a) => a.includes("Submit Message Error"))).toHaveLength(0);
+      expect(firstArgs.filter((a) => a.includes("IT enquiry notification failed"))).toHaveLength(1);
+      expect(await ContactMessage.countDocuments({})).toBe(1);
+    });
+  });
+
+  describe("recipient configuration", () => {
+    const withEnv = async (patch, fn) => {
+      const saved = { to: process.env.IT_ENQUIRY_NOTIFY_TO, bcc: process.env.IT_ENQUIRY_NOTIFY_BCC };
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      try {
+        await fn();
+      } finally {
+        if (saved.to === undefined) delete process.env.IT_ENQUIRY_NOTIFY_TO; else process.env.IT_ENQUIRY_NOTIFY_TO = saved.to;
+        if (saved.bcc === undefined) delete process.env.IT_ENQUIRY_NOTIFY_BCC; else process.env.IT_ENQUIRY_NOTIFY_BCC = saved.bcc;
+      }
+    };
+
+    it("without a BCC variable the email still goes to the business mailbox, with an empty BCC list", async () => {
+      await withEnv({ IT_ENQUIRY_NOTIFY_BCC: undefined }, async () => {
+        const res = await post(itBody());
+        expect(res.status).toBe(201);
+        await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+        const arg = sendEmail.mock.calls[0][0];
+        expect(arg.to).toEqual(["info@mittalcollections.com"]);
+        expect(arg.bcc).toEqual([]);
+      });
+    });
+
+    it("IT_ENQUIRY_NOTIFY_TO overrides the default and accepts a comma-separated list", async () => {
+      await withEnv({ IT_ENQUIRY_NOTIFY_TO: "first@example.test, second@example.test" }, async () => {
+        await post(itBody());
+        await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+        const arg = sendEmail.mock.calls[0][0];
+        expect(arg.to).toEqual(["first@example.test", "second@example.test"]);
+        expect(arg.bcc).toEqual(["owner-bcc@example.test"]);
+      });
+    });
+  });
+
+  describe("requestId storage is safe for the sparse unique index", () => {
+    it("messages saved without a requestId have no requestId field at all (not null)", async () => {
+      await post(itBody());
+      await post(itBody({ requestId: "not-a-uuid" }));
+      await post(itBody({ subject: "Order query", message: "Where is my order?" }));
+      const raw = await ContactMessage.collection.find({}).toArray();
+      expect(raw).toHaveLength(3);
+      for (const doc of raw) expect("requestId" in doc, "an explicit null would collide in a unique index").toBe(false);
+    });
+
+    it("the requestId index is declared unique AND sparse", () => {
+      const entry = ContactMessage.schema.indexes().find(([fields]) => Object.keys(fields).includes("requestId"));
+      expect(entry, "requestId index exists").toBeTruthy();
+      expect(entry[1]).toMatchObject({ unique: true, sparse: true });
+    });
+  });
+
   it("the sender code contains no credentials or personal addresses", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("../utils/itEnquiryNotification.js", import.meta.url), "utf8");
