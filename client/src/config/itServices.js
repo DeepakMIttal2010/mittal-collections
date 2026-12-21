@@ -143,7 +143,10 @@ export const IT_FAQS = [
   ["Can I manage the website myself?", "क्या मैं वेबसाइट खुद चला सकता हूँ?", "Yes. Where needed we build an admin panel so you can update products, prices and content yourself.", "हाँ, ज़रूरत हो तो हम एडमिन पैनल बनाते हैं ताकि आप खुद प्रोडक्ट, कीमत और कंटेंट बदल सकें।"],
   ["Can my website be in Hindi as well as English?", "क्या वेबसाइट अंग्रेज़ी के साथ हिंदी में भी हो सकती है?", "Yes, we can build bilingual Hindi/English sites, like our own store.", "हाँ, हम हिंदी/अंग्रेज़ी दोनों वाली वेबसाइट बना सकते हैं, जैसे हमारा अपना स्टोर।"],
   ["Do you guarantee Google rankings?", "क्या आप Google रैंकिंग की गारंटी देते हैं?", "No one honestly can. We set up the technical foundations — indexing, speed, structure, Google Business — that give you the best chance.", "कोई ईमानदारी से नहीं दे सकता। हम इंडेक्सिंग, स्पीड, स्ट्रक्चर और Google Business जैसी नींव ठीक करते हैं।"],
-  ["Do you offer support after launch?", "क्या लॉन्च के बाद सपोर्ट मिलता है?", "Yes. We stay available for fixes and changes after go-live.", "हाँ, लाइव होने के बाद भी बदलाव और फिक्स के लिए हम उपलब्ध हैं।"],
+  ["Do you offer support after launch?", "क्या लॉन्च के बाद सपोर्ट मिलता है?", "Post-launch support and any additional changes can be discussed and agreed upon separately for each project.", "वेबसाइट लॉन्च होने के बाद सहायता और अतिरिक्त बदलाव की शर्तें प्रत्येक प्रोजेक्ट के अनुसार अलग से तय की जाएँगी।"],
+  ["How long will it take?", "इसमें कितना समय लगेगा?", "Timeline depends on the project scope and requirements. It will be discussed before work begins.", "समय प्रोजेक्ट के दायरे और ज़रूरतों पर निर्भर करता है। काम शुरू होने से पहले इस पर चर्चा की जाएगी।"],
+  ["What do you need to start?", "काम शुरू करने के लिए आपको हमसे कौन-सी जानकारी चाहिए?", "Initial requirements and project details will be discussed before work begins.", "शुरुआती ज़रूरतों और प्रोजेक्ट की जानकारी पर काम शुरू होने से पहले चर्चा की जाएगी।"],
+  ["How does payment work?", "भुगतान कैसे होता है?", "Payment terms and milestones will be agreed upon separately for each project.", "भुगतान की शर्तें और चरण हर प्रोजेक्ट के लिए अलग से तय किए जाएँगे।"],
 ];
 
 export const IT_COUNTRIES = [

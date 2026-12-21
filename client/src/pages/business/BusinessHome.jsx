@@ -6,7 +6,7 @@ import { buildBreadcrumbJsonLd } from "../../utils/breadcrumbJsonLd";
 import { useLanguage } from "../../context/LanguageContext";
 
 function BusinessHome() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const jsonLd = [
     {
@@ -80,6 +80,24 @@ function BusinessHome() {
             className="inline-block text-center bg-white hover:bg-slate-50 text-blue-900 border-2 border-blue-900 font-semibold rounded-full px-6 py-3 transition-colors"
           >
             {t("Become a Seller / Submit Interest", "सेलर बनें / रुचि दर्ज करें")}
+          </Link>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 p-6 flex flex-col md:col-span-2">
+          <h2 className="text-2xl font-semibold text-slate-900 mb-2">
+            {t("Accounting & Bookkeeping Services", "अकाउंटिंग और बुककीपिंग सर्विसेज़")}
+          </h2>
+          <p className="text-slate-600 mb-6">
+            {t(
+              "Bookkeeping, Tally Prime support and monthly reports for traders, retailers and small businesses.",
+              "ट्रेडर, रिटेलर और छोटे बिज़नेस के लिए बुककीपिंग, Tally Prime सपोर्ट और मंथली रिपोर्ट।",
+            )}
+          </p>
+          <Link
+            to={language === "hi" ? "/hi/accounting-services" : "/accounting-services"}
+            className="inline-block self-start text-center bg-white hover:bg-slate-50 text-blue-900 border-2 border-blue-900 font-semibold rounded-full px-6 py-3 transition-colors"
+          >
+            {t("Explore Accounting Services", "अकाउंटिंग सर्विसेज़ देखें")}
           </Link>
         </section>
       </div>

@@ -42,11 +42,79 @@ const BOT_USER_AGENT =
 // than trying to special-case every domain Vercel might ever hand out.
 const CANONICAL_HOST = "www.mittalcollections.com";
 
+// ---------------------------------------------------------------------------
+// CS Geetika Mittal profile site (/cs-geetika-mittal*).
+//
+// It is a separate person's site that is only HOSTED on this domain, so its HTML shell must
+// not carry the shop's identity (icons, install manifest, iOS title, fonts). Browsers get
+// dist/cs-geetika.html (built by scripts/build-cs-html.mjs from index.html); bots keep going to
+// /api/render through vercel.json's rewrites, which uses the same shell. Unknown URLs under the
+// prefix get a genuine HTTP 404 (with the CS shell, so the CS-branded not-found page renders).
+//
+// KILL SWITCH: set CS_SHELL_ENABLED to false and redeploy to bypass all of this; CS pages then
+// behave exactly as before this change (plain SPA shell, no real 404 for browsers).
+// client/api/render.js has its own copy of the flag; scripts/cs-shell-middleware.test.mjs fails
+// if the two differ. CS_PAGES must match CS_KNOWN_PATHS in src/cs-geetika/content.js (also tested).
+// ---------------------------------------------------------------------------
+export const CS_SHELL_ENABLED = true;
+export const CS_BASE = "/cs-geetika-mittal";
+export const CS_SHELL_PATH = "/cs-geetika.html";
+export const CS_PAGES = [
+  "/cs-geetika-mittal",
+  "/cs-geetika-mittal/contact",
+  "/cs-geetika-mittal/disclaimer",
+  "/cs-geetika-mittal/links",
+];
+// Practice services are off, so this URL is a permanent redirect to the CS home page.
+export const CS_REDIRECTS = { "/cs-geetika-mittal/services": "/cs-geetika-mittal" };
+
+// "/cs-geetika-mittal" or "/cs-geetika-mittal/..." only. "/cs-geetika/..." (the CS assets) and
+// look-alikes such as "/cs-geetika-mittalx" are NOT in the CS page space.
+export function isCsPath(pathname) {
+  const p = pathname.toLowerCase();
+  return p === CS_BASE || p.startsWith(`${CS_BASE}/`);
+}
+
+const normaliseCsPath = (pathname) => pathname.toLowerCase().replace(/\/+$/, "") || "/";
+
+async function handleCsPath(request, url, isBot) {
+  // Bots: untouched here; vercel.json's bot-gated rewrites send them to /api/render.
+  if (isBot) return next();
+
+  const p = normaliseCsPath(url.pathname);
+  if (CS_REDIRECTS[p]) return Response.redirect(new URL(CS_REDIRECTS[p], url), 301);
+  if (CS_PAGES.includes(p)) return rewrite(new URL(CS_SHELL_PATH, request.url));
+
+  // Unknown CS URL: a real 404 that still renders the CS-branded not-found page.
+  try {
+    const shell = await fetch(new URL(CS_SHELL_PATH, request.url));
+    if (shell.ok) {
+      return new Response(await shell.text(), {
+        status: 404,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "public, max-age=0, must-revalidate",
+          vary: "User-Agent",
+        },
+      });
+    }
+  } catch {
+    // fall through
+  }
+  // The shell could not be read: serve it normally (200) rather than fail the request.
+  return rewrite(new URL(CS_SHELL_PATH, request.url));
+}
+
 export const config = {
   matcher: "/:path*",
 };
 
 export default function middleware(request) {
+  return handleRequest(request, CS_SHELL_ENABLED);
+}
+
+// Exported (with the flag as a parameter) so the tests can exercise the kill switch.
+export async function handleRequest(request, csShellEnabled) {
   const url = new URL(request.url);
 
   if (
@@ -60,6 +128,10 @@ export default function middleware(request) {
   }
 
   const userAgent = request.headers.get("user-agent") || "";
+
+  if (csShellEnabled && isCsPath(url.pathname)) {
+    return handleCsPath(request, url, BOT_USER_AGENT.test(userAgent));
+  }
 
   if (url.pathname === "/") {
     if (BOT_USER_AGENT.test(userAgent)) {

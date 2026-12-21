@@ -1,0 +1,16 @@
+{
+  "id": "/cs-geetika-mittal",
+  "name": "CS Geetika Mittal",
+  "short_name": "CS Geetika",
+  "description": "Individual professional profile of Geetika Mittal, Associate Member, ICSI (ACS).",
+  "lang": "en",
+  "start_url": "/cs-geetika-mittal",
+  "scope": "/cs-geetika-mittal",
+  "display": "browser",
+  "background_color": "#faf7f0",
+  "theme_color": "#0f2347",
+  "icons": [
+    { "src": "/cs-geetika/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/cs-geetika/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -21,6 +21,11 @@ import {
   IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS,
   IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl,
 } from "../src/config/itServices.js";
+// Accounting Services copy: same idea, one shared config for page and bots.
+import {
+  AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
+  AC_PRICING, AC_BOUNDARY, AC_FAQS, buildAcJsonLd, buildAcWhatsAppUrl,
+} from "../src/config/accountingServices.js";
 
 const SITE_NAME = "Mittal Collections";
 const SITE_URL = "https://www.mittalcollections.com";
@@ -1151,6 +1156,57 @@ const buildItServicesBodyHtml = (isHindi, breadcrumbItems) => {
   `;
 };
 
+// /accounting-services and /hi/accounting-services: the full landing page as
+// plain HTML (same sections and wording as src/pages/AccountingServices.jsx,
+// from one shared config).
+const buildAccountingBodyHtml = (isHindi, breadcrumbItems) => {
+  const i = isHindi ? 1 : 0;
+  const li = (items) => `<ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  const box = (b) => `<h3>${escapeHtml(b.title[i])}</h3>${li(b.items.map((x) => x[i]))}`;
+  return `
+    <nav aria-label="breadcrumb">${buildBreadcrumbHtml(breadcrumbItems)}</nav>
+    <p>${escapeHtml(AC_HERO.eyebrow)}</p>
+    <h1>${escapeHtml(AC_HERO.h1[i])}</h1>
+    <p>${escapeHtml(AC_HERO.sub[i])}</p>
+    <p>${escapeHtml(AC_HERO.note[i])}</p>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.services[i])}</h2>
+      ${AC_SERVICES.map((s) => `<article><h3>${escapeHtml(s.title[i])}</h3>${li(s.points.map((p) => p[i]))}</article>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.who[i])}</h2>
+      ${li(AC_WHO.map((w) => w[i]))}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.why[i])}</h2>
+      ${AC_WHY.map((w) => `<h3>${escapeHtml(w[i])}</h3><p>${escapeHtml(w[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.process[i])}</h2>
+      <ol>${AC_STEPS.map((st) => `<li><h3>${escapeHtml(st[i])}</h3><p>${escapeHtml(st[i + 2])}</p></li>`).join("")}</ol>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.pricing[i])}</h2>
+      <h3>${escapeHtml(AC_PRICING.label[i])}</h3>
+      <p>${escapeHtml(AC_PRICING.text[i])}</p>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.boundary[i])}</h2>
+      ${box(AC_BOUNDARY.does)}
+      ${box(AC_BOUNDARY.needs)}
+      <p>${escapeHtml(AC_BOUNDARY.note[i])}</p>
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.faq[i])}</h2>
+      ${AC_FAQS.map((f) => `<h3>${escapeHtml(f[i])}</h3><p>${escapeHtml(f[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(AC_HEADINGS.enquiry[i])}</h2>
+      <p><a href="${escapeHtml(buildAcWhatsAppUrl())}">WhatsApp</a></p>
+    </section>
+  `;
+};
+
 const trendingProductPath = (p) => (p.slug ? `/product/${p._id}/${p.slug}` : `/product/${p._id}`);
 
 // One <section> per category -- heading, product links, "View all" link --
@@ -1778,6 +1834,88 @@ const CS_GEETIKA_COPY = {
   },
   contactNote:
     "For general contact only. This website does not offer professional practice services.",
+  disclaimerPage: {
+    seo: {
+      title: "Disclaimer | CS Geetika Mittal, Associate Member, ICSI (ACS)",
+      description:
+        "Disclaimer for the individual professional profile of CS Geetika Mittal, Associate Member, ICSI (ACS).",
+    },
+  bullets: [
+    "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI) (ACS).",
+    "This website is an individual professional profile and does not represent a practising Company Secretary firm or offer professional practice services.",
+    "It is not an official website of ICSI and is not affiliated with, approved by or endorsed by ICSI.",
+    "The information here is general. It is not professional or legal advice.",
+    "External links open other websites controlled by others. Listing a link is not an endorsement or a statement of affiliation.",
+  ],
+  },
+  linksPage: {
+    seo: {
+      title: "Useful Links | CS Geetika Mittal, Associate Member, ICSI (ACS)",
+      description:
+        "Links to external websites of government departments, regulators, statutory bodies and professional organisations, shared for general information.",
+    },
+  notice:
+    "The links provided on this page are to external websites of government departments, regulatory authorities, statutory bodies and professional organisations. They are shared solely for general information and convenience. This website is not affiliated with, sponsored by, or endorsed by these organisations. This website does not control or guarantee the accuracy, completeness or availability of information on external websites. Users should refer to the respective official websites for the latest information and applicable requirements.",
+  groups: [
+    {
+      title: "Professional Institutes",
+      links: [
+        { name: "Institute of Company Secretaries of India (ICSI)", url: "https://www.icsi.edu/" },
+        { name: "Institute of Chartered Accountants of India (ICAI)", url: "https://www.icai.org/" },
+        { name: "Institute of Cost Accountants of India (ICMAI)", url: "https://icmai.in/" },
+      ],
+    },
+    {
+      title: "Corporate Affairs and Tribunals",
+      links: [
+        { name: "Ministry of Corporate Affairs (MCA)", url: "https://www.mca.gov.in/" },
+        { name: "National Company Law Tribunal (NCLT)", url: "https://nclt.gov.in/" },
+        { name: "National Company Law Appellate Tribunal (NCLAT)", url: "https://nclat.nic.in/" },
+      ],
+    },
+    {
+      title: "Insolvency and Bankruptcy",
+      links: [{ name: "Insolvency and Bankruptcy Board of India (IBBI)", url: "https://ibbi.gov.in/" }],
+    },
+    {
+      title: "Taxation",
+      links: [
+        { name: "GST Portal", url: "https://www.gst.gov.in/" },
+        { name: "Income Tax Department", url: "https://www.incometax.gov.in/" },
+        { name: "Central Board of Indirect Taxes and Customs (CBIC)", url: "https://www.cbic.gov.in/" },
+      ],
+    },
+    {
+      title: "Financial Regulators",
+      links: [
+        { name: "Securities and Exchange Board of India (SEBI)", url: "https://www.sebi.gov.in/" },
+        { name: "Reserve Bank of India (RBI)", url: "https://www.rbi.org.in/" },
+      ],
+    },
+    {
+      title: "Competition and Intellectual Property",
+      links: [
+        { name: "Competition Commission of India (CCI)", url: "https://cci.gov.in/" },
+        { name: "IP India", url: "https://ipindia.gov.in/" },
+      ],
+    },
+    {
+      title: "Labour and Social Security",
+      links: [
+        { name: "Employees' Provident Fund Organisation (EPFO)", url: "https://www.epfo.gov.in/" },
+        { name: "Employees' State Insurance Corporation (ESIC)", url: "https://www.esic.gov.in/" },
+        { name: "Ministry of Labour & Employment", url: "https://www.labour.gov.in/" },
+      ],
+    },
+    {
+      title: "Trade and MSME",
+      links: [
+        { name: "Directorate General of Foreign Trade (DGFT)", url: "https://www.dgft.gov.in/" },
+        { name: "Udyam Registration", url: "https://udyamregistration.gov.in/" },
+      ],
+    },
+  ],
+  },
   ogImagePath: "/cs-geetika/og.png",
   disclaimer:
     "This website is an individual professional profile. It is general information, not professional or legal advice, and does not offer or solicit professional practice services.",
@@ -1789,10 +1927,12 @@ function buildCsGeetikaMeta(parts) {
   const sub = parts[1];
   // Practice services are disabled: mirror the client redirect with a real 301.
   if (sub === "services") return { redirect: `${SITE_URL}${c.basePath}` };
-  if (sub && sub !== "contact") return null;
+  if (sub && sub !== "contact" && sub !== "disclaimer" && sub !== "links") return null;
   const isContact = sub === "contact";
-  const seo = isContact ? c.contactSeo : c.seo;
-  const url = `${SITE_URL}${c.basePath}${isContact ? "/contact" : ""}`;
+  const isDisclaimer = sub === "disclaimer";
+  const isLinks = sub === "links";
+  const seo = isContact ? c.contactSeo : isDisclaimer ? c.disclaimerPage.seo : isLinks ? c.linksPage.seo : c.seo;
+  const url = `${SITE_URL}${c.basePath}${sub ? `/${sub}` : ""}`;
   const personJsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -1831,6 +1971,36 @@ function buildCsGeetikaMeta(parts) {
       <p>${escapeHtml(c.contactNote)}</p>
       <p>${escapeHtml(c.disclaimer)}</p>
     `;
+  const minimalPersonJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: c.name,
+    jobTitle: c.designation,
+    url: `${SITE_URL}${c.basePath}`,
+    description: seo.description,
+  };
+  const linkHostOf = (u) => new URL(u).hostname.replace(/^www\./, "");
+  const disclaimerBody = `
+      <h1>Disclaimer</h1>
+      <p>${escapeHtml(c.name)} · ${escapeHtml(c.designation)}</p>
+      <ul>${c.disclaimerPage.bullets.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+    `;
+  const linksBody = `
+      <h1>Useful Links</h1>
+      <p>${escapeHtml(c.name)} · ${escapeHtml(c.designation)}</p>
+      <p>${escapeHtml(c.linksPage.notice)}</p>
+      ${c.linksPage.groups
+        .map(
+          (g) => `<h2>${escapeHtml(g.title)}</h2>
+      <ul>${g.links
+        .map(
+          (l) =>
+            `<li><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)}</a> (${escapeHtml(linkHostOf(l.url))})</li>`,
+        )
+        .join("")}</ul>`,
+        )
+        .join("\n      ")}
+    `;
   return {
     title: seo.title,
     description: seo.description,
@@ -1838,8 +2008,9 @@ function buildCsGeetikaMeta(parts) {
     siteName: c.name,
     url,
     ogType: "website",
-    jsonLd: [personJsonLd],
-    bodyHtml: isContact ? contactBody : aboutBody,
+    // The legal pages carry no contact details (no email/phone/address) in their structured data.
+    jsonLd: [isDisclaimer || isLinks ? minimalPersonJsonLd : personJsonLd],
+    bodyHtml: isContact ? contactBody : isDisclaimer ? disclaimerBody : isLinks ? linksBody : aboutBody,
   };
 }
 
@@ -2715,6 +2886,32 @@ const buildMeta = async (path, query = {}) => {
     };
   }
 
+  if (path === "/accounting-services" || path === "/hi/accounting-services") {
+    const isHindi = path.startsWith("/hi/");
+    const lang = isHindi ? "hi" : "en";
+    const url = `${SITE_URL}${path}`;
+    const breadcrumbItems = [
+      { name: isHindi ? "होम" : "Home", path: isHindi ? "/hi" : "/" },
+      { name: isHindi ? "अकाउंटिंग सर्विसेज़" : "Accounting Services" },
+    ];
+
+    return {
+      title: withBrandSuffix(AC_TITLE[lang]),
+      description: AC_DESCRIPTION[lang],
+      image: DEFAULT_IMAGE,
+      url,
+      ogType: "website",
+      lang,
+      alternateLangs: [
+        { lang: "en", url: `${SITE_URL}/accounting-services` },
+        { lang: "hi", url: `${SITE_URL}/hi/accounting-services` },
+        { lang: "x-default", url: `${SITE_URL}/accounting-services` },
+      ],
+      jsonLd: [buildBreadcrumbJsonLd(breadcrumbItems), ...buildAcJsonLd(isHindi, url, SITE_URL)],
+      bodyHtml: buildAccountingBodyHtml(isHindi, breadcrumbItems),
+    };
+  }
+
   if (STATIC_PAGES[path]) {
     const staticPage = STATIC_PAGES[path];
     const staticBreadcrumbItems = [{ name: "Home", path: "/" }, { name: staticPage.breadcrumb }];
@@ -3050,6 +3247,16 @@ const injectMeta = (html, meta, isBot) => {
 // checks against the client copy; not used by the handler itself.
 export { CURTAIN_PAGE_EN, GHAZIABAD_COPY_EN, GHAZIABAD_WALK_IN_OPEN, buildGhaziabadBodyHtml, CS_GEETIKA_COPY };
 
+// CS Geetika Mittal profile site: its bot HTML is built on dist/cs-geetika.html (CS icons, manifest,
+// title; no shop branding, no Google Fonts), not on the shop's index.html. KILL SWITCH: set
+// CS_SHELL_ENABLED to false to use index.html again for CS paths. client/middleware.js has its own
+// copy of the flag; scripts/cs-shell-middleware.test.mjs fails if they differ.
+const CS_SHELL_ENABLED = true;
+const CS_SHELL_PATH = "/cs-geetika.html";
+const isCsPath = (p) => p === "/cs-geetika-mittal" || p.startsWith("/cs-geetika-mittal/");
+// Exported for tests: which shell file the handler fetches for a path.
+export const shellPathFor = (p, enabled = CS_SHELL_ENABLED) => (enabled && isCsPath(p) ? CS_SHELL_PATH : "/index.html");
+
 export default async function handler(req, res) {
   const rawPath = (req.query.path || "/").toString();
   // vercel.json's category rewrite destination ("/category/:slug/:subslug*")
@@ -3087,7 +3294,11 @@ export default async function handler(req, res) {
   // here too, for when even this fetch can't succeed.
   let shellHtml;
   try {
-    const res = await fetch(`${origin}/index.html`, { signal: AbortSignal.timeout(6000) });
+    const shellPath = shellPathFor(path);
+    const res = await fetch(`${origin}${shellPath}`, { signal: AbortSignal.timeout(6000) });
+    // The CS shell must never be replaced by an error page: fall back to the minimal shell below
+    // (which carries no branding). The shop's own fetch keeps its existing behaviour.
+    if (shellPath === CS_SHELL_PATH && !res.ok) throw new Error(`CS shell fetch returned ${res.status}`);
     shellHtml = await res.text();
   } catch (shellError) {
     console.error("Bot prerender shell fetch error:", shellError);
