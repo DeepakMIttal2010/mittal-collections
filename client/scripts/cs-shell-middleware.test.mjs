@@ -11,7 +11,7 @@ import middleware, {
 } from "../middleware.js";
 import { buildCsShell } from "./build-cs-html.mjs";
 import { BASE_PATH, CS_KNOWN_PATHS, PRACTICE_SERVICES_ENABLED } from "../src/cs-geetika/content.js";
-import { shellPathFor } from "../api/render.js";
+import renderHandler, { shellPathFor } from "../api/render.js";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const HOST = "https://www.mittalcollections.com";
@@ -160,16 +160,80 @@ test("every CS page has a client route, and the client has the services redirect
   assert.ok(routes.includes('path="services"') && routes.includes('path="*"'));
 });
 
-test("vercel.json: bot-gated CS rewrites in the right order, same bot regex as the other bot rewrites", () => {
+test("vercel.json: explicit bot-gated rewrite for every CS page, then a catch-all with a FIXED destination", () => {
   const v = JSON.parse(read("vercel.json"));
   const cs = v.rewrites.filter((r) => r.source.startsWith(CS_BASE));
-  assert.deepEqual(cs.map((r) => r.source), [CS_BASE, `${CS_BASE}/services`, `${CS_BASE}/contact`, `${CS_BASE}/:path+`]);
+  // every known page, plus /services (a redirect page), each with its own explicit rewrite, BEFORE the catch-all
+  assert.deepEqual(
+    cs.map((r) => r.source),
+    [CS_BASE, `${CS_BASE}/services`, `${CS_BASE}/contact`, `${CS_BASE}/disclaimer`, `${CS_BASE}/links`, `${CS_BASE}/:path+`],
+  );
+  for (const page of [...CS_KNOWN_PATHS, `${CS_BASE}/services`]) {
+    const r = cs.find((x) => x.source === page);
+    assert.ok(r, `explicit rewrite for ${page}`);
+    assert.equal(r.destination, `/api/render?path=${page}`, `destination of ${page}`);
+    assert.ok(cs.indexOf(r) < cs.length - 1, `${page} must come before the catch-all`);
+  }
   const ua = v.rewrites.find((r) => r.source === "/about").has[0].value;
   for (const r of cs) {
     assert.equal(r.has[0].key, "user-agent");
     assert.equal(r.has[0].value, ua, `${r.source} bot regex`);
   }
-  assert.equal(cs.at(-1).destination, "/api/render?path=/cs-geetika-mittal/:path+");
+  // Production does NOT substitute a `:path+` parameter in a destination (found 2026-12-19: bots got 404 for every
+  // sub-page that had no explicit rewrite). So no CS destination may depend on a parameter, and the catch-all sends
+  // every unknown URL to a fixed, non-existent page that render.js answers with a genuine 404.
+  for (const r of cs) assert.ok(!r.destination.includes(":"), `${r.source} destination must not use parameters`);
+  assert.equal(cs.at(-1).destination, `/api/render?path=${CS_BASE}/not-found`);
+  assert.ok(!CS_KNOWN_PATHS.includes(`${CS_BASE}/not-found`), "the catch-all target must never be a real page");
+});
+
+// Production-faithful bot routing: pick the rewrite exactly as Vercel does (first match, bot user agent), with a
+// `:path+` parameter left LITERAL in the destination, then run the real render handler on the resulting path.
+const resolveBotRenderPath = (pathname, ua) => {
+  const v = JSON.parse(read("vercel.json"));
+  const toRegex = (src) => new RegExp("^" + src.replace(/:path\+/g, "(.+)").replace(/:path\*/g, "(.*)").replace(/:[a-z]+\*?/g, "([^/]+)") + "$");
+  for (const r of v.rewrites) {
+    const m = pathname.match(toRegex(r.source));
+    if (!m) continue;
+    if (r.has && !r.has.every((c) => c.type !== "header" || new RegExp(c.value).test(ua))) continue;
+    if (!r.destination.startsWith("/api/render")) continue;
+    return r.destination.split("path=")[1].replace(/:path\*/, m[1] || "");
+  }
+  return null;
+};
+async function callRender(path, ua) {
+  const out = { status: 200, body: "", redirectTo: null };
+  const res = {
+    setHeader() {},
+    status(c) { out.status = c; return this; },
+    send(b) { out.body = b; return this; },
+    redirect(c, u) { out.status = c; out.redirectTo = u; },
+  };
+  await renderHandler({ query: { path }, headers: { "user-agent": ua, host: "www.mittalcollections.com" } }, res);
+  return out;
+}
+
+test("bots (production-faithful rewrite resolution): every CS page is 200, /services 301, unknown URLs a genuine 404", async () => {
+  for (const ua of [WHATSAPP, GOOGLEBOT]) {
+    for (const page of CS_KNOWN_PATHS) {
+      const target = resolveBotRenderPath(page, ua);
+      assert.equal(target, page, `${ua.slice(0, 8)} ${page} reaches render with its own path`);
+      const r = await callRender(target, ua);
+      assert.equal(r.status, 200, `${ua.slice(0, 8)} ${page}`);
+      assert.ok(/<title>[^<]*CS Geetika Mittal/.test(r.body), `${page} has its CS title`);
+    }
+    const services = await callRender(resolveBotRenderPath(`${CS_BASE}/services`, ua), ua);
+    assert.equal(services.status, 301);
+    for (const unknown of [`${CS_BASE}/zzz`, `${CS_BASE}/privacy`, `${CS_BASE}/a/b`, `${CS_BASE}/link`, `${CS_BASE}/disclaimers`]) {
+      const target = resolveBotRenderPath(unknown, ua);
+      assert.equal(target, `${CS_BASE}/not-found`, `${unknown} goes to the fixed not-found target`);
+      const r = await callRender(target, ua);
+      assert.equal(r.status, 404, `${unknown}`);
+      assert.ok(r.body.includes("/cs-geetika/manifest.json"), "404 uses the CS shell");
+    }
+  }
+  // browsers are never routed to render (middleware serves them)
+  assert.equal(resolveBotRenderPath(`${CS_BASE}/links`, BROWSER), null);
 });
 
 test("build wiring: the build script runs build-cs-html after build-home-html", () => {

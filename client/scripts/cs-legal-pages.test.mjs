@@ -162,11 +162,11 @@ test("browsers: both pages get the CS shell (direct URL, refresh, trailing slash
   }
 });
 
-test("the shop sitemap and vercel.json are untouched by this change (sitemap decision is separate)", () => {
+test("the sitemap does not list the CS pages (sitemap decision is separate) and vercel.json has an explicit bot rewrite for both", () => {
   assert.ok(!/cs-geetika/i.test(read("api/sitemap.js")), "CS pages must not be in the sitemap yet");
   const v = JSON.parse(read("vercel.json"));
   assert.deepEqual(v.rewrites.filter((r) => r.source.startsWith(BASE_PATH)).map((r) => r.source),
-    [BASE_PATH, `${BASE_PATH}/services`, `${BASE_PATH}/contact`, `${BASE_PATH}/:path+`]);
+    [BASE_PATH, `${BASE_PATH}/services`, `${BASE_PATH}/contact`, `${BASE_PATH}/disclaimer`, `${BASE_PATH}/links`, `${BASE_PATH}/:path+`]);
 });
 
 // ---- bot-rendered HTML --------------------------------------------------------------------------------
