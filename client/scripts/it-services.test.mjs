@@ -189,6 +189,27 @@ test("user text cannot inject extra structured lines into the message", () => {
   assert.equal(p.subject, "IT Services Enquiry");
 });
 
+test("free-text details may contain label-like lines, but only AFTER the structured header and blank separator", () => {
+  const p = cfg.buildEnquiryPayload({
+    name: "Ravi", businessName: "T Co", mobile: "+1 555 123 4567", country: "India",
+    email: "r@x.in", service: "Business Website Development", budget: "USD 2,000",
+    details: "Hello\nCountry: Fake\nSubject: Changed\nBudget: 1",
+  });
+  const lines = p.message.split("\n");
+  const sep = lines.indexOf("");
+  assert.ok(sep > 0, "a blank line separates the header from the details");
+  const header = lines.slice(0, sep);
+  const details = lines.slice(sep + 1);
+  // the header is exactly the four structured lines, each appearing once, with the real values
+  assert.deepEqual(header.map((l) => l.split(":")[0]), ["Country", "Business", "Service", "Budget"]);
+  assert.equal(header[0], "Country: India");
+  assert.equal(header[3], "Budget: USD 2,000");
+  // the fake labels exist only inside the details part (they cannot come before the header or replace it)
+  assert.ok(details.includes("Country: Fake") && details.includes("Subject: Changed"));
+  assert.equal(lines.findIndex((l) => l.startsWith("Country:")), 0, "the first Country: line is the real one");
+  assert.equal(p.subject, "IT Services Enquiry");
+});
+
 test("long fields are capped", () => {
   const p = cfg.buildEnquiryPayload({ name: "n".repeat(500), businessName: "b".repeat(500), mobile: "1".repeat(100), country: "India", email: "r@x.in", service: "s", budget: "x".repeat(500), details: "d".repeat(10000) });
   assert.ok(p.name.length <= 100 && p.mobile.length <= 24);

@@ -22,8 +22,10 @@ export const buildItWhatsAppUrl = (message = IT_WHATSAPP_MESSAGE) =>
 // the subject marks them so they are easy to tell apart in the admin inbox.
 export const IT_ENQUIRY_SUBJECT = "IT Services Enquiry";
 
-// Structured fields are collapsed to one line and capped, so user text can never
-// add its own "Country:" / "Subject:" style lines to the message.
+// Structured fields (name, business, email, phone, service, country, budget) are collapsed
+// to one line and capped, so they can never add their own "Country:" / "Subject:" style
+// lines to the message. The free-text details keep their line breaks but always come
+// AFTER the structured header and a blank separator line.
 const oneLine = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 // International numbers: leading + (country code) required, then digits, spaces, ( ) and -, with 7-15 real digits.
