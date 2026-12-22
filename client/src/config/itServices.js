@@ -1,10 +1,10 @@
 // IT Services section (/it-services, /hi/it-services).
 //
-// This is a SEPARATE WhatsApp line from the shop's. The shop number lives in
-// the admin site settings (settingsService) and drives WhatsAppButton.jsx;
-// nothing here reads or writes it, and nothing in the shop reads this file.
-// Change the IT number in this one place only.
-export const IT_WHATSAPP_NUMBER = "919711208074"; // +91 9711208074
+// The WhatsApp line is a SEPARATE line from the shop's and is shared with Accounting Services, so the
+// number and the link builder live in businessContact.js (change the number there, once). The names
+// below are kept so existing imports and tests keep working; the message text stays IT's own.
+import { BUSINESS_WHATSAPP_NUMBER, buildBusinessWhatsAppUrl } from "./businessContact.js";
+export const IT_WHATSAPP_NUMBER = BUSINESS_WHATSAPP_NUMBER; // +91 9711208074
 // Shown under the WhatsApp button: an India-based line, without implying the services are India-only.
 export const IT_WHATSAPP_NOTE = {
   en: "India-based contact: +91 9711208074",
@@ -14,8 +14,7 @@ export const IT_WHATSAPP_NOTE = {
 export const IT_WHATSAPP_MESSAGE =
   "Hello Mittal Collections, I am interested in your IT Services. Please share more details about your services and pricing.";
 
-export const buildItWhatsAppUrl = (message = IT_WHATSAPP_MESSAGE) =>
-  `https://wa.me/${IT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+export const buildItWhatsAppUrl = (message = IT_WHATSAPP_MESSAGE) => buildBusinessWhatsAppUrl(message);
 
 // Enquiries reuse the existing POST /api/contact (name, email, mobile,
 // subject, message). The IT-specific fields are folded into `message`, and

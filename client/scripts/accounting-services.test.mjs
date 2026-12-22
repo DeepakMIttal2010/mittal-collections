@@ -69,6 +69,30 @@ test("WhatsApp uses the shared business line, defined once", () => {
   assert.ok(!page.includes("settingsService") && !page.includes("utils/whatsapp"));
 });
 
+test("Accounting Services does not depend on the IT Services module; the number lives in businessContact.js only", async () => {
+  const importsOf = (f) => [...read(f).matchAll(/^\s*import\s[^;]*?from\s+["']([^"']+)["']/gms)].map((m) => m[1]);
+  for (const f of ["src/config/accountingServices.js", "src/pages/AccountingServices.jsx", "src/accounting-services/AccountingLayout.jsx", "src/accounting-services/index.jsx"]) {
+    const bad = importsOf(f).filter((i) => /itServices|ITServices|it-services/i.test(i));
+    assert.deepEqual(bad, [], `${f} must not import the IT Services module`);
+  }
+  assert.ok(importsOf("src/config/accountingServices.js").some((i) => i.endsWith("businessContact.js")));
+  // businessContact.js is contact details only: number + link builder, no section content, no imports
+  const bc = await import("../src/config/businessContact.js");
+  assert.deepEqual(Object.keys(bc).sort(), ["BUSINESS_WHATSAPP_NUMBER", "buildBusinessWhatsAppUrl"]);
+  assert.deepEqual(importsOf("src/config/businessContact.js"), []);
+  assert.equal(bc.BUSINESS_WHATSAPP_NUMBER, "919711208074");
+  // the number is written in exactly one config file; IT keeps its old exports with the same values
+  const it = await import("../src/config/itServices.js");
+  assert.equal(it.IT_WHATSAPP_NUMBER, bc.BUSINESS_WHATSAPP_NUMBER);
+  assert.ok(!/["']919711208074["']/.test(read("src/config/itServices.js")) && !/["']919711208074["']/.test(read("src/config/accountingServices.js")));
+  // both sections link to the same line, each with its own message text
+  const [acUrl, itUrl] = [cfg.buildAcWhatsAppUrl(), it.buildItWhatsAppUrl()];
+  assert.equal(acUrl.split("?")[0], itUrl.split("?")[0]);
+  assert.notEqual(acUrl, itUrl);
+  assert.equal(acUrl, bc.buildBusinessWhatsAppUrl(cfg.AC_WHATSAPP_MESSAGE));
+  assert.equal(itUrl, bc.buildBusinessWhatsAppUrl(it.IT_WHATSAPP_MESSAGE));
+});
+
 test("enquiry payload fits the existing /contact API and carries no documents", () => {
   const p = cfg.buildAcEnquiryPayload({
     name: "Ravi", businessName: "Ravi Traders", mobile: "9876543210", email: "r@x.in",
