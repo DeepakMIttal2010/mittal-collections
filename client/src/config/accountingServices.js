@@ -3,7 +3,7 @@
 //
 // Single source for the React page (pages/AccountingServices.jsx) AND the bot
 // HTML in api/render.js, so the two can never drift apart. Dependency-free
-// apart from the shared business WhatsApp line in itServices.js.
+// apart from the shared business WhatsApp line in businessContact.js (it does not import itServices.js).
 //
 // Wording rules (owner + reviewer decision, 2026-12-18):
 //  - We are NOT a CA firm. Never claim CA services, certification, statutory
@@ -11,12 +11,12 @@
 //  - No published prices: pricing is "Custom Quote".
 //  - No testimonials, client counts or other unverifiable stats.
 //  - The public form must not collect financial documents.
-import { buildItWhatsAppUrl } from "./itServices.js";
+import { buildBusinessWhatsAppUrl } from "./businessContact.js";
 
-// Same business WhatsApp line as IT Services (defined once, in itServices.js).
+// Same business WhatsApp line as IT Services (defined once, in businessContact.js).
 export const AC_WHATSAPP_MESSAGE =
   "Hello Mittal Collections, I am interested in your Accounting & Bookkeeping Services. Please share more details.";
-export const buildAcWhatsAppUrl = () => buildItWhatsAppUrl(AC_WHATSAPP_MESSAGE);
+export const buildAcWhatsAppUrl = () => buildBusinessWhatsAppUrl(AC_WHATSAPP_MESSAGE);
 
 // Enquiries reuse the existing POST /api/contact; the subject marks them in
 // the admin inbox. No document upload, no bank or tax identifiers.

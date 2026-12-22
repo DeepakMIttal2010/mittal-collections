@@ -19,11 +19,11 @@ test("ITLayout mounts the IT tracker", () => {
   assert.match(layout, /<ItVisitTracker \/>/);
 });
 
-test("shop tracker: off on IT pages and CS, still on for Accounting and the shop", () => {
+test("shop tracker: off on IT, Accounting and CS pages (each has its own log), still on for the shop", () => {
   const line = lineWith(read("src/App.jsx"), "<VisitTracker />");
   assert.ok(line.includes("!isCsSite"), "CS exclusion is unchanged");
   assert.ok(line.includes("!isItServicesPage"), "IT pages are excluded from the shop PageVisit");
-  assert.ok(!line.includes("isAccountingServicesPage"), "Accounting tracking is untouched");
+  assert.ok(line.includes("!isAccountingServicesPage"), "Accounting pages stay excluded (own log, merged from main): this change must not undo that");
   assert.ok(!line.includes("isAdmin"), "admin handling is untouched");
   assert.match(read("src/App.jsx"), /const isItServicesPage = \/\^\\\/\(hi\\\/\)\?it-services\\\/\?\$\/\.test\(pathname\)/);
 });

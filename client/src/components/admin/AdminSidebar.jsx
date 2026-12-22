@@ -123,6 +123,7 @@ const NAV_GROUPS = [
       { to: "/admin/audit-log", icon: FaHistory, label: "Audit Log", fullAdminOnly: true },
       { to: "/admin/cs-visits", icon: FaGlobe, label: "CS Site Visits", fullAdminOnly: true },
       { to: "/admin/it-visits", icon: FaLaptopCode, label: "IT Site Visits", fullAdminOnly: true },
+      { to: "/admin/ac-visits", icon: FaCalculator, label: "Accounting Site Visits", fullAdminOnly: true },
     ],
   },
   {

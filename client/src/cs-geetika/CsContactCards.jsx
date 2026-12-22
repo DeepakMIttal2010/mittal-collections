@@ -49,11 +49,11 @@ const ITEMS = [
 ];
 
 // Plain contact details only: no enquiry form, booking or service pitch.
-// `tone="dark"` is for use on the navy band.
-function CsContactCards({ tone = "light" }) {
+// `tone="dark"` is for use on the navy band. `columns={1}` is a single-column list (homepage card).
+function CsContactCards({ tone = "light", columns = 2 }) {
   const dark = tone === "dark";
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
+    <ul className={`grid ${columns === 1 ? "grid-cols-1" : "gap-4 sm:grid-cols-2"}`}>
       {ITEMS.map(({ label, value, href, Icon, external }) => {
         const body = (
           <>
