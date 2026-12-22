@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 
 import "./acc-theme.css";
 import { useLanguage } from "../context/LanguageContext";
+import AcBackToTop from "./AcBackToTop";
 import { isHindiPath } from "../utils/hindiPath";
 
 // Self-contained shell for /accounting-services and /hi/accounting-services: no shop header,
@@ -83,6 +84,7 @@ function AccountingLayout() {
           </p>
         </div>
       </footer>
+      <AcBackToTop label={t("Back to top", "ऊपर जाएँ")} />
     </div>
   );
 }
