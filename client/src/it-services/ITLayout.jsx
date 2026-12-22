@@ -4,6 +4,7 @@ import "./it-theme.css";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
 import { IT_PRIVACY_POLICY_PATH } from "../config/itServices";
+import ItVisitTracker from "./ItVisitTracker";
 import ItBackToTop from "./ItBackToTop";
 
 // Self-contained shell for /it-services and /hi/it-services: no shop header,
@@ -52,6 +53,7 @@ function ITLayout() {
         </div>
       </header>
 
+      <ItVisitTracker />
       <main id="it-main" tabIndex={-1} className="flex-1 outline-none">
         <Outlet />
       </main>
