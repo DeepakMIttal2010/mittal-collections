@@ -5,13 +5,13 @@ import CsVisitTracker from "./CsVisitTracker";
 import { BASE_PATH, DISCLAIMER, PRACTICE_SERVICES_ENABLED, PROFILE } from "./content";
 
 // Self-contained shell: no shop header, cart, login, banners or WhatsApp.
-// Only two top-level links, so they stay inline on mobile (no hamburger needed).
+// Four top-level links; on phones they wrap to a second row (no menu button needed).
 function CsLayout() {
   const { email, phone } = PROFILE;
   return (
     <div className="cs-site min-h-screen flex flex-col">
       <header className="bg-[var(--cs-ivory)] border-b border-[#e6dfcf]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Link to={BASE_PATH} className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span
               aria-hidden="true"
@@ -26,8 +26,11 @@ function CsLayout() {
               <span className="block text-[11px] sm:text-xs text-[var(--cs-muted)] leading-tight">{PROFILE.designation}</span>
             </span>
           </Link>
-          <nav className="flex items-center gap-3 sm:gap-6 shrink-0" aria-label="Main">
-            <NavLink to={BASE_PATH} end className="cs-navlink">About</NavLink>
+          {/* Four links: on phones they wrap to a second row (no menu button, no JS state). */}
+          <nav className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-6" aria-label="Main">
+            <Link to={{ pathname: BASE_PATH, hash: "#about" }} className="cs-navlink">About</Link>
+            <NavLink to={`${BASE_PATH}/links`} className="cs-navlink">Useful Links</NavLink>
+            <NavLink to={`${BASE_PATH}/disclaimer`} className="cs-navlink">Disclaimer</NavLink>
             <NavLink to={`${BASE_PATH}/contact`} className="cs-navlink">Contact</NavLink>
             {PRACTICE_SERVICES_ENABLED && (
               <NavLink to={`${BASE_PATH}/services`} className="cs-navlink">Services</NavLink>

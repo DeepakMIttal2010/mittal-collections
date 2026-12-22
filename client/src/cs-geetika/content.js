@@ -45,15 +45,27 @@ export const PROFILE = {
     "This website is her individual professional profile.",
   ],
   // Owner-confirmed. Add experience/topics only when verified; never invent.
-  qualifications: [
-    { title: "Bachelor of Commerce (B.Com)", detail: "" },
-    { title: "Company Secretary", detail: "Associate Member, ICSI (ACS)" },
-  ],
+  // Membership is shown from `designation` (HOME_STRIP below), not as a separate "Company Secretary"
+  // qualification: that wording alone can read as a practising status.
+  qualifications: [{ title: "Bachelor of Commerce (B.Com)", detail: "" }],
   // Only what the existing verified copy already says (focus on company law and
   // corporate compliance). Not a list of services.
   interests: ["Company law", "Corporate compliance"],
   highlights: [],
 };
+
+// Homepage fact strip: three headed groups, four cells. Hand-mirrored in client/api/render.js (bot
+// body, same headings/items/order); scripts/cs-home-phase1.test.mjs checks text and order.
+export const HOME_STRIP = [
+  { group: "Qualifications", items: PROFILE.qualifications.map((q) => q.title) },
+  { group: "Professional membership", items: [PROFILE.designation] },
+  { group: "Areas of focus", items: PROFILE.interests },
+];
+
+// Homepage banner. Exact approved sentence from the Disclaimer page (legalContent.js, bullet 3);
+// a test fails if the two ever differ. Mirrored in client/api/render.js.
+export const ICSI_NOTICE =
+  "It is not an official website of ICSI and is not affiliated with, approved by or endorsed by ICSI.";
 
 // Homepage (About) SEO. Hand-mirrored in client/api/render.js (CS_GEETIKA_COPY) for
 // bots that do not run JavaScript; scripts/render-cs-geetika.test.mjs fails if

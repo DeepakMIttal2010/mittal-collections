@@ -1834,10 +1834,7 @@ const CS_GEETIKA_COPY = {
   email: "geetikacs.jindal@gmail.com",
   phone: "919971678662",
   phoneDisplay: "+91 99716 78662",
-  qualifications: [
-    { title: "Bachelor of Commerce (B.Com)", detail: "" },
-    { title: "Company Secretary", detail: "Associate Member, ICSI (ACS)" },
-  ],
+  qualifications: [{ title: "Bachelor of Commerce (B.Com)", detail: "" }],
   interests: ["Company law", "Corporate compliance"],
   about: [
     "Geetika Mittal is an Associate Member of the Institute of Company Secretaries of India (ICSI), with a professional focus on company law and corporate compliance.",
@@ -1938,6 +1935,8 @@ const CS_GEETIKA_COPY = {
   ],
   },
   ogImagePath: "/cs-geetika/og.png",
+  icsiNotice:
+    "It is not an official website of ICSI and is not affiliated with, approved by or endorsed by ICSI.",
   disclaimer:
     "This website is an individual professional profile. It is general information, not professional or legal advice, and does not offer or solicit professional practice services.",
 };
@@ -1977,9 +1976,22 @@ function buildCsGeetikaMeta(parts) {
       ${c.about.map((t) => `<p>${escapeHtml(t)}</p>`).join("\n      ")}
       <h2>Qualifications</h2>
       <ul>${c.qualifications.map((q) => `<li>${escapeHtml(q.title)}${q.detail ? ` - ${escapeHtml(q.detail)}` : ""}</li>`).join("")}</ul>
+      <h2>Professional membership</h2>
+      <ul><li>${escapeHtml(c.designation)}</li></ul>
       <h2>Areas of focus</h2>
       <ul>${c.interests.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+      <h2>Useful Links</h2>
+      <p>${escapeHtml(c.linksPage.seo.description)}</p>
+      <p><a href="${escapeHtml(`${SITE_URL}${c.basePath}/links`)}">Useful Links</a></p>
+      <h2>Contact</h2>
+      <p>${escapeHtml(c.contactNote)}</p>
+      <p>Email: <a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a></p>
+      <p>Phone: <a href="tel:+${escapeHtml(c.phone)}">${escapeHtml(c.phoneDisplay)}</a></p>
+      <p>WhatsApp: <a href="https://wa.me/${escapeHtml(c.phone)}">${escapeHtml(c.phoneDisplay)}</a></p>
       <p><a href="${escapeHtml(`${SITE_URL}${c.basePath}/contact`)}">Contact</a></p>
+      <h2>Disclaimer</h2>
+      <p>${escapeHtml(c.icsiNotice)}</p>
+      <p><a href="${escapeHtml(`${SITE_URL}${c.basePath}/disclaimer`)}">Read Disclaimer</a></p>
       <p>${escapeHtml(c.disclaimer)}</p>
     `;
   const contactBody = `

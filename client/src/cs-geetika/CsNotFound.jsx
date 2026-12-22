@@ -12,7 +12,7 @@ function CsNotFound() {
         <title>{`Page not found | ${PROFILE.name}`}</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <p className="cs-eyebrow text-[var(--cs-gold)]">404</p>
+      <p className="cs-eyebrow text-[var(--cs-gold-text)]">404</p>
       <h1 className="cs-serif mt-2 text-3xl sm:text-4xl font-semibold text-[var(--cs-navy)]">Page not found</h1>
       <span className="cs-rule mt-4 mx-auto" />
       <p className="mt-6 text-[var(--cs-muted)]">The page you are looking for does not exist on this website.</p>
