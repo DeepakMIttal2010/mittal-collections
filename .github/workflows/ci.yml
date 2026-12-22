@@ -3,7 +3,8 @@ name: CI
 # Runs on every push/PR against main: server/ unit tests (vitest,
 # self-contained via mongodb-memory-server — see
 # server/tests/setup.js), client lint + production build, and the
-# Playwright e2e suite against a real local MongoDB. None of the three
+# Playwright e2e suite against a real local MongoDB (one job per browser project, all in
+# parallel, each with its own MongoDB + API server). None of the three
 # jobs need repo secrets — the e2e suite's fixtures (e2e/tests/helpers.js)
 # bypass the OTP/Razorpay/Cloudinary/Google/WhatsApp integrations
 # entirely (writing test users directly to Mongo, placing COD-only
@@ -11,9 +12,16 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/parallel-e2e-pilot] # pilot branch is temporary (pilot comparison run only)
   pull_request:
     branches: [main]
+
+# A new commit on the same PR cancels that PR's obsolete in-progress run. Different PRs never share a
+# group. Pushes to main (and the pilot branch) get a group per commit SHA, so a main validation is never
+# cancelled or replaced by anything else.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-push-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   server-tests:
@@ -66,8 +74,16 @@ jobs:
         working-directory: client
         run: npm run build
 
-  e2e-tests:
+  e2e-browsers:
+    name: e2e (${{ matrix.project }})
     runs-on: ubuntu-latest
+    # One job per Playwright project. Each job is its own runner with its own mongo:7 service and its own
+    # API/client servers, so no two browsers ever share mutable test data. fail-fast is off so one
+    # browser failing never hides the result of the others.
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chrome, mobile-375, desktop-firefox]
     # Default is 6 hours -- a stuck apt mirror (2026-10-23: ~15 min in
     # "Install Playwright browsers" before any test ran) would otherwise
     # hold a PR's required check for that long.
@@ -162,25 +178,34 @@ jobs:
           done
           echo "Client did not come up in time:" && cat /tmp/client.log && exit 1
 
-      # Both projects (desktop + mobile-375) — safe now that
-      # DISABLE_AUTH_RATE_LIMIT is set above; without it, running both
-      # projects back to back doubles every file's login/register
-      # calls against the same server process and blows past the
-      # 20-req/15min auth rate limiter (confirmed 2026-09-01: this
-      # step failed with "Too many attempts" before that env var was
-      # added).
-      - name: Run e2e tests
+      # One Playwright project per job (see the matrix above). Same tests, same assertions, same retry
+      # setting (playwright.config.js is unchanged); DISABLE_AUTH_RATE_LIMIT is still set above.
+      - name: Run e2e tests (${{ matrix.project }})
         working-directory: e2e
-        run: npm run test:all
+        run: npx playwright test --project=${{ matrix.project }}
 
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: |
             e2e/playwright-report/
             e2e/test-results/
             /tmp/server.log
             /tmp/client.log
           retention-days: 7
+
+  # Keeps the check name "e2e-tests" that branch protection already knows: it reports success only if
+  # every browser job succeeded. `if: always()` makes it report a result even when a browser job failed
+  # or the run was superseded, so the required check never just goes missing.
+  e2e-tests:
+    name: e2e-tests
+    needs: e2e-browsers
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All browser jobs must pass
+        run: |
+          echo "e2e browser jobs result: ${{ needs.e2e-browsers.result }}"
+          test "${{ needs.e2e-browsers.result }}" = "success"
