@@ -121,6 +121,7 @@ const NAV_GROUPS = [
       // otherwise fall under the "/admin" dashboard permission.)
       { to: "/admin/audit-log", icon: FaHistory, label: "Audit Log", fullAdminOnly: true },
       { to: "/admin/cs-visits", icon: FaGlobe, label: "CS Site Visits", fullAdminOnly: true },
+      { to: "/admin/ac-visits", icon: FaCalculator, label: "Accounting Site Visits", fullAdminOnly: true },
     ],
   },
   {
