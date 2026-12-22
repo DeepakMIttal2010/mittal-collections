@@ -326,7 +326,8 @@ test("shop floating widgets are hidden on IT pages", () => {
     const line = app.split("\n").find((l) => l.includes(`<${w} />`));
     assert.ok(line && line.includes("!isItServicesPage"), `${w} must be hidden on IT pages`);
   }
-  assert.ok(app.split("\n").find((l) => l.includes("<VisitTracker />") && !l.includes("isItServicesPage")), "visit tracking stays on");
+  // IT Services has its own visit log (it-visit-tracker.test.mjs); the shop PageVisit tracker is off on IT pages.
+  assert.ok(app.split("\n").find((l) => l.includes("<VisitTracker />") && l.includes("!isItServicesPage")), "shop tracker is off on IT pages");
 });
 
 test("IT has its own standalone privacy policy: form note and footer both use it, never the shop policy", () => {

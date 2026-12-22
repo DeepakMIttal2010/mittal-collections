@@ -39,6 +39,7 @@ import {
   FaUserLock,
   FaHistory,
   FaGlobe,
+  FaLaptopCode,
   FaCalculator,
 } from "react-icons/fa";
 
@@ -121,6 +122,7 @@ const NAV_GROUPS = [
       // otherwise fall under the "/admin" dashboard permission.)
       { to: "/admin/audit-log", icon: FaHistory, label: "Audit Log", fullAdminOnly: true },
       { to: "/admin/cs-visits", icon: FaGlobe, label: "CS Site Visits", fullAdminOnly: true },
+      { to: "/admin/it-visits", icon: FaLaptopCode, label: "IT Site Visits", fullAdminOnly: true },
     ],
   },
   {
