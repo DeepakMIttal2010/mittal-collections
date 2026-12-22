@@ -4,6 +4,7 @@ import "./it-theme.css";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
 import { IT_PRIVACY_POLICY_PATH } from "../config/itServices";
+import ItBackToTop from "./ItBackToTop";
 
 // Self-contained shell for /it-services and /hi/it-services: no shop header,
 // promo bars, footer, cart, login or floating widgets (same idea as the CS
@@ -77,6 +78,7 @@ function ITLayout() {
           </p>
         </div>
       </footer>
+      <ItBackToTop label={t("Back to top", "ऊपर जाएँ")} />
     </div>
   );
 }
