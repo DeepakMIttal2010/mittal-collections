@@ -1,0 +1,33 @@
+name: Summary job negative test (throwaway)
+
+# THROWAWAY: proves that the "e2e-tests" summary job in ci.yml reports FAILURE when one of the
+# matrix jobs fails, and success when all pass. Same structure and the same summary-job code as
+# ci.yml, but the "browser" jobs only echo. Runs only on this throwaway branch; delete after use.
+on:
+  push:
+    branches: [ci/summary-negative-test]
+
+jobs:
+  e2e-browsers:
+    name: e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chrome, mobile-375, desktop-firefox]
+    steps:
+      - name: Pretend to run e2e tests (${{ matrix.project }})
+        run: |
+          echo "project: ${{ matrix.project }}"
+          if [ "${{ matrix.project }}" = "mobile-375" ]; then echo "simulated failure"; exit 1; fi
+
+  e2e-tests:
+    name: e2e-tests
+    needs: e2e-browsers
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All browser jobs must pass
+        run: |
+          echo "e2e browser jobs result: ${{ needs.e2e-browsers.result }}"
+          test "${{ needs.e2e-browsers.result }}" = "success"
