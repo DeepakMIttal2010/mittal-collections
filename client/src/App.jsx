@@ -50,7 +50,8 @@ function App() {
       </ErrorBoundary>
       {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
-      {!isCsSite && <VisitTracker />}
+      {/* Accounting Services has its own visit log (/api/ac-visits); keep it out of the shop PageVisit, like the CS site. */}
+      {!isAccountingServicesPage && !isCsSite && <VisitTracker />}
       {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <WhatsAppButton />}
       {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <CompareBar />}
     </>

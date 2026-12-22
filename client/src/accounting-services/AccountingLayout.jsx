@@ -4,6 +4,7 @@ import "./acc-theme.css";
 import { useLanguage } from "../context/LanguageContext";
 import AcBackToTop from "./AcBackToTop";
 import { isHindiPath } from "../utils/hindiPath";
+import AcVisitTracker from "./AcVisitTracker";
 
 // Self-contained shell for /accounting-services and /hi/accounting-services: no shop header,
 // promo bars, footer, cart, login or floating widgets (same idea as the IT Services site and the
@@ -57,6 +58,7 @@ function AccountingLayout() {
         </div>
       </header>
 
+      <AcVisitTracker />
       <main id="acc-main" tabIndex={-1} className="flex-1 outline-none">
         <Outlet />
       </main>

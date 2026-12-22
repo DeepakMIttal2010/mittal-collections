@@ -157,7 +157,8 @@ test("shop floating widgets are hidden on both accounting URLs and still on IT o
     const line = lines.find((l) => l.includes(`<${w} />`));
     assert.ok(line && line.includes("!isItServicesPage") && line.includes("!isAccountingServicesPage"), `${w} hidden on IT and accounting pages`);
   }
-  assert.ok(lines.find((l) => l.includes("<VisitTracker />") && !l.includes("isAccountingServicesPage")), "visit tracking stays on");
+  // Accounting has its own visit log (ac-visit-tracker.test.mjs); the shop PageVisit tracker is off on its pages.
+  assert.ok(lines.find((l) => l.includes("<VisitTracker />") && l.includes("!isAccountingServicesPage")), "shop tracker is off on Accounting pages");
 });
 
 test("business hub and footer link to the new page; footer still has one /business link", () => {
