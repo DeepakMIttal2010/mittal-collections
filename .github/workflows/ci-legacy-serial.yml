@@ -12,10 +12,8 @@ name: CI (legacy serial e2e)
 
 on:
   # Manual only: the previous serial-e2e workflow, kept for rollback and for old-vs-new timing
-  # comparisons. The push trigger on the pilot branch is temporary (pilot comparison run only).
+  # comparisons. Never triggered by pushes or PRs.
   workflow_dispatch: {}
-  push:
-    branches: [ci/parallel-e2e-pilot]
 
 jobs:
   server-tests:

@@ -12,13 +12,13 @@ name: CI
 
 on:
   push:
-    branches: [main, ci/parallel-e2e-pilot] # pilot branch is temporary (pilot comparison run only)
+    branches: [main]
   pull_request:
     branches: [main]
 
 # A new commit on the same PR cancels that PR's obsolete in-progress run. Different PRs never share a
-# group. Pushes to main (and the pilot branch) get a group per commit SHA, so a main validation is never
-# cancelled or replaced by anything else.
+# group. Pushes to main get a group per commit SHA, so a main validation is never cancelled or
+# replaced by anything else.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-push-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
