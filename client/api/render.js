@@ -19,8 +19,7 @@
 // cannot drift apart.
 import {
   IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS,
-  IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl,
-} from "../src/config/itServices.js";
+  IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl, IT_ABOUT, IT_TRUST, IT_TECH, IT_TECH_INTRO, IT_OTHER_INTRO, IT_OTHER_SERVICES, IT_MORE_SERVICES, IT_CTA} from "../src/config/itServices.js";
 // Accounting Services copy: same idea, one shared config for page and bots.
 import {
   AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
@@ -1129,9 +1128,22 @@ const buildItServicesBodyHtml = (isHindi, breadcrumbItems) => {
     <p>${escapeHtml(IT_HERO.eyebrow)}</p>
     <h1>${escapeHtml(IT_HERO.h1[i])}</h1>
     <p>${escapeHtml(IT_HERO.sub[i])}</p>
+    ${li(IT_TRUST.map((x) => x[i]))}
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.about[i])}</h2>
+      <p>${escapeHtml(IT_ABOUT.lead[i])}</p>
+      <p>${escapeHtml(IT_ABOUT.body[i])}</p>
+    </section>
     <section>
       <h2>${escapeHtml(IT_HEADINGS.services[i])}</h2>
       ${IT_SERVICES.map((s) => `<article><h3>${escapeHtml(s.title[i])}</h3>${li(s.points.map((p) => p[i]))}</article>`).join("")}
+      <h3>${escapeHtml(IT_HEADINGS.more[i])}</h3>
+      ${IT_MORE_SERVICES.map((m) => `<h4>${escapeHtml(m.title[i])}</h4><p>${escapeHtml(m.desc[i])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.tech[i])}</h2>
+      <p>${escapeHtml(IT_TECH_INTRO[i])}</p>
+      ${IT_TECH.map((g) => `<h3>${escapeHtml(g.title[i])}</h3>${li(g.items)}`).join("")}
     </section>
     <section>
       <h2>${escapeHtml(IT_HEADINGS.why[i])}</h2>
@@ -1146,8 +1158,17 @@ const buildItServicesBodyHtml = (isHindi, breadcrumbItems) => {
       ${IT_PROJECTS.map((p) => `<h3>${escapeHtml(p[i])}</h3><p>${escapeHtml(p[i + 2])}</p>${p[4] ? `<a href="${escapeHtml(p[4])}">${escapeHtml(p[i])}</a>` : ""}`).join("")}
     </section>
     <section>
+      <h2>${escapeHtml(IT_HEADINGS.others[i])}</h2>
+      <p>${escapeHtml(IT_OTHER_INTRO[i])}</p>
+      ${IT_OTHER_SERVICES.map((o) => (o.current ? `<h3>${escapeHtml(o.title[i])}</h3>` : `<h3><a href="${escapeHtml(o.url || SITE_URL + o.path[i])}">${escapeHtml(o.title[i])}</a></h3>`) + `<p>${escapeHtml(o.desc[i])}</p>`).join("")}
+    </section>
+    <section>
       <h2>${escapeHtml(IT_HEADINGS.faq[i])}</h2>
       ${IT_FAQS.map((f) => `<h3>${escapeHtml(f[i])}</h3><p>${escapeHtml(f[i + 2])}</p>`).join("")}
+    </section>
+    <section>
+      <h2>${escapeHtml(IT_HEADINGS.cta[i])}</h2>
+      <p>${escapeHtml(IT_CTA.text[i])}</p>
     </section>
     <section>
       <h2>${escapeHtml(IT_HEADINGS.quote[i])}</h2>
