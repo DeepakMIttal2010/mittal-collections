@@ -6,7 +6,8 @@
   --cs-navy-2: #1a3668;
   --cs-ivory: #faf7f0;
   --cs-ivory-2: #f1ebdd;
-  --cs-gold: #b08d57; /* decorative / large text only (low contrast on ivory) */
+  --cs-gold: #b08d57; /* decorative only: rules, rings, borders. Never text (2.9:1 on ivory) */
+  --cs-gold-text: #7a5c26; /* labels / eyebrow text on ivory (5.8:1) */
   --cs-gold-soft: #dcc391; /* text and lines on navy */
   --cs-ink: #1f2937;
   --cs-muted: #475569;
@@ -34,20 +35,21 @@
   background: var(--cs-gold);
 }
 
-/* Hero backdrop: layered gradient with soft geometric shapes (no images). */
+/* Hero backdrop: light ivory with a soft gold wash and two thin gold rings (no images). */
 .cs-site .cs-hero {
   position: relative;
   overflow: hidden;
-  color: #fff;
+  color: var(--cs-navy);
+  border-bottom: 1px solid #e6dfcf;
   background:
-    radial-gradient(60rem 30rem at 85% -10%, rgba(220, 195, 145, 0.16), transparent 60%),
-    linear-gradient(135deg, var(--cs-navy) 0%, var(--cs-navy-2) 100%);
+    radial-gradient(50rem 26rem at 88% -10%, rgba(176, 141, 87, 0.16), transparent 60%),
+    linear-gradient(180deg, var(--cs-ivory) 0%, var(--cs-ivory-2) 100%);
 }
 .cs-site .cs-hero::before,
 .cs-site .cs-hero::after {
   content: "";
   position: absolute;
-  border: 1px solid rgba(220, 195, 145, 0.22);
+  border: 1px solid rgba(176, 141, 87, 0.28);
   border-radius: 9999px;
   pointer-events: none;
 }
@@ -95,6 +97,40 @@
   box-shadow: 0 14px 28px -14px rgba(15, 35, 71, 0.35);
 }
 
+.cs-site .cs-card-static:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Contact rows inside a static card (homepage): flat, hairline-separated rows instead of nested cards. */
+.cs-site .cs-card-static .cs-card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #e6dfcf;
+  border-radius: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.cs-site .cs-card-static .cs-card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.cs-site .cs-textlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--cs-navy);
+  text-decoration: underline;
+  text-decoration-color: var(--cs-gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.cs-site .cs-textlink:hover {
+  color: var(--cs-navy-2);
+}
+
 .cs-site .cs-btn {
   display: inline-flex;
   align-items: center;
@@ -111,6 +147,14 @@
 }
 .cs-site .cs-btn-gold:hover {
   background: #e8d3a6;
+  transform: translateY(-1px);
+}
+.cs-site .cs-btn-navy {
+  background: var(--cs-navy);
+  color: #fff;
+}
+.cs-site .cs-btn-navy:hover {
+  background: var(--cs-navy-2);
   transform: translateY(-1px);
 }
 .cs-site .cs-btn-ghost {

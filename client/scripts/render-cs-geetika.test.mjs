@@ -62,6 +62,7 @@ test("hand-kept copy matches the client content module", () => {
   assert.equal(C.contactNote, content.CONTACT_NOTE);
   assert.equal(C.ogImagePath, content.OG_IMAGE_PATH);
   assert.equal(C.disclaimer, content.DISCLAIMER);
+  assert.equal(C.icsiNotice, content.ICSI_NOTICE);
   assert.ok(fs.existsSync(new URL(`../public${content.OG_IMAGE_PATH}`, import.meta.url)), "og image file exists");
 });
 
@@ -120,7 +121,8 @@ test("trailing slash from the rewrite still resolves", async () => {
 test("About bot body carries qualifications and a contact link", async () => {
   const h = (await call("/cs-geetika-mittal")).body;
   assert.match(h, /<li>Bachelor of Commerce \(B\.Com\)<\/li>/);
-  assert.match(h, /<li>Company Secretary - Associate Member, ICSI \(ACS\)<\/li>/);
+  assert.match(h, /<h2>Professional membership<\/h2>\s*<ul><li>Associate Member, ICSI \(ACS\)<\/li><\/ul>/);
+  assert.ok(!/\bCompany Secretary\b/.test(h), "no standalone Company Secretary (the institution name stays)");
   assert.match(h, /<li>Company law<\/li>/);
   assert.match(h, /<li>Corporate compliance<\/li>/);
   assert.ok(h.includes(`href="${SITE}/cs-geetika-mittal/contact"`));
