@@ -18,36 +18,42 @@ function AccountingLayout() {
   return (
     <div className="acc-site min-h-screen flex flex-col">
       <a href="#acc-main" className="acc-skip">{t("Skip to content", "मुख्य सामग्री पर जाएँ")}</a>
-      <header className="sticky top-0 z-40 bg-[var(--acc-navy)] border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3">
-          <Link to={home} className="flex items-center gap-2 sm:gap-3 shrink-0" aria-label="Mittal Collections Accounting Services">
-            <span
-              aria-hidden="true"
-              className="acc-mark grid place-items-center shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-sm font-bold max-[349px]:hidden"
-            >
-              MC
-            </span>
-            <span className="leading-tight">
-              <span className="block whitespace-nowrap text-sm sm:text-base font-semibold text-white">Mittal Collections</span>
-              <span className="block whitespace-nowrap text-[11px] sm:text-xs text-[var(--acc-teal-light)]">Accounting Services</span>
-            </span>
-          </Link>
+      {/* Two-tier header. Row 1 (white) carries the Mittal Collections wordmark exactly as the shop header
+          writes it, plus this service's own tagline. Row 2 (navy) names the service and holds ITS OWN
+          navigation. No shop navigation, cart, search or promo bars. The wordmark markup is deliberately
+          written here and not shared with the shop or IT Services, so each module stays independent. */}
+      <header className="sticky top-0 z-40">
+        <div className="bg-white border-b border-slate-100">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <Link to={home} className="shrink-0" aria-label="Mittal Collections Accounting Services">
+              <span className="block text-base sm:text-2xl font-bold sm:tracking-wide text-slate-800 whitespace-nowrap">
+                MITTAL <span className="text-amber-700">COLLECTIONS</span>
+              </span>
+              <span className="hidden sm:block text-xs italic text-amber-800 tracking-wide whitespace-nowrap -mt-0.5">
+                {t("Clarity in Accounts. Confidence in Business.", "खातों में स्पष्टता। बिज़नेस में भरोसा।")}
+              </span>
+            </Link>
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Main">
-            <a href="#ac-services-h" className="acc-navlink">{t("Services", "सेवाएँ")}</a>
-            <a href="#ac-process-h" className="acc-navlink">{t("How It Works", "यह कैसे काम करता है")}</a>
-            <a href="#ac-faq-h" className="acc-navlink">{t("FAQ", "सवाल-जवाब")}</a>
-          </nav>
-
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <div className="acc-lang flex rounded-md border border-white/20 overflow-hidden text-xs font-semibold" role="group" aria-label="Language">
-              <button type="button" className="px-2 sm:px-2.5 py-1.5" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
-              <button type="button" className="px-2 sm:px-2.5 py-1.5" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}>हिं</button>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div className="acc-lang flex rounded-md border border-slate-300 overflow-hidden text-xs font-semibold" role="group" aria-label="Language">
+                <button type="button" className="px-2.5 py-1.5" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
+                <button type="button" className="px-2.5 py-1.5" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}>हिं</button>
+              </div>
+              <a href="#enquiry" className="acc-cta-btn hidden sm:inline-block rounded-lg px-4 py-2 text-sm whitespace-nowrap">
+                {t("Send Enquiry", "पूछताछ भेजें")}
+              </a>
             </div>
-            <a href="#enquiry" className="acc-cta-btn inline-block rounded-lg px-2.5 sm:px-4 py-2 text-xs sm:text-sm whitespace-nowrap">
-              {t("Send Enquiry", "पूछताछ भेजें")}
-            </a>
           </div>
+        </div>
+
+        <div className="bg-[var(--acc-navy)]">
+          <nav className="acc-nav max-w-6xl mx-auto px-3 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto whitespace-nowrap" aria-label="Main">
+            <Link to={home} className="acc-service-label shrink-0">{t("Accounting Services", "अकाउंटिंग सर्विसेज़")}</Link>
+            <span className="acc-nav-sep shrink-0" aria-hidden="true" />
+            <a href="#ac-services-h" className="acc-navlink shrink-0">{t("Services", "सेवाएँ")}</a>
+            <a href="#ac-process-h" className="acc-navlink shrink-0">{t("How It Works", "यह कैसे काम करता है")}</a>
+            <a href="#ac-faq-h" className="acc-navlink shrink-0">{t("FAQ", "सवाल-जवाब")}</a>
+          </nav>
         </div>
       </header>
 
