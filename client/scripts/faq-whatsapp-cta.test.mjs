@@ -48,7 +48,7 @@ test("Accounting: documents and engagement-model answers are neutral", () => {
 
 test("FAQ lists have unique questions and the expected size", () => {
   for (const list of [it.IT_FAQS, ac.AC_FAQS]) assert.equal(new Set(list.map((f) => f[0])).size, list.length);
-  assert.equal(it.IT_FAQS.length, 9);
+  assert.equal(it.IT_FAQS.length, 10); // 9 + "Which technologies do you work with?" (IT redesign)
   assert.equal(ac.AC_FAQS.length, 8);
 });
 
