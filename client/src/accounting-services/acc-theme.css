@@ -19,14 +19,42 @@
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Devanagari", sans-serif;
 }
 
-.acc-site .acc-mark {
-  background: var(--acc-teal-dark);
-  color: var(--acc-white);
+/* Navy navigation row: the service name plus this service's own links. It may scroll sideways on
+   small screens; only this bar scrolls, never the page. */
+.acc-site .acc-nav {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.acc-site .acc-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.acc-site .acc-service-label {
+  color: var(--acc-teal-light);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.7rem 0;
+}
+
+.acc-site .acc-nav-sep {
+  align-self: center;
+  width: 1px;
+  height: 1.1rem;
+  background: rgba(255, 255, 255, 0.25);
 }
 
 .acc-site .acc-navlink {
   color: #E2E8F0;
   font-size: 0.9rem;
+  padding: 0.7rem 0;
+}
+
+.acc-site .acc-nav a:focus-visible {
+  outline-color: var(--acc-teal-light);
+  outline-offset: -2px;
 }
 
 .acc-site .acc-navlink:hover {
@@ -43,8 +71,9 @@
   filter: brightness(0.9);
 }
 
+/* Language toggle sits on the white brand row, so its idle text is dark slate (10:1). */
 .acc-site .acc-lang button {
-  color: #E2E8F0;
+  color: #334155;
 }
 
 .acc-site .acc-lang button[aria-pressed="true"] {
