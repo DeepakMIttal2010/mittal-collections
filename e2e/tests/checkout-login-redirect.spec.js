@@ -341,7 +341,7 @@ test("CL-E19 after the mobile number is saved, opening /login later goes straigh
   await googleSignIn(page);
   await saveMobile(page);
   await expectPath(page, "/checkout");
-  await page.goto("/login?redirect=/my-orders");
+  await page.goto("/login?redirect=/my-orders", { waitUntil: "commit" });
   await expectPath(page, "/my-orders");
   await expect(mobileModal(page)).toHaveCount(0);
 });
