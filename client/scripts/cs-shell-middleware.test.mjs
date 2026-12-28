@@ -13,6 +13,23 @@ import { buildCsShell } from "./build-cs-html.mjs";
 import { BASE_PATH, CS_KNOWN_PATHS, PRACTICE_SERVICES_ENABLED } from "../src/cs-geetika/content.js";
 import renderHandler, { shellPathFor } from "../api/render.js";
 
+test("a percent-encoded CS URL is a CS URL (React Router decodes it, so it would show the CS page in the shop's shell)", () => {
+  for (const p of ["/cs-geetika%2Dmittal", "/%63s-geetika-mittal/contact", "/CS-Geetika%2dMittal"]) assert.equal(isCsPath(p), true, p);
+  for (const p of ["/cs-geetika%2Dmittalx", "/product/100%", "/%E0%A4%A", "/category/%62edsheets"]) assert.equal(isCsPath(p), false, p);
+});
+
+test("percent-encoded CS URLs get the CS shell in browsers, unknown ones a 404", async () => {
+  const get = (p) => handleRequest(new Request(`https://www.mittalcollections.com${p}`, { headers: { "user-agent": "Mozilla/5.0 Chrome/140" } }), true);
+  assert.equal(new URL((await get("/cs-geetika%2Dmittal/contact")).headers.get("x-middleware-rewrite")).pathname, CS_SHELL_PATH);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("<html></html>", { status: 200 });
+  try {
+    assert.equal((await get("/cs-geetika%2Dmittal/nope")).status, 404);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const HOST = "https://www.mittalcollections.com";
 const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/129.0 Safari/537.36";

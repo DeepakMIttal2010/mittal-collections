@@ -3286,7 +3286,11 @@ export { CURTAIN_PAGE_EN, GHAZIABAD_COPY_EN, GHAZIABAD_WALK_IN_OPEN, buildGhazia
 // copy of the flag; scripts/cs-shell-middleware.test.mjs fails if they differ.
 const CS_SHELL_ENABLED = true;
 const CS_SHELL_PATH = "/cs-geetika.html";
-const isCsPath = (p) => p === "/cs-geetika-mittal" || p.startsWith("/cs-geetika-mittal/");
+// Any letter case: a mistyped-case CS URL is still a 404 here, but on the CS shell (no shop branding or Meta Pixel).
+const isCsPath = (path) => {
+  const p = path.toLowerCase();
+  return p === "/cs-geetika-mittal" || p.startsWith("/cs-geetika-mittal/");
+};
 // Exported for tests: which shell file the handler fetches for a path.
 export const shellPathFor = (p, enabled = CS_SHELL_ENABLED) => (enabled && isCsPath(p) ? CS_SHELL_PATH : "/index.html");
 
