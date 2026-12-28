@@ -1,5 +1,6 @@
 import ContactMessage from "../models/ContactMessage.js";
 import { isValidRequestId } from "../utils/businessEnquiryConfig.js";
+import { sendItEnquiryConfirmation } from "../utils/itEnquiryConfirmation.js";
 import { IT_ENQUIRY_SUBJECT, sendItEnquiryNotification } from "../utils/itEnquiryNotification.js";
 import { AC_ENQUIRY_SUBJECT, sendAcEnquiryNotification } from "../utils/acEnquiryNotification.js";
 import { sendAcEnquiryConfirmation } from "../utils/acEnquiryConfirmation.js";
@@ -83,6 +84,16 @@ export const submitMessage = async (req, res) => {
         console.info("IT enquiry notification sent", { enquiryId: String(saved._id) });
       } catch (error) {
         console.error("IT enquiry notification failed", {
+          enquiryId: String(saved._id),
+          reason: String(error?.name || "Error").slice(0, 60),
+        });
+      }
+      // Separate try: the customer's confirmation does not depend on the business alert.
+      try {
+        const sent = await sendItEnquiryConfirmation(saved);
+        console.info(`IT enquiry confirmation ${sent ? "sent" : "skipped"}`, { enquiryId: String(saved._id) });
+      } catch (error) {
+        console.error("IT enquiry confirmation failed", {
           enquiryId: String(saved._id),
           reason: String(error?.name || "Error").slice(0, 60),
         });

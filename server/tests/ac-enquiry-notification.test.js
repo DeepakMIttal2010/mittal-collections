@@ -109,6 +109,8 @@ describe("Accounting enquiry notification email", () => {
     expect(arg.meta.type).toBe("admin_it_enquiry");
     expect(arg.bcc).toEqual(["it-bcc@example.test"]);
     expect(arg.subject).toBe("New IT Services Enquiry – SEO");
+    await settle();
+    sendEmail.mock.calls.splice(1); // the IT customer confirmation has its own test file
 
     const res = await post(acBody({ subject: "Order query", message: "Where is my order?" }));
     expect(res.status).toBe(201);
