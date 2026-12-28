@@ -91,6 +91,17 @@ function ITLayout() {
     window.history.replaceState(window.history.state, "", `#${id}`);
   };
 
+  // Wordmark and service label: already on the IT page, a plain link to the same URL would not scroll,
+  // so go to the top and drop the #section. From the policy page the link navigates normally.
+  const goTop = (e) => {
+    setOpenPath(null);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || pathname.replace(/\/+$/, "") !== home) return;
+    e.preventDefault();
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  };
+
   return (
     <div className="it-site min-h-screen flex flex-col">
       <a href="#it-main" className="it-skip">{t("Skip to content", "मुख्य सामग्री पर जाएँ")}</a>
@@ -100,7 +111,7 @@ function ITLayout() {
       <header ref={headerRef} className="sticky top-0 z-40">
         <div className="bg-white border-b border-slate-100">
           <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
-            <Link to={home} className="shrink-0" aria-label="Mittal Collections IT Services">
+            <Link to={home} onClick={goTop} className="shrink-0" aria-label="Mittal Collections IT Services">
               <span className="block text-base sm:text-2xl font-bold sm:tracking-wide text-slate-800 whitespace-nowrap">
                 MITTAL <span className="text-amber-700">COLLECTIONS</span>
               </span>
@@ -123,7 +134,7 @@ function ITLayout() {
 
         <div className="bg-[var(--it-navy)]">
           <div className="max-w-6xl mx-auto px-3 sm:px-6 flex items-center gap-3 lg:gap-7">
-            <Link to={home} className="it-service-label shrink-0">{t("IT Services", "आईटी सर्विसेज़")}</Link>
+            <Link to={home} onClick={goTop} className="it-service-label shrink-0">{t("IT Services", "आईटी सर्विसेज़")}</Link>
             <span className="it-nav-sep hidden lg:block shrink-0" aria-hidden="true" />
             <nav className="hidden lg:flex items-center gap-7" aria-label="Main">
               {NAV_ITEMS.map((item) => (
