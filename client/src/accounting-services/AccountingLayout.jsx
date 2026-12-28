@@ -1,20 +1,51 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import "./acc-theme.css";
 import { useLanguage } from "../context/LanguageContext";
 import AcBackToTop from "./AcBackToTop";
-import { isHindiPath } from "../utils/hindiPath";
+import { AC_PRIVACY_PATH } from "../config/acPaths";
+import { useHindiLinks } from "../utils/hindiPath";
 import AcVisitTracker from "./AcVisitTracker";
 
-// Self-contained shell for /accounting-services and /hi/accounting-services: no shop header,
+const HASH_WAIT_MS = 5000;
+
+// Self-contained shell for /accounting-services, /hi/accounting-services and the privacy page: no shop header,
 // promo bars, footer, cart, login or floating widgets (same idea as the IT Services site and the
 // CS Geetika site). The language toggle only sets the language; AccountingServices.jsx moves to
 // the other URL, as on the other bilingual pages.
 function AccountingLayout() {
   const { t, language, setLanguage } = useLanguage();
-  const { pathname } = useLocation();
-  const isHindi = isHindiPath(pathname);
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
+  // The URL decides on the two bilingual pages; the chosen language does on the privacy page (one URL for both).
+  const isHindi = useHindiLinks();
   const home = isHindi ? "/hi/accounting-services" : "/accounting-services";
+
+  // The sections are on the service page. There these are plain #anchors; from the privacy page they
+  // lead back to the service page, without a full reload.
+  const onPrivacyPage = pathname.replace(/\/$/, "") === AC_PRIVACY_PATH;
+  const section = (id) => (onPrivacyPage ? `${home}#${id}` : `#${id}`);
+  const goToSection = (e) => {
+    if (!onPrivacyPage || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    navigate(e.currentTarget.getAttribute("href"));
+  };
+
+  // Arriving with a #section: the page chunk may still be loading, so wait for the section to exist.
+  useEffect(() => {
+    const id = hash.slice(1);
+    if (!id) return undefined;
+    const giveUpAt = Date.now() + HASH_WAIT_MS;
+    let raf = requestAnimationFrame(function look() {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView();
+      else if (Date.now() < giveUpAt) raf = requestAnimationFrame(look);
+    });
+    return () => cancelAnimationFrame(raf);
+    // Path changes only: same-page #anchors are handled by the browser.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   return (
     <div className="acc-site min-h-screen flex flex-col">
@@ -40,7 +71,7 @@ function AccountingLayout() {
                 <button type="button" className="px-2.5 py-1.5" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
                 <button type="button" className="px-2.5 py-1.5" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}>हिं</button>
               </div>
-              <a href="#enquiry" className="acc-cta-btn hidden sm:inline-block rounded-lg px-4 py-2 text-sm whitespace-nowrap">
+              <a href={section("enquiry")} onClick={goToSection} className="acc-cta-btn hidden sm:inline-block rounded-lg px-4 py-2 text-sm whitespace-nowrap">
                 {t("Send Enquiry", "पूछताछ भेजें")}
               </a>
             </div>
@@ -51,9 +82,9 @@ function AccountingLayout() {
           <nav className="acc-nav max-w-6xl mx-auto px-3 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto whitespace-nowrap" aria-label="Main">
             <Link to={home} className="acc-service-label shrink-0">{t("Accounting Services", "अकाउंटिंग सर्विसेज़")}</Link>
             <span className="acc-nav-sep shrink-0" aria-hidden="true" />
-            <a href="#ac-services-h" className="acc-navlink shrink-0">{t("Services", "सेवाएँ")}</a>
-            <a href="#ac-process-h" className="acc-navlink shrink-0">{t("How It Works", "यह कैसे काम करता है")}</a>
-            <a href="#ac-faq-h" className="acc-navlink shrink-0">{t("FAQ", "सवाल-जवाब")}</a>
+            <a href={section("ac-services-h")} onClick={goToSection} className="acc-navlink shrink-0">{t("Services", "सेवाएँ")}</a>
+            <a href={section("ac-process-h")} onClick={goToSection} className="acc-navlink shrink-0">{t("How It Works", "यह कैसे काम करता है")}</a>
+            <a href={section("ac-faq-h")} onClick={goToSection} className="acc-navlink shrink-0">{t("FAQ", "सवाल-जवाब")}</a>
           </nav>
         </div>
       </header>
@@ -71,7 +102,7 @@ function AccountingLayout() {
           <p>{t("Accounting & Bookkeeping for Small Businesses", "छोटे बिज़नेस के लिए अकाउंटिंग और बुककीपिंग")}</p>
           <p>{t("Bookkeeping and accounting support. Not a CA firm.", "बुककीपिंग और अकाउंटिंग सपोर्ट। CA फ़र्म नहीं।")}</p>
           <p className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link to="/policies/privacy-policy" className="underline underline-offset-2">
+            <Link to={AC_PRIVACY_PATH} className="underline underline-offset-2">
               {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
             </Link>
             <Link to={isHindi ? "/hi" : "/"} className="underline underline-offset-2">

@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+import { AC_PRIVACY_PATH, SITE_PRIVACY_POLICY_PATH } from "../src/config/acPaths.js";
+
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const LAYOUT = "src/accounting-services/AccountingLayout.jsx";
 const THEME = "src/accounting-services/acc-theme.css";
@@ -42,7 +44,7 @@ test("theme is scoped under .acc-site, uses the approved palette, and is importe
   for (const hex of ["#10243A", "#0D9488", "#F4F7FA", "#FFFFFF"]) assert.ok(css.toUpperCase().includes(hex), hex);
   const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean);
   assert.ok(selectors.length > 5);
-  for (const sel of selectors) for (const part of sel.split(",")) assert.ok(part.trim().startsWith(".acc-site"), `selector not scoped: ${part.trim()}`);
+  for (const sel of selectors) for (const part of sel.split(",")) assert.ok(/^(\.acc-site|(html|body):has\(\.acc-site\)$)/.test(part.trim()), `selector not scoped: ${part.trim()}`);
   assert.ok(read(LAYOUT).includes("acc-theme.css"));
   for (const f of ["src/App.jsx", "src/main.jsx", "src/index.css", "src/layouts/MainLayout.jsx", "src/it-services/ITLayout.jsx", "src/it-services/index.jsx"]) {
     assert.ok(!read(f).includes("acc-theme"), `${f} must not import the accounting theme`);
@@ -53,9 +55,9 @@ test("theme is scoped under .acc-site, uses the approved palette, and is importe
 test("header: brand, three anchors, EN/HI toggle, consultation CTA; footer: privacy, store link, not-a-CA-firm line (EN + HI)", () => {
   const layout = read(LAYOUT);
   assert.ok(layout.includes("Mittal Collections") && layout.includes("Accounting Services"));
-  for (const anchor of ["#ac-services-h", "#ac-process-h", "#ac-faq-h", "#enquiry"]) assert.ok(layout.includes(anchor), anchor);
+  for (const anchor of ["ac-services-h", "ac-process-h", "ac-faq-h", "enquiry"]) assert.ok(layout.includes(`href={section("${anchor}")}`), anchor);
   assert.ok(layout.includes("setLanguage"), "EN/hi toggle");
-  assert.ok(layout.includes("/policies/privacy-policy"));
+  assert.ok(layout.includes("<Link to={AC_PRIVACY_PATH} "));
   assert.match(layout, /to=\{isHindi \? "\/hi" : "\/"\}/);
   assert.match(layout, /Not a CA firm/);
   assert.match(layout, /CA फ़र्म नहीं/);
@@ -69,7 +71,7 @@ test("header button is a plain enquiry link: no 'free consultation' commitment a
   const header = layout.slice(layout.indexOf("<header"), layout.indexOf("</header>"));
   assert.ok(!/free/i.test(header) && !/फ्री/.test(header), "header has no 'free'");
   assert.ok(!/free consultation|फ्री कंसल्टेशन/i.test(layout), "no free-consultation wording in the layout at all");
-  const cta = header.split("\n").find((l) => l.includes('href="#enquiry"'));
+  const cta = header.split("\n").find((l) => l.includes('href={section("enquiry")}'));
   assert.ok(cta && cta.includes("acc-cta-btn"), "still the #enquiry anchor with the CTA class");
 });
 
@@ -93,7 +95,7 @@ test("header is two-tier: white brand row (wordmark, tagline, EN/HI) + navy serv
   const nav = header.slice(header.indexOf("<nav"), header.indexOf("</nav>"));
   assert.match(nav, /overflow-x-auto/, "only the nav bar may scroll sideways");
   assert.equal((nav.match(/className="acc-navlink/g) || []).length, 3, "exactly the three service links");
-  for (const anchor of ["#ac-services-h", "#ac-process-h", "#ac-faq-h"]) assert.ok(nav.includes(anchor), anchor);
+  for (const anchor of ["ac-services-h", "ac-process-h", "ac-faq-h"]) assert.ok(nav.includes(`href={section("${anchor}")}`), anchor);
   assert.ok(!/(?<!aria-)\bhidden\b/.test(nav), "nav row is visible on mobile too");
   // the shop header is the reference: same wordmark markup, and it is not shared as a component
   const shop = read("src/components/Header/Header.jsx");
@@ -105,17 +107,18 @@ test("header is two-tier: white brand row (wordmark, tagline, EN/HI) + navy serv
 test("header CTA: hidden on mobile by design (hero and form keep Send Enquiry); EN/HI toggle stays on every size", () => {
   const layout = read(LAYOUT);
   const header = layout.slice(layout.indexOf("<header"), layout.indexOf("</header>"));
-  const cta = header.split("\n").find((l) => l.includes('href="#enquiry"'));
+  const cta = header.split("\n").find((l) => l.includes('href={section("enquiry")}'));
   assert.ok(cta && /\bhidden sm:inline-block\b/.test(cta), "header CTA only from sm up");
-  const lang = header.slice(header.indexOf('aria-label="Language"'), header.indexOf('href="#enquiry"'));
+  const lang = header.slice(header.indexOf('aria-label="Language"'), header.indexOf('href={section("enquiry")}'));
   assert.ok(!/(?<!aria-)\bhidden\b/.test(lang), "language toggle is never hidden");
   const page = read(PAGE);
   assert.ok((page.match(/href="#enquiry"/g) || []).length >= 1, "hero Send Enquiry link");
   assert.ok(page.includes('type="submit"') && page.includes('t("Send Enquiry", "पूछताछ भेजें")'), "form Send Enquiry button");
 });
 
-test("skip link and sticky class (sticky behaviour itself is a separate task: global overflow rule)", () => {
+test("skip link; the header really sticks (the shop's overflow rule is neutralised only on this site)", () => {
   const layout = read(LAYOUT);
+  assert.match(read(THEME), /html:has\(\.acc-site\),\nbody:has\(\.acc-site\) \{\n  overflow-x: clip;/);
   assert.match(layout, /href="#acc-main"/);
   assert.match(layout, /<main id="acc-main"/);
   assert.match(layout, /sticky top-0/);
@@ -169,5 +172,18 @@ test("SEO and content are untouched by the layout change: same config, same Seo 
   const page = read(PAGE);
   assert.ok(page.includes("<Seo") && page.includes("alternateLangs") && page.includes("buildAcJsonLd"));
   assert.ok(page.includes("submitContactMessage") && page.includes('name="website"'), "enquiry form and honeypot unchanged");
-  assert.ok(page.includes("/policies/privacy-policy"), "privacy link under the form unchanged");
+  assert.match(page, /<Link to=\{AC_PRIVACY_PATH\} className/, "privacy link under the form opens in the same tab");
+});
+
+test("privacy page: the site's CMS policy inside the Accounting layout, canonical stays on the site policy", () => {
+  assert.equal(AC_PRIVACY_PATH, "/accounting-services/privacy-policy");
+  assert.equal(SITE_PRIVACY_POLICY_PATH, "/policies/privacy-policy");
+  assert.match(read(INDEX), /<Route path=\{AC_PRIVACY_PATH\} element=\{<AcPrivacyPolicy \/>\} \/>/);
+  const policy = read("src/accounting-services/AcPrivacyPolicy.jsx");
+  assert.match(policy, /getPageBySlug\(SLUG\)/);
+  assert.match(policy, /url=\{`\$\{SITE_URL\}\$\{SITE_PRIVACY_POLICY_PATH\}`\}/);
+  assert.doesNotMatch(policy, /dangerouslySetInnerHTML/);
+  const line = (w) => read("src/App.jsx").split("\n").find((l) => l.includes(`<${w} />`));
+  for (const w of ["BackToTopButton", "WhatsAppButton", "CompareBar"]) assert.ok(line(w).includes("!isAcPrivacyPage"), w);
+  assert.doesNotMatch(read(LAYOUT) + read(PAGE), /to=[^>]*privacy[^>]*target="_blank"|AC_PRIVACY_PATH\}[^>]*target=/i, "never a new tab");
 });
