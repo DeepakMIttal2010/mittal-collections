@@ -39,8 +39,8 @@ function App() {
   // IT Services has its own WhatsApp line (config/itServices.js); the shop
   // chat button must not send those leads to the shop number.
   const isItServicesPage = /^\/(hi\/)?it-services\/?$/.test(pathname);
-  // The IT privacy policy uses the IT layout too, so the shop's floating widgets are hidden there. Visit
-  // tracking is deliberately not changed for it (see VisitTracker below).
+  // The IT privacy policy uses the IT layout too, so the shop's floating widgets are hidden there, and
+  // it is also kept out of the shop visit log, which stores region, city and account (see VisitTracker below).
   const isItPolicyPage = pathname.replace(/\/$/, "") === IT_PRIVACY_POLICY_PATH;
   // Accounting Services has the same standalone layout and reuses that business WhatsApp line, so the shop
   // floating widgets are hidden there too.
@@ -55,7 +55,7 @@ function App() {
       {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       {/* IT Services and Accounting Services each have their own visit log (/api/it-visits, /api/ac-visits); keep both out of the shop PageVisit, like the CS site. */}
-      {!isItServicesPage && !isAccountingServicesPage && !isCsSite && <VisitTracker />}
+      {!isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && !isCsSite && <VisitTracker />}
       {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <WhatsAppButton />}
       {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <CompareBar />}
     </>
