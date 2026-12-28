@@ -160,8 +160,23 @@ test("CS bot pages are built on the CS shell: whole head free of shop branding a
   assert.ok(!/mittal\s+collections/i.test(head), "shop brand in the bot head");
   assert.ok(!/fonts\.g(oogleapis|static)\.com/.test(head), "Google Fonts in the bot head");
   assert.ok(!/mittal\s+collections/i.test(r.body), "shop brand anywhere in the bot HTML");
-  // trackers stay: byte-identical block, same IDs
-  assert.ok(r.body.includes("G-1HP8PP1ZDM") && r.body.includes("1309398947938801"));
+  // GA4 stays; the Meta Pixel is not on the CS site
+  assert.ok(r.body.includes("G-1HP8PP1ZDM"));
+  assert.ok(!/fbq|fbevents|connect\.facebook|1309398947938801/i.test(r.body), "Meta Pixel in the bot HTML");
+});
+
+test("CS URLs in any letter case use the CS shell for bots: still a 404, no Meta Pixel, no shop brand", async () => {
+  for (const p of ["/CS-Geetika-Mittal", "/CS-GEETIKA-MITTAL/Contact", "/Cs-Geetika-Mittal/", "/CS-Geetika-Mittal/nope", "/cs-geetika-mittal/Contact"]) {
+    for (const ua of ["Googlebot/2.1", "WhatsApp/2.23"]) {
+      fetchedShells = [];
+      const r = await call(p, ua);
+      assert.equal(r.status, 404, p);
+      assert.deepEqual(fetchedShells, ["/cs-geetika.html"], p);
+      assert.ok(r.body.includes("G-1HP8PP1ZDM"), `GA4 on ${p}`);
+      assert.ok(!/fbq|fbevents|connect\.facebook|1309398947938801|mittal\s+collections/i.test(r.body), p);
+    }
+  }
+  for (const p of ["/CS-Geetika-Mittalx", "/CS-Geetika/og.png", "/Category/bedsheets"]) assert.equal(shellPathFor(p), "/index.html", p);
 });
 
 test("unknown CS URLs: genuine 404 for bots too, with the CS shell", async () => {

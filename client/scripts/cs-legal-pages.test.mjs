@@ -201,7 +201,7 @@ for (const ua of [WHATSAPP, "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www
     const pageText = [DISCLAIMER_PAGE.seo.title, DISCLAIMER_PAGE.seo.description, root, JSON.stringify(ld)].join(" ");
     assert.ok(!/\bCOP\b|certificate of practice/i.test(pageText), "COP");
     assert.ok(!/mittal\s+collections/i.test(h) && !/fonts\.g(oogleapis|static)\.com/.test(h));
-    assert.ok(h.includes("G-1HP8PP1ZDM") && h.includes("1309398947938801"), "trackers unchanged in the shell");
+    assert.ok(h.includes("G-1HP8PP1ZDM") && !/fbq|fbevents|1309398947938801/i.test(h), "GA4 stays, no Meta Pixel");
   });
 
   test(`bot HTML (${ua.slice(0, 9)}): Useful Links has its metadata, the notice and 19 real anchors with the right attributes`, async () => {

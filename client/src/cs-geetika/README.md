@@ -30,7 +30,8 @@ Add `/cs-geetika-mittal` to the static route list in `client/api/sitemap.js` whe
 The site is hosted on another website's domain, so its HTML must not carry that website's identity.
 - `scripts/build-cs-html.mjs` (build step) derives `dist/cs-geetika.html` from `dist/index.html`: CS icons, CS manifest,
   iOS title "CS Geetika Mittal", Google Fonts removed. Every rewrite must match exactly once or the build fails.
-  The GA4 / Meta Pixel inline script is left byte-for-byte identical (tested).
+  The shop's Meta Pixel is removed too (owner decision 2026-12-28); the GA4 code is left byte-for-byte identical (tested).
+  Links into this site from other pages must be full page loads (`reloadDocument`), or the Pixel already loaded there keeps reporting CS pages.
 - `client/middleware.js`: for `/cs-geetika-mittal*` browsers get that shell; unknown URLs get a genuine HTTP 404 (with the shell,
   so `CsNotFound` renders); `/services` is a 301 to the home page; bots go to `/api/render` (vercel.json), which uses the same shell.
   Assets live at `/cs-geetika/` (singular) and are never intercepted.
@@ -43,7 +44,7 @@ The site is hosted on another website's domain, so its HTML must not carry that 
 1. Fastest (about a minute): Vercel dashboard, Deployments, promote the previous production deployment (Instant Rollback).
 2. Kill switch: set `CS_SHELL_ENABLED = false` in BOTH `client/middleware.js` and `client/api/render.js` (a test requires them to
    match) and deploy. CS pages then behave exactly as before this change (plain SPA shell; the CS not-found page still renders,
-   with HTTP 200 for browsers).
+   with HTTP 200 for browsers). This also brings the shop's Meta Pixel back on CS pages.
 3. Git: revert the merge commit of this change and deploy.
 No data or database changes are involved, so nothing needs restoring. After any rollback re-run the shop baseline comparison.
 
