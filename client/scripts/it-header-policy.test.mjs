@@ -52,3 +52,9 @@ test("shop floating widgets are off on the IT policy; visit tracking is unchange
   assert.ok(!line("VisitTracker").includes("isItPolicyPage"));
   assert.doesNotMatch(app, /config\/itServices"/, "the IT config stays out of the shop main bundle");
 });
+
+test("wordmark and IT SERVICES label scroll to the top of the IT page", () => {
+  const src = fs.readFileSync(new URL("../src/it-services/ITLayout.jsx", import.meta.url), "utf8");
+  assert.equal(src.match(/<Link to=\{home\} onClick=\{goTop\}/g)?.length, 2);
+  assert.match(src, /window\.scrollTo\(\{ top: 0/);
+});
