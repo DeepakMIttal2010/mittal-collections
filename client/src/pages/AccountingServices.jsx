@@ -8,6 +8,7 @@ import { isHindiPath } from "../utils/hindiPath";
 import { SITE_URL } from "../utils/siteUrl";
 import { buildBreadcrumbJsonLd } from "../utils/breadcrumbJsonLd";
 import { submitContactMessage } from "../services/contactService";
+import { AC_PRIVACY_PATH } from "../config/acPaths";
 import {
   AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
   AC_PRICING, AC_BOUNDARY, AC_FAQS, AC_BUSINESS_TYPES, AC_SERVICE_OPTIONS,
@@ -15,6 +16,9 @@ import {
 } from "../config/accountingServices";
 
 const EMPTY = { name: "", businessName: "", mobile: "", email: "", businessType: "", service: "", details: "", website: "" };
+// What is typed but not sent yet, so opening the privacy policy (same tab) and coming back does not lose it.
+// Memory only, never browser storage: gone on reload, on closing the tab, and after a successful send.
+const draft = { form: EMPTY };
 
 const inputClass =
   "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-[var(--acc-teal)]";
@@ -30,7 +34,10 @@ function AccountingServices() {
   const lang = isHindi ? "hi" : "en";
   const pick = (en, hi) => (isHindi ? hi : en);
 
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => draft.form);
+  useEffect(() => {
+    draft.form = form;
+  }, [form]);
   const [status, setStatus] = useState("idle"); // idle | sending | sent | failed
 
   const requestIdRef = useRef(newAcRequestId()); // one id per enquiry attempt
@@ -252,7 +259,7 @@ function AccountingServices() {
           {/* The real, live policy page (admin-managed content), not a placeholder. */}
           <p className="text-sm text-slate-600">
             {t("The details you submit here are used only to respond to your enquiry. See our ", "आप यहाँ जो जानकारी भरते हैं, उसका इस्तेमाल सिर्फ़ आपकी पूछताछ का जवाब देने के लिए होता है। देखें हमारी ")}
-            <Link to="/policies/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[var(--acc-teal-dark)] underline font-semibold">
+            <Link to={AC_PRIVACY_PATH} className="text-[var(--acc-teal-dark)] underline font-semibold">
               {t("Privacy Policy", "गोपनीयता नीति")}
             </Link>
             .
