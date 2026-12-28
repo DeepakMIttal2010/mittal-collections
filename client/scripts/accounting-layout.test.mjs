@@ -187,3 +187,9 @@ test("privacy page: the site's CMS policy inside the Accounting layout, canonica
   for (const w of ["BackToTopButton", "WhatsAppButton", "CompareBar"]) assert.ok(line(w).includes("!isAcPrivacyPage"), w);
   assert.doesNotMatch(read(LAYOUT) + read(PAGE), /to=[^>]*privacy[^>]*target="_blank"|AC_PRIVACY_PATH\}[^>]*target=/i, "never a new tab");
 });
+
+test("wordmark and ACCOUNTING SERVICES label scroll to the top of the service page", () => {
+  const layout = read(LAYOUT);
+  assert.equal(layout.match(/<Link to=\{home\} onClick=\{goTop\}/g)?.length, 2);
+  assert.match(layout, /window\.scrollTo\(\{ top: 0/);
+});
