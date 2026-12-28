@@ -165,13 +165,13 @@ function ITServices() {
 
       <div className="max-w-5xl mx-auto px-4">
         <section className="pt-14" aria-labelledby="about-h">
-          <h2 id="about-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-3">{pick(...IT_HEADINGS.about)}</h2>
+          <h2 id="about-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-3">{pick(...IT_HEADINGS.about)}</h2>
           <p className="text-lg font-semibold text-[var(--it-teal-dark)] mb-2">{pick(...IT_ABOUT.lead)}</p>
           <p className="text-slate-700 max-w-3xl">{pick(...IT_ABOUT.body)}</p>
         </section>
 
         <section className="py-14" aria-labelledby="services-h">
-          <h2 id="services-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.services)}</h2>
+          <h2 id="services-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.services)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {IT_SERVICES.map((s) => (
               <article key={s.key} className="it-card it-card-accent it-card-hover p-6">
@@ -210,7 +210,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="tech-h">
-          <h2 id="tech-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-2">{pick(...IT_HEADINGS.tech)}</h2>
+          <h2 id="tech-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-2">{pick(...IT_HEADINGS.tech)}</h2>
           <p className="text-slate-700 mb-6">{pick(...IT_TECH_INTRO)}</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {IT_TECH.map((g) => {
@@ -231,7 +231,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="why-h">
-          <h2 id="why-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.why)}</h2>
+          <h2 id="why-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.why)}</h2>
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {IT_WHY.map((w) => (
               <div key={w[0]} className="it-card p-6">
@@ -243,7 +243,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="process-h">
-          <h2 id="process-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.process)}</h2>
+          <h2 id="process-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.process)}</h2>
           <ol className="grid gap-4 md:grid-cols-5">
             {IT_STEPS.map((s, i) => (
               <li key={s[0]} className="it-card p-4">
@@ -256,7 +256,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="work-h">
-          <h2 id="work-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.work)}</h2>
+          <h2 id="work-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-8">{pick(...IT_HEADINGS.work)}</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {IT_PROJECTS.map((p) => (
               <div key={p[0]} className="it-card p-6">
@@ -273,7 +273,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="others-h">
-          <h2 id="others-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-2">{pick(...IT_HEADINGS.others)}</h2>
+          <h2 id="others-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-2">{pick(...IT_HEADINGS.others)}</h2>
           <p className="text-slate-700 mb-6">{pick(...IT_OTHER_INTRO)}</p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {IT_OTHER_SERVICES.map((o) => {
@@ -315,7 +315,7 @@ function ITServices() {
         </section>
 
         <section className="pb-14" aria-labelledby="faq-h">
-          <h2 id="faq-h" className="scroll-mt-24 text-2xl md:text-3xl font-bold mb-6">{pick(...IT_HEADINGS.faq)}</h2>
+          <h2 id="faq-h" className="scroll-mt-36 text-2xl md:text-3xl font-bold mb-6">{pick(...IT_HEADINGS.faq)}</h2>
           <div className="space-y-3">
             {IT_FAQS.map((f) => (
               <details key={f[0]} className="border border-slate-200 rounded-lg p-4">
@@ -343,7 +343,7 @@ function ITServices() {
           </div>
         </section>
 
-        <section id="enquiry" className="pb-20 scroll-mt-20" aria-labelledby="enq-h">
+        <section id="enquiry" className="pb-20 scroll-mt-32" aria-labelledby="enq-h">
           <h2 id="enq-h" className="text-2xl md:text-3xl font-bold mb-2">{pick(...IT_HEADINGS.quote)}</h2>
           <p className="text-slate-700 mb-6">
             {t("Tell us what you need. Prefer chat? Message us directly on WhatsApp.", "बताइए आपको क्या चाहिए। चैट पसंद है? सीधे WhatsApp पर संदेश भेजें।")}
