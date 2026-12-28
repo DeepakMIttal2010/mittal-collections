@@ -39,8 +39,8 @@ const contactMessageSchema = new mongoose.Schema(
     },
 
     // Optional client-generated UUID so a retry / double-click of the same
-    // enquiry is recognised and not saved or emailed twice. Only the IT
-    // Services form sends it; sparse-unique so every other message is unaffected.
+    // enquiry is recognised and not saved or emailed twice. The IT and
+    // Accounting Services forms send it; sparse-unique so every other message is unaffected.
     requestId: {
       type: String,
       lowercase: true,
