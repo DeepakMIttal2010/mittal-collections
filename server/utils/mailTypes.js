@@ -45,8 +45,9 @@ export const MAIL_TYPES = [
 // reminder emails off. NO_ELIGIBLE_ITEM: nothing left to ask about (returned
 // or already reviewed). CLAIM_UNCONFIRMED: an earlier attempt was claimed but
 // never confirmed, so it is unknown whether it went out and it is not re-sent.
-// CONCURRENT_CLAIM: another run took the send first.
-export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM"];
+// CONCURRENT_CLAIM: another run took the send first. RECENT_CONFIRMATION: this
+// address already got an enquiry confirmation in the last 24 hours.
+export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM", "RECENT_CONFIRMATION"];
 
 // The three emails of the review cron (all have type "review_request").
 export const MAIL_NOTICES = ["feedback", "request", "reminder"];

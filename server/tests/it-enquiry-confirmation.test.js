@@ -20,9 +20,11 @@ import { IT_WHATSAPP_URL, buildItConfirmationEmail } from "../utils/itEnquiryCon
 import { BUSINESS_WHATSAPP_NUMBER } from "../../client/src/config/businessContact.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36";
+let n = 0;
+let who; // a new address for every send: the once-a-day rule has its own test file
 const body = (over = {}) => ({
   name: "Typed Name http://evil.example",
-  email: "customer@example.test",
+  email: who,
   mobile: "5550001234",
   subject: "IT Services Enquiry",
   message: "Country: India\nBusiness: Typed Traders\nService: SEO\nBudget: -\n\nTyped message http://evil.example",
@@ -37,6 +39,7 @@ const settle = () => new Promise((r) => setTimeout(r, 80));
 
 let logSpy, errSpy;
 beforeEach(() => {
+  who = `customer${(n += 1)}@example.test`;
   sendEmail.mockReset();
   sendEmail.mockResolvedValue(undefined);
   logSpy = vi.spyOn(console, "info").mockImplementation(() => {});
@@ -49,7 +52,7 @@ describe("IT enquiry: confirmation email to the customer", () => {
     expect((await post(body())).status).toBe(201);
     await waitFor(customer, 1);
     const [mail] = customer();
-    expect(mail.to).toBe("customer@example.test");
+    expect(mail.to).toBe(who);
     expect(mail.bcc).toBeUndefined();
     expect(alerts()).toHaveLength(1);
     expect(MAIL_TYPES).toContain("it_enquiry_confirmation");
@@ -59,24 +62,7 @@ describe("IT enquiry: confirmation email to the customer", () => {
     await post(body());
     await waitFor(customer, 1);
     const { subject, html, text } = customer()[0];
-    for (const typed of ["Typed", "evil.example", "5550001234", "customer@example.test"]) expect(subject + html + text).not.toContain(typed);
-  });
-
-  it("one address gets one confirmation in 24 hours; every enquiry still alerts the business", async () => {
-    await post(body());
-    await waitFor(customer, 1);
-    await post(body({ email: "CUSTOMER@example.test" }));
-    await waitFor(alerts, 2);
-    await settle();
-    expect(customer()).toHaveLength(1);
-    await post(body({ email: "other@example.test" }));
-    await waitFor(customer, 2);
-  });
-
-  it("is sent again once the earlier enquiry is older than a day", async () => {
-    await ContactMessage.collection.insertOne({ ...body(), createdAt: new Date(Date.now() - 25 * 3600 * 1000) });
-    await post(body());
-    await waitFor(customer, 1);
+    for (const typed of ["Typed", "evil.example", "5550001234", who]) expect(subject + html + text).not.toContain(typed);
   });
 
   it("is not sent for shop, Accounting or rejected messages", async () => {
@@ -91,8 +77,9 @@ describe("IT enquiry: confirmation email to the customer", () => {
     for (const failing of ["admin_it_enquiry", "it_enquiry_confirmation"]) {
       sendEmail.mockReset();
       await ContactMessage.deleteMany({});
+      who = `customer${(n += 1)}@example.test`;
       sendEmail.mockImplementation(async ({ meta }) => {
-        if (meta.type === failing) throw Object.assign(new Error("failed for customer@example.test"), { name: "BrevoError" });
+        if (meta.type === failing) throw Object.assign(new Error(`failed for ${who}`), { name: "BrevoError" });
       });
       const res = await post(body());
       expect(res.status).toBe(201);
@@ -103,7 +90,7 @@ describe("IT enquiry: confirmation email to the customer", () => {
     }
     const logged = JSON.stringify([...errSpy.mock.calls, ...logSpy.mock.calls]);
     expect(logged).toContain("BrevoError");
-    for (const s of ["customer@example.test", "Typed"]) expect(logged).not.toContain(s);
+    for (const s of ["@example.test", "Typed"]) expect(logged).not.toContain(s);
   });
 
   it("content: English and Hindi, password warning, IT privacy policy, same WhatsApp line as the site", () => {
