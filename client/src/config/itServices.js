@@ -43,7 +43,7 @@ export const isCountryValid = (country, otherCountry) => {
 
 // IT Services has its own standalone privacy policy page (Admin > Pages, title "IT Services Privacy Policy").
 // The page must exist before this path goes live, or the links to it will 404.
-export const IT_PRIVACY_POLICY_PATH = "/policies/it-services-privacy-policy";
+export { IT_PRIVACY_POLICY_PATH } from "./itPaths.js";
 export const IT_PRIVACY_NOTE = {
   en: "We use the information you provide to respond to your enquiry and discuss the requested services. Please do not submit passwords, payment details or other sensitive personal information.",
   hi: "आपकी दी गई जानकारी का उपयोग आपकी पूछताछ का जवाब देने और संबंधित सेवाओं पर चर्चा के लिए किया जाएगा। कृपया पासवर्ड, भुगतान की जानकारी या अन्य संवेदनशील निजी जानकारी न भेजें।",

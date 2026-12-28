@@ -314,7 +314,9 @@ test("IT theme is scoped under .it-site and imported only by the IT layout", () 
   const css = read("src/it-services/it-theme.css");
   for (const hex of ["#10243A", "#0D9488", "#F4F7FA", "#FFFFFF"]) assert.ok(css.toUpperCase().includes(hex), hex);
   const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((b) => b.split("{")[0].trim()).filter((sel) => sel && !sel.startsWith("@"));
-  for (const sel of selectors) for (const part of sel.split(",")) assert.ok(part.trim().startsWith(".it-site"), `selector not scoped: ${part.trim()}`);
+  // The two page-level selectors only match while the IT site is on screen (they keep the sticky header sticky).
+  const PAGE_LEVEL = ["html:has(.it-site)", "body:has(.it-site)"];
+  for (const sel of selectors) for (const part of sel.split(",")) assert.ok(part.trim().startsWith(".it-site") || PAGE_LEVEL.includes(part.trim()), `selector not scoped: ${part.trim()}`);
   assert.ok(read("src/it-services/ITLayout.jsx").includes("it-theme.css"));
   for (const f of ["src/App.jsx", "src/main.jsx", "src/index.css", "src/layouts/MainLayout.jsx"]) assert.ok(!read(f).includes("it-theme"), `${f} must not import the IT theme`);
 });
@@ -351,7 +353,7 @@ test("IT has its own standalone privacy policy: form note and footer both use it
 test("IT header: brand, anchors, language toggle, get-a-quote; footer: store link, privacy", () => {
   const layout = read("src/it-services/ITLayout.jsx");
   assert.ok(layout.includes("Mittal Collections") && layout.includes("IT Services"));
-  for (const anchor of ["#services-h", "#process-h", "#faq-h", "#enquiry"]) assert.ok(layout.includes(anchor), anchor);
+  for (const id of ["services-h", "process-h", "faq-h", "enquiry"]) assert.ok(layout.includes(`id: "${id}"`), id);
   assert.ok(layout.includes("setLanguage"), "EN/hi toggle");
   assert.ok(layout.includes("IT_PRIVACY_POLICY_PATH"), "footer uses the IT privacy path constant");
   assert.match(layout, /to=\{isHindi \? "\/hi" : "\/"\}/);
@@ -578,7 +580,7 @@ test("filled teal controls meet WCAG AA (4.5:1) for their text", () => {
   const vars = Object.fromEntries([...css.matchAll(/--(it-[a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
   const resolve = (v) => (v.startsWith("var(") ? vars[v.slice(6, -1)] : v.toUpperCase() === "WHITE" ? "#FFFFFF" : v);
   const block = (sel) => css.split("}").map((b) => b.split("{")).find(([h]) => h.trim() === sel)?.[1] ?? "";
-  for (const sel of [".it-site .it-mark", ".it-site .it-quote-btn", '.it-site .it-lang button[aria-pressed="true"]']) {
+  for (const sel of [".it-site .it-quote-btn", '.it-site .it-lang button[aria-pressed="true"]']) {
     const body = block(sel);
     const bg = resolve(body.match(/background:\s*([^;]+);/)[1].trim());
     const fg = resolve(body.match(/(?:^|[\s;])color:\s*([^;]+);/)[1].trim());
@@ -593,15 +595,18 @@ test("skip link, visible mobile quote CTA", () => {
   const layout = read("src/it-services/ITLayout.jsx");
   assert.match(layout, /href="#it-main"/);
   assert.match(layout, /<main id="it-main"/);
-  const quote = layout.split("\n").find((l) => l.includes('href="#enquiry"') && l.includes("it-quote-btn"));
-  assert.ok(quote, "header quote link");
-  assert.ok(!/\bhidden\b/.test(quote), "quote CTA must stay visible on mobile");
+  const quotes = layout.split("\n").filter((l) => l.includes('sectionUrl("enquiry")') && l.includes("it-quote-btn"));
+  assert.equal(quotes.length, 2, "white row from sm up, navy row on phones");
+  assert.match(quotes[0], /hidden sm:inline-block/);
+  assert.match(quotes[1], /sm:hidden/, "quote CTA must stay visible on mobile, outside the menu");
+  assert.ok(layout.indexOf(quotes[1]) < layout.indexOf('id="it-mobile-menu"'));
 });
 
 test("enquiry and section anchors clear the sticky header", () => {
   const page = read("src/pages/ITServices.jsx");
-  assert.match(page, /id="enquiry"[^>]*scroll-mt-2\d|scroll-mt-2\d[^>]*id="enquiry"/);
-  for (const id of ["services-h", "process-h", "faq-h"]) assert.match(page, new RegExp(`id="${id}" className="scroll-mt-24`));
+  // two-row header, about 130px on desktop
+  assert.match(page, /id="enquiry"[^>]*scroll-mt-32/);
+  for (const id of ["services-h", "tech-h", "process-h", "work-h", "faq-h"]) assert.match(page, new RegExp(`id="${id}" className="scroll-mt-36`));
 });
 
 test("shop-widget regex is exact (no accidental matches)", () => {

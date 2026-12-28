@@ -10,6 +10,7 @@ import CompareBar from "./components/CompareBar";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { CS_GEETIKA_BASE_PATH } from "./cs-geetika";
 import { isGamePath } from "./utils/languageFromPath";
+import { IT_PRIVACY_POLICY_PATH } from "./config/itPaths";
 
 // These auth pages are short, vertically-centered forms whose own
 // primary CTA (Sign in / Create account / etc.) lands inside the exact
@@ -38,6 +39,9 @@ function App() {
   // IT Services has its own WhatsApp line (config/itServices.js); the shop
   // chat button must not send those leads to the shop number.
   const isItServicesPage = /^\/(hi\/)?it-services\/?$/.test(pathname);
+  // The IT privacy policy uses the IT layout too, so the shop's floating widgets are hidden there. Visit
+  // tracking is deliberately not changed for it (see VisitTracker below).
+  const isItPolicyPage = pathname.replace(/\/$/, "") === IT_PRIVACY_POLICY_PATH;
   // Accounting Services has the same standalone layout and reuses that business WhatsApp line, so the shop
   // floating widgets are hidden there too.
   const isAccountingServicesPage = /^\/(hi\/)?accounting-services\/?$/.test(pathname);
@@ -48,12 +52,12 @@ function App() {
       <ErrorBoundary resetKey={pathname}>
         <AppRoutes />
       </ErrorBoundary>
-      {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <BackToTopButton />}
+      {!isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <BackToTopButton />}
       {isAdmin && <ZoomControl />}
       {/* IT Services and Accounting Services each have their own visit log (/api/it-visits, /api/ac-visits); keep both out of the shop PageVisit, like the CS site. */}
       {!isItServicesPage && !isAccountingServicesPage && !isCsSite && <VisitTracker />}
-      {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <WhatsAppButton />}
-      {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && !isAccountingServicesPage && <CompareBar />}
+      {!isAdmin && !isAuthPage && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <WhatsAppButton />}
+      {!isAdmin && !isGamePage && !isCsSite && !isItServicesPage && !isItPolicyPage && !isAccountingServicesPage && <CompareBar />}
     </>
   );
 }
