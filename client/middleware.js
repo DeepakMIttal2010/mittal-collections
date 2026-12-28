@@ -68,14 +68,24 @@ export const CS_PAGES = [
 // Practice services are off, so this URL is a permanent redirect to the CS home page.
 export const CS_REDIRECTS = { "/cs-geetika-mittal/services": "/cs-geetika-mittal" };
 
+// React Router decodes the path before matching, so "/cs-geetika%2Dmittal" shows the CS page too and
+// must get the CS shell. A malformed escape is left as it is.
+const decodePath = (pathname) => {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+};
+
 // "/cs-geetika-mittal" or "/cs-geetika-mittal/..." only. "/cs-geetika/..." (the CS assets) and
 // look-alikes such as "/cs-geetika-mittalx" are NOT in the CS page space.
 export function isCsPath(pathname) {
-  const p = pathname.toLowerCase();
+  const p = decodePath(pathname).toLowerCase();
   return p === CS_BASE || p.startsWith(`${CS_BASE}/`);
 }
 
-const normaliseCsPath = (pathname) => pathname.toLowerCase().replace(/\/+$/, "") || "/";
+const normaliseCsPath = (pathname) => decodePath(pathname).toLowerCase().replace(/\/+$/, "") || "/";
 
 async function handleCsPath(request, url, isBot) {
   // Bots: untouched here; vercel.json's bot-gated rewrites send them to /api/render.
