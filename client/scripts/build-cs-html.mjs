@@ -2,8 +2,9 @@
 //
 // The CS Geetika Mittal profile site is served from this domain, but its HTML shell must not
 // carry the shop's identity: tab icon, install manifest, iOS home-screen title and the Google
-// Fonts requests (the CS design uses system fonts). This script rewrites exactly those tags and
-// leaves everything else, including the GA4 / Meta Pixel inline script, byte-for-byte untouched.
+// Fonts requests (the CS design uses system fonts). It must not load the shop's Meta Pixel either
+// (owner decision 2026-12-28: CS visitors are not tracked by Meta). This script rewrites exactly
+// those parts and leaves everything else, including the GA4 code, byte-for-byte untouched.
 // Every rewrite must match exactly once or the build FAILS (a silent miss would leak shop branding).
 //
 // Used by: client/middleware.js (browsers) and client/api/render.js (bots) for /cs-geetika-mittal*.
@@ -37,6 +38,9 @@ const REWRITES = [
   ["fonts preconnect (gstatic)", /[ \t]*<link\s+rel="preconnect"\s+href="https:\/\/fonts\.gstatic\.com"\s+crossorigin\s*\/?>\s*\n?/g, ""],
   ["fonts stylesheet preload", /[ \t]*<link\s+rel="preload"\s+as="style"\s+href="https:\/\/fonts\.googleapis\.com\/[^"]*"[^>]*>\s*\n?/g, ""],
   ["fonts noscript", /[ \t]*<noscript>\s*<link\s+rel="stylesheet"\s+href="https:\/\/fonts\.googleapis\.com\/[^"]*"\s*\/?>\s*<\/noscript>\s*\n?/g, ""],
+  // Meta Pixel: from its own comment to the end of the "load" listener that adds fbevents.js.
+  // The GA4 code above it, in the same inline script, is not part of the match.
+  ["Meta Pixel", /\r?\n[ \t]*\/\/ Meta \(Facebook\) Pixel(?:(?!<\/script>)[\s\S])*?fbevents\.js";(?:(?!<\/script>)[\s\S])*?\n[ \t]*\}\);[ \t]*(?=\r?\n)/g, ""],
 ];
 
 export { REWRITES as CS_SHELL_REWRITES };
@@ -50,9 +54,10 @@ export function buildCsShell(html) {
     }
     out = out.replace(pattern, replacement);
   }
-  // Belt and braces: nothing of the shop identity or the font host may survive in the CS shell.
+  // Belt and braces: nothing of the shop identity, the font host or the Meta Pixel may survive in the CS shell.
   if (/fonts\.g(oogleapis|static)\.com/.test(out)) throw new Error("build-cs-html: Google Fonts reference survived");
   if (/mittal\s+collections/i.test(out)) throw new Error("build-cs-html: shop brand name survived in the CS shell");
+  if (/fbq|fbevents|connect\.facebook|facebook\.com\/tr/i.test(out)) throw new Error("build-cs-html: Meta Pixel code survived in the CS shell");
   return out;
 }
 
@@ -61,7 +66,7 @@ function main() {
     throw new Error(`build-cs-html: ${INDEX_PATH} not found (run vite build first)`);
   }
   fs.writeFileSync(CS_PATH, buildCsShell(fs.readFileSync(INDEX_PATH, "utf8")));
-  console.log("build-cs-html: wrote dist/cs-geetika.html (CS icons, manifest and title; no Google Fonts).");
+  console.log("build-cs-html: wrote dist/cs-geetika.html (CS icons, manifest and title; no Google Fonts, no Meta Pixel).");
 }
 
 // Only when run as the build step, not when the test imports it.
