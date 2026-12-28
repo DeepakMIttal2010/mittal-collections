@@ -2,6 +2,7 @@ import ContactMessage from "../models/ContactMessage.js";
 import { isValidRequestId } from "../utils/businessEnquiryConfig.js";
 import { IT_ENQUIRY_SUBJECT, sendItEnquiryNotification } from "../utils/itEnquiryNotification.js";
 import { AC_ENQUIRY_SUBJECT, sendAcEnquiryNotification } from "../utils/acEnquiryNotification.js";
+import { sendAcEnquiryConfirmation } from "../utils/acEnquiryConfirmation.js";
 
 // Was a single regex with 3 quantified groups over overlapping character
 // classes -- CodeQL flagged this as polynomial-backtracking-prone on
@@ -94,6 +95,16 @@ export const submitMessage = async (req, res) => {
         console.info("Accounting enquiry notification sent", { enquiryId: String(saved._id) });
       } catch (error) {
         console.error("Accounting enquiry notification failed", {
+          enquiryId: String(saved._id),
+          reason: String(error?.name || "Error").slice(0, 60),
+        });
+      }
+      // Separate try: the customer's confirmation does not depend on the business alert.
+      try {
+        const sent = await sendAcEnquiryConfirmation(saved);
+        console.info(`Accounting enquiry confirmation ${sent ? "sent" : "skipped"}`, { enquiryId: String(saved._id) });
+      } catch (error) {
+        console.error("Accounting enquiry confirmation failed", {
           enquiryId: String(saved._id),
           reason: String(error?.name || "Error").slice(0, 60),
         });
