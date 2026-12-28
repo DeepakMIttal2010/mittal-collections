@@ -46,10 +46,10 @@ test("policy text comes from the CMS, same metadata as the generic policy page",
   assert.doesNotMatch(policy, /dangerouslySetInnerHTML/);
 });
 
-test("shop floating widgets are off on the IT policy; visit tracking is unchanged there", () => {
+test("shop floating widgets are off on the IT policy; the shop visit log skips it too", () => {
   const line = (w) => app.split("\n").find((l) => l.includes(`<${w} />`));
   for (const w of ["BackToTopButton", "WhatsAppButton", "CompareBar"]) assert.ok(line(w).includes("!isItPolicyPage"), w);
-  assert.ok(!line("VisitTracker").includes("isItPolicyPage"));
+  assert.ok(line("VisitTracker").includes("!isItPolicyPage"));
   assert.doesNotMatch(app, /config\/itServices"/, "the IT config stays out of the shop main bundle");
 });
 
