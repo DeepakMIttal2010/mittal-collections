@@ -111,3 +111,37 @@
 .acc-site .acc-skip:focus {
   top: 0.5rem;
 }
+
+/* ---- Privacy policy text (same look as the IT Services policy) ---- */
+.acc-site .acc-policy {
+  color: #334155;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.acc-site .acc-policy p {
+  margin-bottom: 1rem;
+}
+
+.acc-site .acc-policy h2 {
+  color: var(--acc-navy);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 2.25rem 0 0.75rem;
+}
+
+/* The header stays on top while scrolling, so section links must stop below both of its rows. */
+.acc-site section[id],
+.acc-site h2[id] {
+  scroll-margin-top: 8.5rem;
+}
+
+/* The shop's global "html, body { overflow-x: hidden }" makes <body> a scroll container, which stops
+   position: sticky from working on this header. Only while the Accounting site is on screen, "clip"
+   gives the same "no sideways scrolling" without that side effect (same fix as IT Services). */
+html:has(.acc-site),
+body:has(.acc-site) {
+  overflow-x: clip;
+  overflow-y: visible;
+}
