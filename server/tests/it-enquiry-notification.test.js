@@ -231,7 +231,7 @@ describe("IT enquiry notification email", () => {
       expect(logSpy).not.toHaveBeenCalled(); // "notification sent" is not logged yet: the notify step is still pending
 
       release();
-      await vi.waitFor(() => expect(logSpy).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(logSpy.mock.calls.filter(([m]) => m === "IT enquiry notification sent")).toHaveLength(1));
     });
 
     it("a failing mailer never reaches the outer error handler (no second response, no 500)", async () => {
