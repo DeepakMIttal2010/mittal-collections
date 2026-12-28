@@ -8,6 +8,7 @@ import { isHindiPath } from "../utils/hindiPath";
 import { SITE_URL } from "../utils/siteUrl";
 import { buildBreadcrumbJsonLd } from "../utils/breadcrumbJsonLd";
 import { submitContactMessage } from "../services/contactService";
+import { AC_PRIVACY_PATH } from "../config/acPaths";
 import {
   AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
   AC_PRICING, AC_BOUNDARY, AC_FAQS, AC_BUSINESS_TYPES, AC_SERVICE_OPTIONS,
@@ -252,7 +253,7 @@ function AccountingServices() {
           {/* The real, live policy page (admin-managed content), not a placeholder. */}
           <p className="text-sm text-slate-600">
             {t("The details you submit here are used only to respond to your enquiry. See our ", "आप यहाँ जो जानकारी भरते हैं, उसका इस्तेमाल सिर्फ़ आपकी पूछताछ का जवाब देने के लिए होता है। देखें हमारी ")}
-            <Link to="/policies/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[var(--acc-teal-dark)] underline font-semibold">
+            <Link to={AC_PRIVACY_PATH} className="text-[var(--acc-teal-dark)] underline font-semibold">
               {t("Privacy Policy", "गोपनीयता नीति")}
             </Link>
             .

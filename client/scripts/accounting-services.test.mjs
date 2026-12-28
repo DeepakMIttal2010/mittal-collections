@@ -279,8 +279,8 @@ test("privacy FAQ states confidential handling, agreed purpose, and consent-or-l
   assert.match(faq[3], /कानूनन/);
 });
 
-test("privacy link points at the real policy route and opens safely; no placeholder href", () => {
-  assert.match(pageSrc, /to="\/policies\/privacy-policy"/);
+test("privacy link points at the real policy route and opens in the same tab; no placeholder href", () => {
+  assert.match(pageSrc, /to=\{AC_PRIVACY_PATH\}/);
   assert.match(read("src/routes/AppRoutes.jsx"), /path="\/policies\/:slug"/);
   assert.ok(!/href="#"|to="#"/.test(pageSrc));
   assert.match(pageSrc, /गोपनीयता नीति/);
