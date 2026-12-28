@@ -22,7 +22,18 @@ export const buildAcWhatsAppUrl = () => buildBusinessWhatsAppUrl(AC_WHATSAPP_MES
 // the admin inbox. No document upload, no bank or tax identifiers.
 export const AC_ENQUIRY_SUBJECT = "Accounting Services Enquiry";
 
-export const buildAcEnquiryPayload = ({ name, businessName, mobile, email, businessType, service, details }) => ({
+// A random id for ONE enquiry attempt, so the server can recognise a retry and not
+// save or email it twice. null when the browser cannot make one.
+export const newAcRequestId = () => {
+  try {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
+  } catch {
+    return null;
+  }
+};
+
+export const buildAcEnquiryPayload = ({ name, businessName, mobile, email, businessType, service, details }, requestId = null) => ({
+  ...(requestId ? { requestId } : {}),
   name: String(name || "").trim(),
   email: String(email || "").trim(),
   mobile: String(mobile || "").trim(),
