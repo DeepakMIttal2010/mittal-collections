@@ -16,6 +16,9 @@ import {
 } from "../config/accountingServices";
 
 const EMPTY = { name: "", businessName: "", mobile: "", email: "", businessType: "", service: "", details: "", website: "" };
+// What is typed but not sent yet, so opening the privacy policy (same tab) and coming back does not lose it.
+// Memory only, never browser storage: gone on reload, on closing the tab, and after a successful send.
+const draft = { form: EMPTY };
 
 const inputClass =
   "w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-2 focus:outline-[var(--acc-teal)]";
@@ -31,7 +34,10 @@ function AccountingServices() {
   const lang = isHindi ? "hi" : "en";
   const pick = (en, hi) => (isHindi ? hi : en);
 
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => draft.form);
+  useEffect(() => {
+    draft.form = form;
+  }, [form]);
   const [status, setStatus] = useState("idle"); // idle | sending | sent | failed
 
   const requestIdRef = useRef(newAcRequestId()); // one id per enquiry attempt
