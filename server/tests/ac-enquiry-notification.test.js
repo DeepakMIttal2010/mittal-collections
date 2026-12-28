@@ -187,7 +187,7 @@ describe("Accounting enquiry notification email", () => {
         message: "Business: <img src=x onerror=1>\nBusiness type: -\nService needed: <b>X</b>\n\n<a href=\"javascript:1\">click</a>",
         createdAt: new Date(),
       });
-      expect(html).not.toMatch(/<script>|<img src=x|<b>X|<a href="javascript/);
+      for (const raw of ["<script", "<img", "<b>", "<a "]) expect(html.toLowerCase(), raw).not.toContain(raw);
       expect(html).toContain("&lt;script&gt;");
     });
 
