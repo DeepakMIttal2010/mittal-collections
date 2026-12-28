@@ -34,6 +34,8 @@ const itBody = (over = {}) => ({
 });
 
 const post = (body) => request(app).post("/api/contact").set("User-Agent", UA).send(body);
+// Business alerts only; the customer's confirmation has its own test file.
+const alerts = () => sendEmail.mock.calls.filter(([a]) => a.meta.type !== "it_enquiry_confirmation");
 const settle = () => new Promise((r) => setTimeout(r, 25));
 
 let logSpy, errSpy;
@@ -58,7 +60,7 @@ describe("IT enquiry notification email", () => {
     const res = await post(itBody());
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
-    await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(alerts()).toHaveLength(1));
     await vi.waitFor(() => expect(savedWhenSent).not.toBeNull()); // the mock counts asynchronously
 
     expect(savedWhenSent).toBe(1); // the enquiry already existed in the database
@@ -144,7 +146,7 @@ describe("IT enquiry notification email", () => {
       expect(second.body.success).toBe(true);
       await settle();
       expect(await ContactMessage.countDocuments({})).toBe(1);
-      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(alerts()).toHaveLength(1);
     });
 
     it("two simultaneous submits with the same requestId still give one record and one email", async () => {
@@ -153,7 +155,7 @@ describe("IT enquiry notification email", () => {
       expect(b.status).toBe(201);
       await settle();
       expect(await ContactMessage.countDocuments({})).toBe(1);
-      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(alerts()).toHaveLength(1);
     });
 
     it("different requestIds, or none, are separate enquiries", async () => {
@@ -161,7 +163,7 @@ describe("IT enquiry notification email", () => {
       await post(itBody({ requestId: "6c0a3d2f-9b58-4d4e-8f21-1b2c3d4e5f60" }));
       await post(itBody());
       await post(itBody({ requestId: "not-a-uuid" }));
-      await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(4));
+      await vi.waitFor(() => expect(alerts()).toHaveLength(4));
       expect(await ContactMessage.countDocuments({})).toBe(4);
     });
 
@@ -225,7 +227,7 @@ describe("IT enquiry notification email", () => {
       const res = await post(itBody());
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(alerts()).toHaveLength(1));
       expect(logSpy).not.toHaveBeenCalled(); // "notification sent" is not logged yet: the notify step is still pending
 
       release();
@@ -265,7 +267,7 @@ describe("IT enquiry notification email", () => {
       await withEnv({ IT_ENQUIRY_NOTIFY_BCC: undefined }, async () => {
         const res = await post(itBody());
         expect(res.status).toBe(201);
-        await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(alerts()).toHaveLength(1));
         const arg = sendEmail.mock.calls[0][0];
         expect(arg.to).toEqual(["info@mittalcollections.com"]);
         expect(arg.bcc).toEqual([]);
@@ -275,7 +277,7 @@ describe("IT enquiry notification email", () => {
     it("IT_ENQUIRY_NOTIFY_TO overrides the default and accepts a comma-separated list", async () => {
       await withEnv({ IT_ENQUIRY_NOTIFY_TO: "first@example.test, second@example.test" }, async () => {
         await post(itBody());
-        await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(alerts()).toHaveLength(1));
         const arg = sendEmail.mock.calls[0][0];
         expect(arg.to).toEqual(["first@example.test", "second@example.test"]);
         expect(arg.bcc).toEqual(["owner-bcc@example.test"]);
