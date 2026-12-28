@@ -108,6 +108,24 @@ test("enquiry payload fits the existing /contact API and carries no documents", 
   assert.ok(page.includes('name="website"'), "honeypot present");
 });
 
+test("enquiry attempts carry an optional requestId, never shown in the message", () => {
+  const base = { name: "A", businessName: "B", mobile: "9876543210", email: "a@b.in", businessType: "Trader", service: "MIS", details: "d" };
+  const id = "5b9f2c1e-8a47-4c3d-9e10-0a1b2c3d4e5f";
+  assert.equal(cfg.buildAcEnquiryPayload(base, id).requestId, id);
+  assert.ok(!cfg.buildAcEnquiryPayload(base, id).message.includes(id));
+  assert.ok(!("requestId" in cfg.buildAcEnquiryPayload(base, null)));
+  assert.match(cfg.newAcRequestId(), /^[0-9a-f-]{36}$/);
+});
+
+test("the form keeps one requestId per attempt (kept on failure, renewed after success)", () => {
+  const page = read("src/pages/AccountingServices.jsx");
+  assert.match(page, /const requestIdRef = useRef\(newAcRequestId\(\)\)/);
+  const start = page.indexOf("if (res?.success) {");
+  const mid = page.indexOf("} else {", start);
+  assert.match(page.slice(start, mid), /requestIdRef\.current = newAcRequestId\(\)/);
+  assert.doesNotMatch(page.slice(mid, page.indexOf("const url", mid)), /newAcRequestId/);
+});
+
 test("routes, sitemap, vercel rewrites, bot prerender are wired for en + hi", () => {
   // The routes now live in the standalone Accounting site (src/accounting-services/index.jsx), mounted outside
   // the shop MainLayout the same way IT Services is. See accounting-layout.test.mjs.
@@ -407,7 +425,7 @@ test("the four approved replacements are in place, EN and HI, and the form behav
   assert.ok(en.includes("Send Your Enquiry") && en.includes(">Enquiry<"));
   assert.ok(hi.includes("अपनी पूछताछ भेजें") && hi.includes(">पूछताछ<"));
   // form behaviour, validation inputs and API payload are untouched
-  for (const needle of ["onSubmit={onSubmit}", "buildAcEnquiryPayload(form)", "submitContactMessage", 'name="website"', 'name="businessName"', 'name="businessType"', 'name="service"', 'name="details"', "required"]) {
+  for (const needle of ["onSubmit={onSubmit}", "buildAcEnquiryPayload(form, requestIdRef.current)", "submitContactMessage", 'name="website"', 'name="businessName"', 'name="businessType"', 'name="service"', 'name="details"', "required"]) {
     assert.ok(pageSrc.includes(needle), needle);
   }
 });

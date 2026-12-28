@@ -1,6 +1,7 @@
 import ContactMessage from "../models/ContactMessage.js";
 import { isValidRequestId } from "../utils/businessEnquiryConfig.js";
 import { IT_ENQUIRY_SUBJECT, sendItEnquiryNotification } from "../utils/itEnquiryNotification.js";
+import { AC_ENQUIRY_SUBJECT, sendAcEnquiryNotification } from "../utils/acEnquiryNotification.js";
 
 // Was a single regex with 3 quantified groups over overlapping character
 // classes -- CodeQL flagged this as polynomial-backtracking-prone on
@@ -41,7 +42,8 @@ export const submitMessage = async (req, res) => {
     }
 
     const isItEnquiry = typeof subject === "string" && subject.trim() === IT_ENQUIRY_SUBJECT;
-    // Optional UUID sent by the IT form: a retry / double-click carrying the same
+    const isAcEnquiry = typeof subject === "string" && subject.trim() === AC_ENQUIRY_SUBJECT;
+    // Optional UUID sent by the IT and Accounting forms: a retry / double-click carrying the same
     // id is acknowledged without saving or emailing a second time.
     const cleanRequestId = isValidRequestId(requestId) ? requestId.toLowerCase() : null;
     const sentOk = { success: true, message: "Message sent successfully" };
@@ -80,6 +82,18 @@ export const submitMessage = async (req, res) => {
         console.info("IT enquiry notification sent", { enquiryId: String(saved._id) });
       } catch (error) {
         console.error("IT enquiry notification failed", {
+          enquiryId: String(saved._id),
+          reason: String(error?.name || "Error").slice(0, 60),
+        });
+      }
+    }
+
+    if (isAcEnquiry) {
+      try {
+        await sendAcEnquiryNotification(saved);
+        console.info("Accounting enquiry notification sent", { enquiryId: String(saved._id) });
+      } catch (error) {
+        console.error("Accounting enquiry notification failed", {
           enquiryId: String(saved._id),
           reason: String(error?.name || "Error").slice(0, 60),
         });

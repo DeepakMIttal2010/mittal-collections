@@ -11,7 +11,7 @@ import { submitContactMessage } from "../services/contactService";
 import {
   AC_TITLE, AC_DESCRIPTION, AC_HERO, AC_HEADINGS, AC_SERVICES, AC_WHO, AC_WHY, AC_STEPS,
   AC_PRICING, AC_BOUNDARY, AC_FAQS, AC_BUSINESS_TYPES, AC_SERVICE_OPTIONS,
-  buildAcEnquiryPayload, buildAcWhatsAppUrl, buildAcJsonLd,
+  buildAcEnquiryPayload, newAcRequestId, buildAcWhatsAppUrl, buildAcJsonLd,
 } from "../config/accountingServices";
 
 const EMPTY = { name: "", businessName: "", mobile: "", email: "", businessType: "", service: "", details: "", website: "" };
@@ -33,6 +33,8 @@ function AccountingServices() {
   const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState("idle"); // idle | sending | sent | failed
 
+  const requestIdRef = useRef(newAcRequestId()); // one id per enquiry attempt
+
   const hasSyncedRef = useRef(false);
   useEffect(() => {
     if (!hasSyncedRef.current) {
@@ -50,10 +52,11 @@ function AccountingServices() {
     e.preventDefault();
     if (form.website) return; // honeypot: real visitors never see this field
     setStatus("sending");
-    const res = await submitContactMessage(buildAcEnquiryPayload(form));
+    const res = await submitContactMessage(buildAcEnquiryPayload(form, requestIdRef.current));
     if (res?.success) {
       setStatus("sent");
       setForm(EMPTY);
+      requestIdRef.current = newAcRequestId();
     } else {
       setStatus("failed");
     }
