@@ -50,7 +50,9 @@ const itBody = () => ({
 
 const post = (body) => request(app).post("/api/contact").set("User-Agent", UA).send(body);
 const settle = () => new Promise((r) => setTimeout(r, 50));
-const sentOnce = () => vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+// Business alerts only; the customer's confirmation has its own test file.
+const alerts = () => sendEmail.mock.calls.filter(([a]) => a.meta.type !== "ac_enquiry_confirmation");
+const sentOnce = () => vi.waitFor(() => expect(alerts()).toHaveLength(1));
 
 let logSpy, errSpy;
 beforeEach(() => {
@@ -111,7 +113,7 @@ describe("Accounting enquiry notification email", () => {
     const res = await post(acBody({ subject: "Order query", message: "Where is my order?" }));
     expect(res.status).toBe(201);
     await settle();
-    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(alerts()).toHaveLength(1);
     expect(await ContactMessage.countDocuments({})).toBe(2);
   });
 
@@ -158,7 +160,7 @@ describe("Accounting enquiry notification email", () => {
       expect((await post(acBody({ requestId: ID.toUpperCase() }))).status).toBe(201);
       await settle();
       expect(await ContactMessage.countDocuments({})).toBe(1);
-      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(alerts()).toHaveLength(1);
     });
 
     it("two simultaneous submits with the same requestId give one record and one email", async () => {
@@ -167,13 +169,13 @@ describe("Accounting enquiry notification email", () => {
       expect([a.status, b.status]).toEqual([201, 201]);
       await settle();
       expect(await ContactMessage.countDocuments({})).toBe(1);
-      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(alerts()).toHaveLength(1);
     });
 
     it("enquiries without a requestId are separate, and store no requestId field", async () => {
       await post(acBody());
       await post(acBody());
-      await vi.waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(alerts()).toHaveLength(2));
       const raw = await ContactMessage.collection.find({}).toArray();
       expect(raw).toHaveLength(2);
       for (const doc of raw) expect("requestId" in doc).toBe(false);
