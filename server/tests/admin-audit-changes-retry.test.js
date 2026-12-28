@@ -66,6 +66,11 @@ afterEach(() => {
 
 describe("PR-9b1: transaction retry", () => {
   it("R1. a retried product save leaves one entry with the final attempt's diff only", async () => {
+    // Mongoose builds the product indexes in the background after connecting.
+    // If one lands during the retry, MongoDB refuses that save ("catalog
+    // changes") and withTransaction rightly tries a third time. Wait for them,
+    // so the only conflict here is the one this test makes.
+    await Product.init();
     const product = await createProduct({ price: 300, stock: 5, featured: false });
     // Normalise once so the form and the stored product agree.
     expect((await saveForm(token, await Product.findById(product._id))).status).toBe(200);
