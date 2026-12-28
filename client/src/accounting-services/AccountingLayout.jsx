@@ -32,6 +32,16 @@ function AccountingLayout() {
     navigate(e.currentTarget.getAttribute("href"));
   };
 
+  // Wordmark and service label: already on the service page, a plain link to the same URL would not scroll,
+  // so go to the top and drop the #section. From the privacy page the link navigates normally.
+  const goTop = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || pathname.replace(/\/+$/, "") !== home) return;
+    e.preventDefault();
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  };
+
   // Arriving with a #section: the page chunk may still be loading, so wait for the section to exist.
   useEffect(() => {
     const id = hash.slice(1);
@@ -57,7 +67,7 @@ function AccountingLayout() {
       <header className="sticky top-0 z-40">
         <div className="bg-white border-b border-slate-100">
           <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
-            <Link to={home} className="shrink-0" aria-label="Mittal Collections Accounting Services">
+            <Link to={home} onClick={goTop} className="shrink-0" aria-label="Mittal Collections Accounting Services">
               <span className="block text-base sm:text-2xl font-bold sm:tracking-wide text-slate-800 whitespace-nowrap">
                 MITTAL <span className="text-amber-700">COLLECTIONS</span>
               </span>
@@ -80,7 +90,7 @@ function AccountingLayout() {
 
         <div className="bg-[var(--acc-navy)]">
           <nav className="acc-nav max-w-6xl mx-auto px-3 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto whitespace-nowrap" aria-label="Main">
-            <Link to={home} className="acc-service-label shrink-0">{t("Accounting Services", "अकाउंटिंग सर्विसेज़")}</Link>
+            <Link to={home} onClick={goTop} className="acc-service-label shrink-0">{t("Accounting Services", "अकाउंटिंग सर्विसेज़")}</Link>
             <span className="acc-nav-sep shrink-0" aria-hidden="true" />
             <a href={section("ac-services-h")} onClick={goToSection} className="acc-navlink shrink-0">{t("Services", "सेवाएँ")}</a>
             <a href={section("ac-process-h")} onClick={goToSection} className="acc-navlink shrink-0">{t("How It Works", "यह कैसे काम करता है")}</a>
