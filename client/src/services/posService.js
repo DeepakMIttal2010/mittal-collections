@@ -38,6 +38,8 @@ export const recordOfflineSale = async ({
   customerName,
   discountAmount,
   paymentProofFile,
+  saleDate,
+  comment,
 }) => {
   try {
     const form = new FormData();
@@ -46,6 +48,8 @@ export const recordOfflineSale = async ({
     form.append("customerMobile", customerMobile || "");
     form.append("customerName", customerName || "");
     form.append("discountAmount", discountAmount || 0);
+    if (saleDate) form.append("saleDate", saleDate);
+    form.append("comment", comment || "");
     if (paymentProofFile) form.append("paymentProof", paymentProofFile);
 
     const response = await fetch(`${API_BASE_URL}/admin/pos/sale`, {
@@ -95,7 +99,7 @@ export const getOfflineSales = async ({
 
 export const updateOfflineSale = async (
   id,
-  { items, paymentMethod, customerMobile, customerName, discountAmount, editReason, paymentProofFile },
+  { items, paymentMethod, customerMobile, customerName, discountAmount, editReason, paymentProofFile, comment },
 ) => {
   try {
     const form = new FormData();
@@ -105,6 +109,7 @@ export const updateOfflineSale = async (
     form.append("customerName", customerName || "");
     form.append("discountAmount", discountAmount || 0);
     form.append("editReason", editReason || "");
+    form.append("comment", comment || "");
     if (paymentProofFile) form.append("paymentProof", paymentProofFile);
 
     const response = await fetch(`${API_BASE_URL}/admin/pos/sales/${id}`, {
@@ -118,6 +123,40 @@ export const updateOfflineSale = async (
     console.error("Update Offline Sale Error:", error);
 
     return { success: false, message: "Unable to update sale" };
+  }
+};
+
+export const addSalePayment = async (id, payment) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/pos/sales/${id}/payments`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payment),
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Add Sale Payment Error:", error);
+
+    return { success: false, message: "Unable to record the payment" };
+  }
+};
+
+export const removeSalePayment = async (id, paymentId) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/pos/sales/${id}/payments/${paymentId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error("Remove Sale Payment Error:", error);
+
+    return { success: false, message: "Unable to remove the payment" };
   }
 };
 

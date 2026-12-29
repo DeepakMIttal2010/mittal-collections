@@ -71,6 +71,7 @@ export const SEED_LEDGERS = [
   { name: "Stock in Hand", group: "Stock-in-Hand", systemKey: "stock" },
   { name: "Razorpay A/c", group: "Sundry Debtors", systemKey: "razorpay" },
   { name: "COD Receivable (Couriers)", group: "Sundry Debtors", systemKey: "cod-receivable" },
+  { name: "Customer Receivable (POS Udhaar)", group: "Sundry Debtors", systemKey: "pos-receivable" },
   { name: "Proprietor's Capital A/c", group: "Capital Account", systemKey: "capital" },
   { name: "Drawings", group: "Capital Account", systemKey: "drawings" },
   { name: "Sales – Online", group: "Sales Accounts", systemKey: "sales-online" },
@@ -92,7 +93,7 @@ export const SEED_LEDGERS = [
 ];
 
 // Bump when SEED_LEDGERS/groups gain entries or system keys.
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 
 // Expense category (server/config/expenseCategories.js) -> the ledger its
 // payment voucher debits.
