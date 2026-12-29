@@ -19,8 +19,7 @@ import {
   clearPosCart,
 } from "../../utils/posCart";
 import { imgUrl } from "../../services/api";
-
-const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+import { POS_PAYMENT_METHODS, paymentLabel, istToday, creditCustomerError } from "../../utils/posPayment";
 
 function AdminPOS() {
   const { id } = useParams();
@@ -30,6 +29,8 @@ function AdminPOS() {
   const [loading, setLoading] = useState(true);
 
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [saleDate, setSaleDate] = useState(istToday);
+  const [comment, setComment] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerFound, setCustomerFound] = useState(false);
@@ -206,6 +207,12 @@ function AdminPOS() {
       return;
     }
 
+    const customerError = creditCustomerError(paymentMethod, customerName, customerMobile);
+    if (customerError) {
+      setError(customerError);
+      return;
+    }
+
     setSubmitting(true);
 
     const response = await recordOfflineSale({
@@ -220,7 +227,9 @@ function AdminPOS() {
       customerMobile,
       customerName,
       discountAmount,
-      paymentProofFile,
+      paymentProofFile: paymentMethod === "Credit" ? null : paymentProofFile,
+      saleDate,
+      comment,
     });
 
     setSubmitting(false);
@@ -243,7 +252,8 @@ function AdminPOS() {
       ),
       ...(sale.discountAmount > 0 ? [`Discount: -₹${sale.discountAmount}`] : []),
       `Total: ₹${sale.totalAmount}`,
-      `Payment: ${sale.paymentMethod}`,
+      `Payment: ${paymentLabel(sale.paymentMethod)}`,
+      ...(sale.outstandingAmount > 0 ? [`Amount due: ₹${sale.outstandingAmount}`] : []),
       `Date: ${new Date(sale.createdAt).toLocaleString("en-IN")}`,
       "",
       "Thank you for shopping with us!",
@@ -339,7 +349,10 @@ function AdminPOS() {
                 {sale.customerMobile && ` (${sale.customerMobile})`}
               </p>
             )}
-            <p className="text-slate-500">Payment: {sale.paymentMethod}</p>
+            <p className="text-slate-500">Payment: {paymentLabel(sale.paymentMethod)}</p>
+            {sale.outstandingAmount > 0 && (
+              <p className="font-medium text-red-600">Amount due: ₹{sale.outstandingAmount}</p>
+            )}
             {sale.loyaltyPointsAwarded > 0 && (
               <p className="text-green-600 mt-1">
                 +{sale.loyaltyPointsAwarded} loyalty points awarded
@@ -396,6 +409,9 @@ function AdminPOS() {
                 setCustomerName("");
                 setCustomerFound(false);
                 setCart([]);
+                setPaymentMethod("Cash");
+                setSaleDate(istToday());
+                setComment("");
                 setDiscountInput("");
                 setPaymentProofFile(null);
                 setPaymentProofPreview("");
@@ -575,12 +591,32 @@ function AdminPOS() {
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {PAYMENT_METHODS.map((method) => (
+              {POS_PAYMENT_METHODS.map((method) => (
                 <option key={method} value={method}>
-                  {method}
+                  {paymentLabel(method)}
                 </option>
               ))}
             </select>
+            {paymentMethod === "Credit" && (
+              <p className="text-xs text-amber-700 mt-1">
+                Nothing is counted as received. Record the payment later in Manage all sales.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="posSaleDate" className="block text-sm font-medium text-slate-700 mb-1">
+              Sale Date
+            </label>
+            <input
+              id="posSaleDate"
+              type="date"
+              required
+              max={istToday()}
+              value={saleDate}
+              onChange={(e) => setSaleDate(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
 
           <div>
@@ -599,7 +635,7 @@ function AdminPOS() {
             />
           </div>
 
-          {paymentMethod !== "Cash" && (
+          {["UPI", "Card"].includes(paymentMethod) && (
             <div>
               <label htmlFor="posPaymentProof" className="block text-sm font-medium text-slate-700 mb-1">
                 Payment Proof (optional)
@@ -623,7 +659,7 @@ function AdminPOS() {
 
           <div>
             <label htmlFor="posCustomerMobile" className="block text-sm font-medium text-slate-700 mb-1">
-              Customer Mobile (optional)
+              Customer Mobile {paymentMethod === "Credit" ? "(required)" : "(optional)"}
             </label>
             <input
               id="posCustomerMobile"
@@ -650,7 +686,7 @@ function AdminPOS() {
 
           <div>
             <label htmlFor="posCustomerName" className="block text-sm font-medium text-slate-700 mb-1">
-              Customer Name (optional)
+              Customer Name {paymentMethod === "Credit" ? "(required)" : "(optional)"}
             </label>
             <input
               id="posCustomerName"
@@ -658,6 +694,21 @@ function AdminPOS() {
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Walk-in customer"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="posComment" className="block text-sm font-medium text-slate-700 mb-1">
+              Comment (optional)
+            </label>
+            <textarea
+              id="posComment"
+              rows={2}
+              maxLength={500}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="For your own record, not printed on the bill"
               className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -698,9 +749,12 @@ function AdminPOS() {
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-800">
-                    ₹{s.totalAmount} · {s.paymentMethod}
+                    ₹{s.totalAmount} · {paymentLabel(s.paymentMethod)}
                     {s.customerName && ` · ${s.customerName}`}
                   </p>
+                  {!s.voided && s.outstandingAmount > 0 && (
+                    <p className="text-xs font-medium text-red-600">₹{s.outstandingAmount} due</p>
+                  )}
                   <p className="text-xs text-slate-400">
                     {new Date(s.createdAt).toLocaleString("en-IN")}
                     {s.soldBy?.name && ` · by ${s.soldBy.name}`}

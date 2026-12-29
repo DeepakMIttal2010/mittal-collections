@@ -10,11 +10,20 @@ import {
   deleteOfflineSale,
   voidOfflineSale,
   getProductForPOS,
+  addSalePayment,
+  removeSalePayment,
 } from "../../services/posService";
-
-const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+import {
+  POS_PAYMENT_METHODS,
+  POS_RECEIPT_METHODS,
+  paymentLabel,
+  istToday,
+  creditCustomerError,
+} from "../../utils/posPayment";
 
 const formatCurrency = (value) => `₹${Math.round(value).toLocaleString("en-IN")}`;
+// Balances are shown exactly: rounding could hide the last paise owed.
+const formatExact = (value) => `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 const formatDateTime = (iso) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -60,6 +69,8 @@ function SaleFormModal({ sale, onClose, onSaved }) {
   const [customerName, setCustomerName] = useState(isEdit ? sale.customerName || "" : "");
   const [discountAmount, setDiscountAmount] = useState(isEdit ? sale.discountAmount || 0 : 0);
   const [editReason, setEditReason] = useState("");
+  const [saleDate, setSaleDate] = useState(istToday);
+  const [comment, setComment] = useState(isEdit ? sale.comment || "" : "");
   const [newProductId, setNewProductId] = useState("");
   const [addingItem, setAddingItem] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -135,6 +146,17 @@ function SaleFormModal({ sale, onClose, onSaved }) {
       return;
     }
 
+    if (!isEdit && !saleDate) {
+      toast.error("Choose the sale date");
+      return;
+    }
+
+    const customerError = creditCustomerError(paymentMethod, customerName, customerMobile);
+    if (customerError) {
+      toast.error(customerError);
+      return;
+    }
+
     const payload = {
       items: items.map((i) => ({
         productId: i.productId,
@@ -147,12 +169,13 @@ function SaleFormModal({ sale, onClose, onSaved }) {
       customerMobile,
       customerName,
       discountAmount,
+      comment,
     };
 
     setSaving(true);
     const response = isEdit
       ? await updateOfflineSale(sale._id, { ...payload, editReason })
-      : await recordOfflineSale(payload);
+      : await recordOfflineSale({ ...payload, saleDate });
     setSaving(false);
 
     if (response.success) {
@@ -278,13 +301,26 @@ function SaleFormModal({ sale, onClose, onSaved }) {
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
               >
-                {PAYMENT_METHODS.map((m) => (
+                {POS_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {paymentLabel(m)}
                   </option>
                 ))}
               </select>
             </div>
+            {!isEdit && (
+              <div>
+                <label htmlFor="saleModalDate" className="text-xs text-slate-500">Sale Date</label>
+                <input
+                  id="saleModalDate"
+                  type="date"
+                  max={istToday()}
+                  value={saleDate}
+                  onChange={(e) => setSaleDate(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+                />
+              </div>
+            )}
             <div>
               <label htmlFor="saleModalDiscount" className="text-xs text-slate-500">Discount (₹)</label>
               <input
@@ -316,6 +352,18 @@ function SaleFormModal({ sale, onClose, onSaved }) {
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="saleModalComment" className="text-xs text-slate-500">Comment (optional, not printed on the bill)</label>
+            <textarea
+              id="saleModalComment"
+              rows={2}
+              maxLength={500}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+            />
           </div>
 
           {isEdit && (
@@ -362,6 +410,187 @@ function SaleFormModal({ sale, onClose, onSaved }) {
   );
 }
 
+// Money received later against a credit (udhaar) sale.
+function PaymentsModal({ sale: initialSale, onClose, onChanged }) {
+  const [sale, setSale] = useState(initialSale);
+  const [amount, setAmount] = useState(String(initialSale.outstandingAmount || ""));
+  const [method, setMethod] = useState("Cash");
+  const [receivedDate, setReceivedDate] = useState(istToday);
+  const [note, setNote] = useState("");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [saving, setSaving] = useState(false);
+
+  const apply = (response, okMessage) => {
+    if (!response.success) {
+      toast.error(response.message || "Unable to save");
+      return;
+    }
+    toast.success(okMessage);
+    setSale(response.sale);
+    setAmount(String(response.sale.outstandingAmount || ""));
+    setNote("");
+    setRequestId(crypto.randomUUID());
+    onChanged();
+  };
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const response = await addSalePayment(sale._id, {
+      amount: Number(amount),
+      method,
+      receivedDate,
+      note,
+      requestId,
+    });
+    setSaving(false);
+    apply(response, "Payment recorded");
+  };
+
+  const handleRemove = async (payment) => {
+    if (!window.confirm(`Remove this ${formatExact(payment.amount)} payment entry? The amount becomes due again.`)) return;
+
+    setSaving(true);
+    const response = await removeSalePayment(sale._id, payment._id);
+    setSaving(false);
+    apply(response, "Payment entry removed");
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[1000] bg-black/50 flex items-center justify-center p-4"
+    >
+      <div
+        role="dialog"
+        aria-label="Credit sale payments"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5 space-y-4"
+      >
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="font-bold text-slate-900">Udhaar payments</h3>
+            <p className="text-sm text-slate-500">
+              {sale.customerName} · {sale.customerMobile}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"
+          >
+            <FaTimes />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center text-sm">
+          {[
+            ["Total", sale.totalAmount, "text-slate-800"],
+            ["Received", sale.amountReceived, "text-green-700"],
+            ["Due", sale.outstandingAmount, "text-red-600"],
+          ].map(([label, value, colour]) => (
+            <div key={label} className="bg-slate-50 rounded-lg py-2">
+              <p className={`font-bold ${colour}`}>{formatExact(value)}</p>
+              <p className="text-xs text-slate-500">{label}</p>
+            </div>
+          ))}
+        </div>
+
+        {sale.payments.length > 0 && (
+          <ul className="text-sm divide-y divide-slate-100">
+            {sale.payments.map((p) => (
+              <li key={p._id} className="py-2 flex items-center justify-between gap-2">
+                <span className="text-slate-700">
+                  {formatExact(p.amount)} · {p.method} ·{" "}
+                  {new Date(p.receivedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+                  {p.note && <span className="block text-xs text-slate-400">{p.note}</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(p)}
+                  disabled={saving}
+                  className="text-xs text-red-600 hover:underline disabled:opacity-50"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {sale.outstandingAmount > 0 ? (
+          <form onSubmit={handleAdd} className="space-y-3 border-t border-slate-200 pt-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="udhaarAmount" className="text-xs text-slate-500">Amount received (₹)</label>
+                <input
+                  id="udhaarAmount"
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  max={sale.outstandingAmount}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+                />
+              </div>
+              <div>
+                <label htmlFor="udhaarMethod" className="text-xs text-slate-500">Received by</label>
+                <select
+                  id="udhaarMethod"
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+                >
+                  {POS_RECEIPT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="udhaarDate" className="text-xs text-slate-500">Date received</label>
+                <input
+                  id="udhaarDate"
+                  type="date"
+                  required
+                  max={istToday()}
+                  value={receivedDate}
+                  onChange={(e) => setReceivedDate(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+                />
+              </div>
+              <div>
+                <label htmlFor="udhaarNote" className="text-xs text-slate-500">Note (optional)</label>
+                <input
+                  id="udhaarNote"
+                  type="text"
+                  maxLength={200}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="w-full text-sm font-medium text-white bg-blue-900 hover:bg-blue-950 px-4 py-2 rounded-lg disabled:opacity-50"
+            >
+              {saving ? "Saving..." : "Record Payment"}
+            </button>
+          </form>
+        ) : (
+          <p className="text-sm font-medium text-green-700 text-center">Fully paid</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AdminPOSSales() {
   const [sales, setSales] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -379,6 +608,7 @@ function AdminPOSSales() {
 
   const [editingSale, setEditingSale] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [payingSale, setPayingSale] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   const limit = 25;
@@ -485,7 +715,7 @@ function AdminPOSSales() {
       </div>
 
       {summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <p className="text-xl font-bold text-slate-800">
               {formatCurrency(summary.totalRevenue)}
@@ -501,6 +731,10 @@ function AdminPOSSales() {
             <p className="text-xs text-slate-500">Voided</p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <p className="text-xl font-bold text-amber-700">{formatExact(summary.outstanding || 0)}</p>
+            <p className="text-xs text-slate-500">Udhaar due</p>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
             <p className="text-xs text-slate-500 mb-1">By Payment Method</p>
             <div className="flex flex-wrap gap-1.5">
               {summary.byPaymentMethod.length === 0 ? (
@@ -511,7 +745,7 @@ function AdminPOSSales() {
                     key={p.paymentMethod}
                     className="text-[11px] bg-slate-100 text-slate-600 rounded-full px-2 py-0.5"
                   >
-                    {p.paymentMethod}: {formatCurrency(p.total)}
+                    {paymentLabel(p.paymentMethod)}: {formatCurrency(p.total)}
                   </span>
                 ))
               )}
@@ -546,9 +780,9 @@ function AdminPOSSales() {
           className="text-sm border border-slate-300 rounded-lg px-3 py-1.5"
         >
           <option value="">All Payment Methods</option>
-          {PAYMENT_METHODS.map((m) => (
+          {POS_PAYMENT_METHODS.map((m) => (
             <option key={m} value={m}>
-              {m}
+              {paymentLabel(m)}
             </option>
           ))}
         </select>
@@ -563,6 +797,7 @@ function AdminPOSSales() {
         >
           <option value="">All Statuses</option>
           <option value="active">Active</option>
+          <option value="due">Udhaar due</option>
           <option value="voided">Voided</option>
         </select>
 
@@ -586,7 +821,7 @@ function AdminPOSSales() {
         />
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
         {loading ? (
           <p className="text-sm text-slate-400 text-center py-10">Loading...</p>
         ) : sales.length === 0 ? (
@@ -626,11 +861,23 @@ function AdminPOSSales() {
                         Price overridden
                       </p>
                     )}
+                    {s.comment && (
+                      <p className="text-xs text-slate-500 whitespace-pre-line break-words">{s.comment}</p>
+                    )}
                   </td>
                   <td className="py-2 px-3 font-medium text-slate-800 whitespace-nowrap">
                     {formatCurrency(s.totalAmount)}
                   </td>
-                  <td className="py-2 px-3 text-slate-600">{s.paymentMethod}</td>
+                  <td className="py-2 px-3 text-slate-600">
+                    {paymentLabel(s.paymentMethod)}
+                    {!s.voided && s.paymentMethod === "Credit" && (
+                      <span
+                        className={`block text-xs font-medium ${s.outstandingAmount > 0 ? "text-red-600" : "text-green-700"}`}
+                      >
+                        {s.outstandingAmount > 0 ? `${formatExact(s.outstandingAmount)} due` : "Fully paid"}
+                      </span>
+                    )}
+                  </td>
                   <td className="py-2 px-3 text-slate-600">
                     {s.customerName || "—"}
                     {s.customerMobile && (
@@ -653,9 +900,18 @@ function AdminPOSSales() {
                     )}
                   </td>
                   <td className="py-2 px-3 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {!s.voided && (
                         <>
+                          {s.paymentMethod === "Credit" && (
+                            <button
+                              type="button"
+                              onClick={() => setPayingSale(s)}
+                              className="text-xs font-medium text-green-700 hover:underline"
+                            >
+                              Payments
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setEditingSale(s)}
@@ -714,6 +970,10 @@ function AdminPOSSales() {
             Next →
           </button>
         </div>
+      )}
+
+      {payingSale && (
+        <PaymentsModal sale={payingSale} onClose={() => setPayingSale(null)} onChanged={load} />
       )}
 
       {(showCreate || editingSale) && (

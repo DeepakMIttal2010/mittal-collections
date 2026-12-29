@@ -9,6 +9,8 @@ import {
   updateOfflineSale,
   deleteOfflineSale,
   voidOfflineSale,
+  addSalePayment,
+  removeSalePayment,
 } from "../controllers/posController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import adminMiddleware from "../middleware/adminMiddleware.js";
@@ -62,5 +64,7 @@ router.post(
   perm,
   voidOfflineSale,
 );
+router.post("/sales/:id/payments", authMiddleware, adminMiddleware, perm, addSalePayment);
+router.delete("/sales/:id/payments/:paymentId", authMiddleware, adminMiddleware, perm, removeSalePayment);
 
 export default router;
