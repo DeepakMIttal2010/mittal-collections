@@ -287,6 +287,12 @@ const returnStockDesired = (rr, order, cost, L) => {
 // (a real void always stamps voidedAt; a deleted sale is swept as an orphan).
 const posVoidState = (sale) => (sale.voided ? (sale.voidedAt ? null : undefined) : "live");
 
+// Where a POS amount sits: udhaar is owed by the customer, not received.
+const posMoneyLedger = (method) => {
+  if (method === "Credit") return "pos-receivable";
+  return method === "Cash" ? "cash" : "bank-main";
+};
+
 const posSaleDesired = (sale, L) => {
   if (posVoidState(sale) !== "live") return posVoidState(sale);
 
@@ -299,10 +305,26 @@ const posSaleDesired = (sale, L) => {
     date: noonIst(sale.createdAt),
     narration: `POS sale (${sale.paymentMethod})`,
     entries: lines(
-      [L(sale.paymentMethod === "Cash" ? "cash" : "bank-main"), "Dr", total],
+      [L(posMoneyLedger(sale.paymentMethod)), "Dr", total],
       [L("discount"), "Dr", discount],
       [L("sales-pos"), "Cr", total + discount],
     ),
+  };
+};
+
+// Money received later against a Credit sale: one Receipt per payment.
+const posReceiptDesired = (sale, payment, L) => {
+  if (posVoidState(sale) !== "live") return posVoidState(sale);
+  if (sale.paymentMethod !== "Credit") return null;
+
+  const amount = paise(payment.amount);
+  if (amount < 1) return null;
+
+  return {
+    type: "Receipt",
+    date: noonIst(payment.receivedAt),
+    narration: `Payment received (${payment.method}) - POS credit sale #${shortId(sale._id)}`,
+    entries: lines([L(posMoneyLedger(payment.method)), "Dr", amount], [L("pos-receivable"), "Cr", amount]),
   };
 };
 
@@ -425,6 +447,9 @@ const syncPosSaleWith = async (sale, ctx) => {
 
   await reconcileSource("pos-sale", id, posSaleDesired(sale, ctx.L), ctx);
   await reconcileSource("pos-cogs", id, posCogsDesired(sale, cost, ctx.L), ctx);
+  for (const payment of sale.payments || []) {
+    await reconcileSource("pos-receipt", String(payment._id), posReceiptDesired(sale, payment, ctx.L), ctx);
+  }
 };
 
 export const syncPosSale = async (saleId) => {
@@ -434,6 +459,13 @@ export const syncPosSale = async (saleId) => {
   if (sale) await syncPosSaleWith(sale, ctx);
   else for (const kind of ["pos-sale", "pos-cogs"]) await reconcileSource(kind, saleId, null, ctx);
 
+  return ctx.stats;
+};
+
+// A payment entry removed from a credit sale takes its Receipt with it.
+export const removePosReceipt = async (paymentId) => {
+  const ctx = await makeContext();
+  await reconcileSource("pos-receipt", String(paymentId), null, ctx);
   return ctx.stats;
 };
 
@@ -596,6 +628,7 @@ const SOURCE_KINDS = {
   order: ["order-sale", "order-cogs", "order-courier"],
   return: ["return-refund", "return-stock"],
   pos: ["pos-sale", "pos-cogs"],
+  posReceipt: ["pos-receipt"],
   expense: ["expense"],
 };
 
@@ -652,6 +685,13 @@ export const reconcileAll = async ({ stock = true } = {}) => {
     await sweepOrphans(SOURCE_KINDS.order, new Set(orders.map((o) => String(o._id))), ctx, Order);
     await sweepOrphans(SOURCE_KINDS.return, new Set(returns.map((r) => String(r._id))), ctx, ReturnRequest);
     await sweepOrphans(SOURCE_KINDS.pos, new Set(sales.map((s) => String(s._id))), ctx, OfflineSale);
+    // A receipt's source is a payment inside a sale, not a document of its own.
+    await sweepOrphans(
+      SOURCE_KINDS.posReceipt,
+      new Set(sales.flatMap((s) => (s.payments || []).map((p) => String(p._id)))),
+      ctx,
+      { exists: ({ _id }) => OfflineSale.exists({ "payments._id": _id }) },
+    );
     await sweepOrphans(SOURCE_KINDS.expense, new Set(expenses.map((e) => String(e._id))), ctx, Expense);
 
     // Only post a stock difference while this run still holds the lock.

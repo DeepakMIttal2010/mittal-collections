@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
-import OfflineSale from "../models/OfflineSale.js";
+import OfflineSale, { POS_PAYMENT_METHODS, POS_RECEIPT_METHODS } from "../models/OfflineSale.js";
 import OfflineSaleCost from "../models/OfflineSaleCost.js";
 import LoyaltyLot from "../models/LoyaltyLot.js";
 import {
@@ -10,8 +10,41 @@ import {
   applyLoyaltyPointsChange,
 } from "../utils/loyaltyPoints.js";
 import { withOptionalTransaction } from "../utils/orderTransactions.js";
-import { istDayStart, istDayEnd } from "../utils/istDate.js";
-import { syncPosSale, postSafely } from "../utils/accountingPosting.js";
+import { istDayStart, istDayEnd, istTodayString } from "../utils/istDate.js";
+import { syncPosSale, removePosReceipt, postSafely } from "../utils/accountingPosting.js";
+import { getSettings } from "../utils/accounting.js";
+import { parseIstDate, toIstDateString } from "../utils/recurringExpenses.js";
+
+const toPaise = (rupees) => Math.round((Number(rupees) || 0) * 100);
+
+// An optional "YYYY-MM-DD" day from the form. Blank or today -> the current
+// moment; an earlier day -> noon IST of that day. Never in the future, and
+// never before the books start (it could not be posted to the accounts).
+const parsePastDay = async (value, label) => {
+  if (value === undefined || value === "" || value === istTodayString()) return { date: new Date() };
+
+  const date = parseIstDate(value);
+  if (!date) return { error: `${label} is not valid` };
+  if (value > istTodayString()) return { error: `${label} can't be in the future` };
+
+  const { booksStartDate } = await getSettings();
+  const start = toIstDateString(booksStartDate);
+  if (value < start) return { error: `${label} can't be before the books start (${start})` };
+
+  return { date };
+};
+
+// Udhaar needs someone to collect it from.
+const creditCustomerError = (paymentMethod, name, mobile) =>
+  paymentMethod === "Credit" &&
+  (typeof name !== "string" || !name.trim() || !/^[6-9]\d{9}$/.test(mobile || ""))
+    ? "A credit (udhaar) sale needs the customer's name and 10-digit mobile number"
+    : null;
+
+const cleanComment = (value) => (typeof value === "string" ? value.trim().slice(0, 500) : "");
+
+const HAS_PAYMENTS_MESSAGE =
+  "Payments have been received on this credit sale — remove those payment entries first.";
 
 // Shared by recordOfflineSale and updateOfflineSale — validates and
 // normalizes the raw cart payload into plain objects with real
@@ -332,11 +365,21 @@ export const recordOfflineSale = async (req, res) => {
       return res.status(400).json({ success: false, message: itemsError });
     }
 
-    if (!["Cash", "UPI", "Card"].includes(paymentMethod)) {
+    if (!POS_PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({
         success: false,
         message: "Select a valid payment method",
       });
+    }
+
+    const customerError = creditCustomerError(paymentMethod, customerName, customerMobile);
+    if (customerError) {
+      return res.status(400).json({ success: false, message: customerError });
+    }
+
+    const { date: saleDate, error: dateError } = await parsePastDay(req.body.saleDate, "Sale date");
+    if (dateError) {
+      return res.status(400).json({ success: false, message: dateError });
     }
 
     const stockResult = await reserveStockForItems(safeItems);
@@ -424,6 +467,9 @@ export const recordOfflineSale = async (req, res) => {
         soldBy: req.user._id,
         soldByMobile: req.user.mobile || "",
         paymentProofImage: req.file ? req.file.path : "",
+        createdAt: saleDate,
+        enteredAt: new Date(),
+        comment: cleanComment(req.body.comment),
       });
     } catch (saleError) {
       await restoreStockForItems(safeItems);
@@ -450,6 +496,14 @@ export const recordOfflineSale = async (req, res) => {
   }
 };
 
+// Aggregation expressions (whole paise) for a credit sale's balance.
+const RECEIVED_PAISE = {
+  $round: [{ $multiply: [{ $sum: { $ifNull: ["$payments.amount", []] } }, 100] }, 0],
+};
+const OUTSTANDING_PAISE = {
+  $subtract: [{ $round: [{ $multiply: ["$totalAmount", 100] }, 0] }, RECEIVED_PAISE],
+};
+
 // GET /api/admin/pos/sales — the full POS sales log/management list, with
 // filters and a lightweight report (revenue + payment-method breakdown)
 // scoped to whatever filter is currently applied, not the whole table.
@@ -472,7 +526,7 @@ export const getOfflineSales = async (req, res) => {
           }
         : undefined;
 
-    const paymentMethodFilter = ["Cash", "UPI", "Card"].includes(
+    const paymentMethodFilter = POS_PAYMENT_METHODS.includes(
       req.query.paymentMethod,
     )
       ? req.query.paymentMethod
@@ -481,9 +535,12 @@ export const getOfflineSales = async (req, res) => {
     const voidedFilter =
       req.query.status === "voided"
         ? true
-        : req.query.status === "active"
+        : ["active", "due"].includes(req.query.status)
           ? false
           : undefined;
+
+    // "due": udhaar with money still to come in.
+    const dueOnly = req.query.status === "due";
 
     // Free-text search across customer/staff/product — escaped before
     // it reaches $regex for the same NoSQL-injection/ReDoS reason the
@@ -497,6 +554,7 @@ export const getOfflineSales = async (req, res) => {
           { customerName: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
           { customerMobile: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
           { soldByMobile: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+          { comment: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
           { "items.productName": { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
         ]
       : undefined;
@@ -505,6 +563,9 @@ export const getOfflineSales = async (req, res) => {
       ...(dateFilter && { createdAt: dateFilter }),
       ...(paymentMethodFilter && { paymentMethod: paymentMethodFilter }),
       ...(voidedFilter !== undefined && { voided: voidedFilter }),
+      ...(dueOnly && {
+        $and: [{ paymentMethod: "Credit" }, { $expr: { $gt: [OUTSTANDING_PAISE, 0] } }],
+      }),
       ...(searchFilter && { $or: searchFilter }),
     };
 
@@ -527,6 +588,15 @@ export const getOfflineSales = async (req, res) => {
             totalRevenue: { $sum: { $cond: ["$voided", 0, "$totalAmount"] } },
             activeCount: { $sum: { $cond: ["$voided", 0, 1] } },
             voidedCount: { $sum: { $cond: ["$voided", 1, 0] } },
+            outstandingPaise: {
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ["$paymentMethod", "Credit"] }, { $not: ["$voided"] }] },
+                  OUTSTANDING_PAISE,
+                  0,
+                ],
+              },
+            },
           },
         },
       ]),
@@ -554,6 +624,7 @@ export const getOfflineSales = async (req, res) => {
         totalRevenue: summaryAgg[0]?.totalRevenue || 0,
         activeCount: summaryAgg[0]?.activeCount || 0,
         voidedCount: summaryAgg[0]?.voidedCount || 0,
+        outstanding: (summaryAgg[0]?.outstandingPaise || 0) / 100,
         byPaymentMethod: byPaymentMethodAgg.map((p) => ({
           paymentMethod: p._id,
           total: p.total,
@@ -630,12 +701,23 @@ export const updateOfflineSale = async (req, res) => {
       return res.status(400).json({ success: false, message: itemsError });
     }
 
-    if (!["Cash", "UPI", "Card"].includes(paymentMethod)) {
+    if (!POS_PAYMENT_METHODS.includes(paymentMethod)) {
       await releaseClaim();
       return res.status(400).json({
         success: false,
         message: "Select a valid payment method",
       });
+    }
+
+    const customerError = creditCustomerError(paymentMethod, customerName, customerMobile);
+    if (customerError) {
+      await releaseClaim();
+      return res.status(400).json({ success: false, message: customerError });
+    }
+
+    if (sale.payments.length > 0 && paymentMethod !== "Credit") {
+      await releaseClaim();
+      return res.status(400).json({ success: false, message: HAS_PAYMENTS_MESSAGE });
     }
 
     // Put the sale's ORIGINAL stock back first, then try to reserve for
@@ -691,6 +773,16 @@ export const updateOfflineSale = async (req, res) => {
       subtotal,
     );
     const totalAmount = subtotal - discountAmount;
+
+    if (toPaise(totalAmount) < toPaise(sale.amountReceived)) {
+      await restoreStockForItems(safeItems);
+      await reserveStockForItems(originalStockItems);
+      await releaseClaim();
+      return res.status(400).json({
+        success: false,
+        message: `₹${sale.amountReceived} has already been received on this sale — the total can't be less than that.`,
+      });
+    }
 
     // Re-derived immediately before the query, as its own fresh
     // string-or-empty value, rather than relying on the type guard at
@@ -750,6 +842,8 @@ export const updateOfflineSale = async (req, res) => {
     sale.customerUser = customerUser?._id || null;
     sale.loyaltyPointsAwarded = loyaltyPointsAwarded;
     if (req.file) sale.paymentProofImage = req.file.path;
+    // Left as it is when the form doesn't send one.
+    if (req.body.comment !== undefined) sale.comment = cleanComment(req.body.comment);
     sale.lastEditedAt = new Date();
     sale.lastEditedBy = req.user._id;
     sale.editReason =
@@ -807,6 +901,10 @@ export const deleteOfflineSale = async (req, res) => {
       return res.status(404).json({ success: false, message: "Sale not found" });
     }
 
+    if (sale.payments.length > 0) {
+      return res.status(400).json({ success: false, message: HAS_PAYMENTS_MESSAGE });
+    }
+
     if (!sale.voided) {
       // Atomic claim, same mechanism voidOfflineSale/updateOfflineSale
       // already use — stops a double-click or two open tabs from both
@@ -817,9 +915,14 @@ export const deleteOfflineSale = async (req, res) => {
       // stays unconditional either way — only the restore/clawback side
       // effects need to happen at most once.
       const claimed = await OfflineSale.findOneAndUpdate(
-        { _id: sale._id, voided: false },
+        { _id: sale._id, voided: false, "payments.0": { $exists: false } },
         { $set: { voided: true } },
       );
+
+      // A payment recorded between the read above and the claim.
+      if (!claimed && (await OfflineSale.exists({ _id: sale._id, "payments.0": { $exists: true } }))) {
+        return res.status(400).json({ success: false, message: HAS_PAYMENTS_MESSAGE });
+      }
 
       if (claimed) {
         await restoreStockForItems(
@@ -869,14 +972,15 @@ export const voidOfflineSale = async (req, res) => {
     // requests for the same sale from both restoring stock/clawing back
     // points.
     const claimed = await OfflineSale.findOneAndUpdate(
-      { _id: sale._id, voided: false },
+      { _id: sale._id, voided: false, "payments.0": { $exists: false } },
       { $set: { voided: true } },
     );
 
     if (!claimed) {
+      const hasPayments = await OfflineSale.exists({ _id: sale._id, "payments.0": { $exists: true } });
       return res.status(400).json({
         success: false,
-        message: "This sale has already been voided",
+        message: hasPayments ? HAS_PAYMENTS_MESSAGE : "This sale has already been voided",
       });
     }
 
@@ -905,6 +1009,117 @@ export const voidOfflineSale = async (req, res) => {
     });
   } catch (error) {
     console.error("Void Offline Sale Error:", error);
+
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// POST /api/admin/pos/sales/:id/payments — money received against a credit
+// (udhaar) sale. body: { amount, method, receivedDate?, note?, requestId? }
+export const addSalePayment = async (req, res) => {
+  try {
+    const { method, note, requestId } = req.body || {};
+    const amountPaise = toPaise(req.body?.amount);
+
+    if (!Number.isFinite(amountPaise) || amountPaise < 1) {
+      return res.status(400).json({ success: false, message: "Enter the amount received" });
+    }
+    if (!POS_RECEIPT_METHODS.includes(method)) {
+      return res.status(400).json({ success: false, message: "Select how the payment was received" });
+    }
+
+    const { date: receivedAt, error: dateError } = await parsePastDay(req.body.receivedDate, "Payment date");
+    if (dateError) {
+      return res.status(400).json({ success: false, message: dateError });
+    }
+
+    const current = await OfflineSale.findById(req.params.id);
+    if (!current) {
+      return res.status(404).json({ success: false, message: "Sale not found" });
+    }
+    if (toIstDateString(receivedAt) < toIstDateString(current.createdAt)) {
+      return res.status(400).json({ success: false, message: "Payment date can't be before the sale date" });
+    }
+
+    const safeRequestId = typeof requestId === "string" ? requestId.slice(0, 64) : "";
+    if (safeRequestId && current.payments.some((p) => p.requestId === safeRequestId)) {
+      return res.status(200).json({ success: true, message: "Payment already recorded", sale: current });
+    }
+
+    // Balance, void state and duplicate are all re-checked inside this one
+    // atomic write, so two payments at once can never exceed what is owed.
+    const sale = await OfflineSale.findOneAndUpdate(
+      {
+        _id: current._id,
+        voided: false,
+        paymentMethod: "Credit",
+        ...(safeRequestId && { "payments.requestId": { $ne: safeRequestId } }),
+        $expr: { $gte: [OUTSTANDING_PAISE, amountPaise] },
+      },
+      {
+        $push: {
+          payments: {
+            amount: amountPaise / 100,
+            method,
+            receivedAt,
+            note: typeof note === "string" ? note.trim().slice(0, 200) : "",
+            requestId: safeRequestId,
+            recordedBy: req.user._id,
+          },
+        },
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!sale) {
+      const latest = await OfflineSale.findById(current._id);
+      if (safeRequestId && latest?.payments.some((p) => p.requestId === safeRequestId)) {
+        return res.status(200).json({ success: true, message: "Payment already recorded", sale: latest });
+      }
+
+      let message = "This sale can't take a payment right now — refresh and try again";
+      if (latest?.paymentMethod !== "Credit") message = "Only a credit (udhaar) sale can take a later payment";
+      else if (latest.voided) message = "This sale is voided or being edited — refresh and try again";
+      else if (toPaise(latest.outstandingAmount) < amountPaise) {
+        message = `Only ₹${latest.outstandingAmount} is outstanding on this sale`;
+      }
+      return res.status(400).json({ success: false, message });
+    }
+
+    await postSafely(syncPosSale, sale._id);
+
+    res.status(201).json({ success: true, message: "Payment recorded", sale });
+  } catch (error) {
+    console.error("Add Sale Payment Error:", error);
+
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// DELETE /api/admin/pos/sales/:id/payments/:paymentId — removes a payment
+// typed in by mistake; the amount becomes outstanding again.
+export const removeSalePayment = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.paymentId)) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
+    }
+    const paymentId = new mongoose.Types.ObjectId(String(req.params.paymentId));
+
+    const sale = await OfflineSale.findOneAndUpdate(
+      { _id: req.params.id, voided: false, "payments._id": paymentId },
+      { $pull: { payments: { _id: paymentId } } },
+      { returnDocument: "after" },
+    );
+
+    if (!sale) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
+    }
+
+    await postSafely(removePosReceipt, paymentId);
+
+    res.status(200).json({ success: true, message: "Payment entry removed", sale });
+  } catch (error) {
+    console.error("Remove Sale Payment Error:", error);
 
     res.status(500).json({ success: false, message: "Server Error" });
   }

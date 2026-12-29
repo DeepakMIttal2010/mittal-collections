@@ -68,6 +68,26 @@ const offlineSaleItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// "Credit" (udhaar) = goods handed over, money still owed. It is never
+// money received: the books hold it as Customer Receivable until
+// `payments` below brings it down.
+export const POS_PAYMENT_METHODS = ["Cash", "UPI", "Card", "Credit"];
+export const POS_RECEIPT_METHODS = ["Cash", "UPI", "Card"];
+
+// One payment received later against a Credit sale.
+const salePaymentSchema = new mongoose.Schema({
+  amount: { type: Number, required: true, min: 0.01 },
+  method: { type: String, enum: POS_RECEIPT_METHODS, required: true },
+  // The day the money came in (may be earlier than the day it is typed in).
+  receivedAt: { type: Date, required: true },
+  note: { type: String, default: "", trim: true, maxlength: 200 },
+  // Sent by the client once per form, so a double click or a retried
+  // request can't record the same payment twice.
+  requestId: { type: String, default: "" },
+  recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  recordedAt: { type: Date, default: Date.now },
+});
+
 const offlineSaleSchema = new mongoose.Schema(
   {
     items: {
@@ -102,9 +122,18 @@ const offlineSaleSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["Cash", "UPI", "Card"],
+      enum: POS_PAYMENT_METHODS,
       required: true,
     },
+
+    // Only ever filled for a Credit sale.
+    payments: { type: [salePaymentSchema], default: [] },
+
+    // `createdAt` is the SALE date everywhere (list, revenue, vouchers); a
+    // back-dated sale is created with it set to the chosen day. This keeps
+    // when the entry was really typed in. No default: Mongoose would fill
+    // today's date into an older sale the next time it is edited.
+    enteredAt: { type: Date },
 
     customerMobile: {
       type: String,
@@ -117,6 +146,9 @@ const offlineSaleSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+
+    // Optional staff note about the sale; never printed on the bill.
+    comment: { type: String, default: "", trim: true, maxlength: 500 },
 
     // Set only if customerMobile matched a registered account — used
     // to award loyalty points the same way an online order does.
@@ -204,8 +236,24 @@ const offlineSaleSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    id: false,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
   },
 );
+
+const paise = (rupees) => Math.round((Number(rupees) || 0) * 100);
+
+// Null for a sale paid on the spot, so nothing can mistake it for a debt.
+offlineSaleSchema.virtual("amountReceived").get(function amountReceived() {
+  if (this.paymentMethod !== "Credit") return null;
+  return (this.payments || []).reduce((sum, p) => sum + paise(p.amount), 0) / 100;
+});
+
+offlineSaleSchema.virtual("outstandingAmount").get(function outstandingAmount() {
+  if (this.paymentMethod !== "Credit") return null;
+  return (paise(this.totalAmount) - paise(this.amountReceived)) / 100;
+});
 
 offlineSaleSchema.index({ createdAt: -1 });
 offlineSaleSchema.index({ "items.product": 1 });
