@@ -34,9 +34,9 @@ const splitTracker = (html) => {
 const runTracker = (html, pathname) => {
   const scripts = [];
   const sandbox = {
-    history: { pushState() {}, replaceState() {} },
     location: { hostname: "www.mittalcollections.com", pathname },
     document: { createElement: () => ({}), head: { appendChild: (el) => scripts.push(el.src) } },
+    history: {},
     addEventListener: (type, fn) => type === "load" && fn(),
   };
   sandbox.window = sandbox;
@@ -70,7 +70,7 @@ test("the CS shell has no Meta Pixel; its GA4 code is byte-identical to the shop
   const [ga, meta, close] = splitTracker(INDEX);
   assert.ok(META.test(meta) && !/gtag\(|G-1HP8PP1ZDM/.test(meta), "only Meta code is removed");
   assert.equal(sha(trackerBlock(CS).replace(/\r\n/g, "\n")), sha(ga + close), "GA4 code differs");
-  assert.equal((CS.match(/G-1HP8PP1ZDM/g) || []).length, 4); // config() + gtag.js URL + switched off when moving to or from an untracked page (link, Back)
+  assert.equal((CS.match(/G-1HP8PP1ZDM/g) || []).length, 3); // config() + gtag.js URL + switched off when going back to a private page
 });
 
 test("the shop shell keeps its Meta Pixel and GA4", () => {
@@ -96,7 +96,7 @@ test("running the scripts: CS pages set up GA4 only, shop pages GA4 and Meta", (
 // comes from would go on reporting CS pages. The link into the CS site must load a new document.
 test("the IT Services link to the CS site is a full page load", () => {
   const page = read("src/pages/ITServices.jsx");
-  assert.match(page, /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument className/);
+  assert.match(page, /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument=\{o\.key === "cs" \|\| o\.key === "accounting"\}/);
   assert.equal(IT_OTHER_SERVICES.find((o) => o.path[0] === BASE_PATH)?.key, "cs");
 });
 

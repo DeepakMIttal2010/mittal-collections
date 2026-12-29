@@ -95,6 +95,7 @@ function BusinessHome() {
           </p>
           <Link
             to={language === "hi" ? "/hi/accounting-services" : "/accounting-services"}
+            reloadDocument // no Meta Pixel there, see index.html
             className="inline-block self-start text-center bg-white hover:bg-slate-50 text-blue-900 border-2 border-blue-900 font-semibold rounded-full px-6 py-3 transition-colors"
           >
             {t("Explore Accounting Services", "अकाउंटिंग सर्विसेज़ देखें")}

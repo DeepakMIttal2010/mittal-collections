@@ -112,7 +112,11 @@
          Meta's PageView send the full page URL, so both were going to
          Google and Meta (Meta got the email unredacted). The same goes for
          the password-reset page, whose address contains the reset key.
-         Tested by scripts/analytics-private-pages.test.mjs. -->
+         Tested by scripts/analytics-private-pages.test.mjs.
+
+         The Accounting Services pages keep GA4 but not the Meta Pixel (owner
+         decision 2026-12-29, until the legal review of their privacy text). The
+         IT Services pages have neither (owner decision 2026-12-29). -->
     <script>
       var isLocalHost =
         location.hostname === "localhost" ||
@@ -124,19 +128,20 @@
         /^(\/hi)?\/((newsletter|reminders)\/unsubscribe|reset-password\/[^/]+)\/?$/i;
       var isPrivateLinkPage = privateLinkPath.test(location.pathname);
 
-      // No analytics on the IT Services pages. They are part of this same app,
-      // so moving between them and the rest of the site must load a new page.
-      var isItPath = (path) => {
+      // Which trackers a page may run: "none" on IT Services, "ga" (no Meta) on
+      // Accounting Services, "both" elsewhere.
+      var trackersOn = (path) => {
         try {
           path = decodeURIComponent(path);
         } catch {
           // Not a valid address; compare it as it is.
         }
-        return /^((\/hi)?\/it-services|\/policies\/it-services-privacy-policy)\/?$/i.test(path);
+        if (/^((\/hi)?\/it-services|\/policies\/it-services-privacy-policy)\/?$/i.test(path)) return "none";
+        return /^(\/hi)?\/accounting-services(\/|$)/i.test(path) ? "ga" : "both";
       };
-      var isItPage = isItPath(location.pathname);
+      var pageTrackers = trackersOn(location.pathname);
 
-      if (isPrivateLinkPage || isItPage) {
+      if (isPrivateLinkPage || pageTrackers === "none") {
         // The next page would otherwise report this address as its referrer.
         var referrerPolicy = document.createElement("meta");
         referrerPolicy.name = "referrer";
@@ -145,39 +150,40 @@
       }
 
       if (!isLocalHost && !isPrivateLinkPage && !location.pathname.startsWith("/admin")) {
-        // Known links between the two sides already load a new page. This
-        // catches the others, such as footer links added in the admin panel.
-        // It is set up before the analytics scripts wrap the same functions.
-        [
-          ["pushState", "assign"],
-          ["replaceState", "replace"],
-        ].forEach(([method, load]) => {
-          const original = history[method];
-          history[method] = function (state, title, url) {
-            const target = url == null ? null : new URL(url, location.href);
-            if (target && target.origin === location.origin && isItPath(target.pathname) !== isItPage) {
-              window["ga-disable-G-1HP8PP1ZDM"] = true;
-              location[load](target.href);
-              return;
-            }
-            return original.apply(history, arguments);
+        // GA4 also sends a last event while the page unloads.
+        const stopGaFor = (path) => {
+          if (privateLinkPath.test(path) || trackersOn(path) === "none") window["ga-disable-G-1HP8PP1ZDM"] = true;
+        };
+
+        // Moving inside the app between pages with different trackers: load a
+        // new document instead, so that it starts with the right ones. Known
+        // links already do; this catches the others, such as footer links added
+        // in the admin panel. The trackers wrap these functions later and look
+        // at the address after the call; it has not changed then, so they
+        // report nothing.
+        ["pushState", "replaceState"].forEach((name) => {
+          const original = history[name];
+          history[name] = function (state, title, url) {
+            const target = url == null ? location : new URL(url, location.href);
+            if (trackersOn(target.pathname) === pageTrackers) return original.apply(history, arguments);
+            stopGaFor(target.pathname);
+            location[name === "pushState" ? "assign" : "replace"](target.href);
           };
         });
 
         // Back / Forward does not load a new document either. When it leads to
-        // a private page, or from one side to the other, stop any analytics
+        // a private page or to one with different trackers, stop the analytics
         // started here from seeing the address (this listener is added before
         // theirs) and load the page again.
         window.addEventListener("popstate", (event) => {
-          if (!privateLinkPath.test(location.pathname) && isItPath(location.pathname) === isItPage) return;
+          if (!privateLinkPath.test(location.pathname) && trackersOn(location.pathname) === pageTrackers) return;
           event.stopImmediatePropagation();
-          // GA4 also sends a last event while the page unloads.
-          window["ga-disable-G-1HP8PP1ZDM"] = true;
+          stopGaFor(location.pathname);
           location.reload();
         });
       }
 
-      if (!isLocalHost && !isPrivateLinkPage && !isItPage && !location.pathname.startsWith("/admin")) {
+      if (!isLocalHost && !isPrivateLinkPage && pageTrackers !== "none" && !location.pathname.startsWith("/admin")) {
         window.dataLayer = window.dataLayer || [];
         function gtag() {
           dataLayer.push(arguments);
@@ -191,7 +197,9 @@
           script.src = "https://www.googletagmanager.com/gtag/js?id=G-1HP8PP1ZDM";
           document.head.appendChild(script);
         });
+      }
 
+      if (!isLocalHost && !isPrivateLinkPage && pageTrackers === "both" && !location.pathname.startsWith("/admin")) {
         // Meta (Facebook) Pixel — same gating and lazy-load timing as the
         // gtag block above, for the same reasons (keep dev/admin usage out
         // of ad-platform data, don't compete with the app's own JS for the

@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
+import { IT_OTHER_SERVICES } from "../src/config/itServices.js";
+
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const html = read("index.html");
 const loader = (() => {
@@ -22,7 +24,7 @@ const SITE = "https://www.mittalcollections.com";
 const GA_OFF = "ga-disable-G-1HP8PP1ZDM";
 const IT_PAGES = ["/it-services", "/hi/it-services", "/policies/it-services-privacy-policy"];
 const OTHER_PAGES = [
-  "/", "/hi", "/category/bedsheets", "/accounting-services", "/business", "/policies/privacy-policy",
+  "/", "/hi", "/category/bedsheets", "/business", "/policies/privacy-policy",
   "/it-services-guide", "/articles/it-services", "/cs-geetika-mittal",
 ];
 
@@ -77,6 +79,27 @@ test("no GA4 or Meta Pixel when a visit starts on an IT page, in any spelling th
 
 test("other pages are still tracked, including ones with a similar address", () => {
   for (const p of OTHER_PAGES) assert.equal(open(p).tracked, true, p);
+});
+
+test("the owner's tracker table: shop both, Accounting GA4 only, IT none", () => {
+  const running = (p) => {
+    const { sandbox } = open(p);
+    return [Array.isArray(sandbox.dataLayer), typeof sandbox.fbq === "function"];
+  };
+  for (const p of OTHER_PAGES) assert.deepEqual(running(p), [true, true], p);
+  for (const p of ["/accounting-services", "/hi/accounting-services", "/accounting-services/privacy-policy"]) assert.deepEqual(running(p), [true, false], p);
+  for (const p of IT_PAGES) assert.deepEqual(running(p), [false, false], p);
+});
+
+test("between Accounting and IT, both ways, a new page is loaded and GA4 never sees the IT address", () => {
+  const toIt = open("/accounting-services");
+  toIt.sandbox.history.pushState({}, "", "/it-services");
+  assert.deepEqual([toIt.calls.assign, toIt.sandbox[GA_OFF]], [[`${SITE}/it-services`], true]);
+  const back = open("/it-services");
+  back.sandbox.history.pushState({}, "", "/accounting-services");
+  assert.deepEqual(back.calls.assign, [`${SITE}/accounting-services`]);
+  assert.deepEqual(open("/accounting-services").back("/it-services"), { reloads: 1, gaOff: true, othersSaw: null });
+  assert.deepEqual(open("/").back("/accounting-services"), { reloads: 1, gaOff: false, othersSaw: null });
 });
 
 test("in-app navigation from a tracked page to an IT page becomes a full page load", () => {
@@ -138,7 +161,8 @@ test("the admin panel and localhost keep their normal navigation", () => {
 test("links between IT and the rest of the site are written as full page loads", () => {
   assert.match(read("src/components/Footer/Footer.jsx"), /to=\{isHindi \? "\/hi\/it-services" : "\/it-services"\}\s+reloadDocument\s/);
   assert.match(read("src/it-services/ITLayout.jsx"), /<Link to=\{isHindi \? "\/hi" : "\/"\} reloadDocument /);
-  assert.match(read("src/pages/ITServices.jsx"), /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument className/);
+  assert.match(read("src/pages/ITServices.jsx"), /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument=\{o\.key === "cs" \|\| o\.key === "accounting"\} className/);
+  assert.deepEqual(IT_OTHER_SERVICES.filter((o) => !o.url && !o.path[0].endsWith("/it-services")).map((o) => o.key).sort(), ["accounting", "cs"], "a new card needs a full page load too");
 });
 
 test("the IT pages keep their own visit log and call no tracker themselves", () => {

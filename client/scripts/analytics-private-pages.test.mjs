@@ -38,12 +38,12 @@ const runLoader = (url, { goBackTo, appended = [] } = {}) => {
   const listeners = [];
   let reloads = 0;
   const sandbox = {
-    history: { pushState() {}, replaceState() {} },
     location: { hostname, pathname, search, href: url, reload: () => reloads++ },
     document: {
       createElement: (tagName) => ({ tagName }),
       head: { appendChild: (el) => appended.push(el) },
     },
+    history: {},
     addEventListener: (type, fn) => listeners.push({ type, fn }),
   };
   sandbox.window = sandbox;
