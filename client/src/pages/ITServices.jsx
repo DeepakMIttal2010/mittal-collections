@@ -306,7 +306,7 @@ function ITServices() {
                   {o.url ? (
                     <a href={o.url} className="it-link-cta self-start">{cta}</a>
                   ) : (
-                    <Link to={isHindi ? o.path[1] : o.path[0]} reloadDocument={o.key === "cs"} className="it-link-cta self-start">{cta}</Link>
+                    <Link to={isHindi ? o.path[1] : o.path[0]} reloadDocument className="it-link-cta self-start">{cta}</Link>
                   )}
                 </article>
               );

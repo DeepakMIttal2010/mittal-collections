@@ -124,7 +124,19 @@
         /^(\/hi)?\/((newsletter|reminders)\/unsubscribe|reset-password\/[^/]+)\/?$/i;
       var isPrivateLinkPage = privateLinkPath.test(location.pathname);
 
-      if (isPrivateLinkPage) {
+      // No analytics on the IT Services pages. They are part of this same app,
+      // so moving between them and the rest of the site must load a new page.
+      var isItPath = (path) => {
+        try {
+          path = decodeURIComponent(path);
+        } catch {
+          // Not a valid address; compare it as it is.
+        }
+        return /^((\/hi)?\/it-services|\/policies\/it-services-privacy-policy)\/?$/i.test(path);
+      };
+      var isItPage = isItPath(location.pathname);
+
+      if (isPrivateLinkPage || isItPage) {
         // The next page would otherwise report this address as its referrer.
         var referrerPolicy = document.createElement("meta");
         referrerPolicy.name = "referrer";
@@ -133,18 +145,39 @@
       }
 
       if (!isLocalHost && !isPrivateLinkPage && !location.pathname.startsWith("/admin")) {
-        // Going back to a private page does not load a new document, so the
-        // analytics started here would still be running. Stop them from
-        // seeing the address (this listener is the first one added) and
-        // load the page again without them.
+        // Known links between the two sides already load a new page. This
+        // catches the others, such as footer links added in the admin panel.
+        // It is set up before the analytics scripts wrap the same functions.
+        [
+          ["pushState", "assign"],
+          ["replaceState", "replace"],
+        ].forEach(([method, load]) => {
+          const original = history[method];
+          history[method] = function (state, title, url) {
+            const target = url == null ? null : new URL(url, location.href);
+            if (target && target.origin === location.origin && isItPath(target.pathname) !== isItPage) {
+              window["ga-disable-G-1HP8PP1ZDM"] = true;
+              location[load](target.href);
+              return;
+            }
+            return original.apply(history, arguments);
+          };
+        });
+
+        // Back / Forward does not load a new document either. When it leads to
+        // a private page, or from one side to the other, stop any analytics
+        // started here from seeing the address (this listener is added before
+        // theirs) and load the page again.
         window.addEventListener("popstate", (event) => {
-          if (!privateLinkPath.test(location.pathname)) return;
+          if (!privateLinkPath.test(location.pathname) && isItPath(location.pathname) === isItPage) return;
           event.stopImmediatePropagation();
           // GA4 also sends a last event while the page unloads.
           window["ga-disable-G-1HP8PP1ZDM"] = true;
           location.reload();
         });
+      }
 
+      if (!isLocalHost && !isPrivateLinkPage && !isItPage && !location.pathname.startsWith("/admin")) {
         window.dataLayer = window.dataLayer || [];
         function gtag() {
           dataLayer.push(arguments);

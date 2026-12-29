@@ -218,6 +218,7 @@ function Footer() {
                 <li>
                   <Link
                     to={isHindi ? "/hi/it-services" : "/it-services"}
+                    reloadDocument // new page load: no analytics on the IT pages (see index.html)
                     className="hover:text-white transition-colors"
                   >
                     {t("IT Services", "आईटी सेवाएँ")}

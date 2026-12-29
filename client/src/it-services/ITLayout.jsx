@@ -187,7 +187,7 @@ function ITLayout() {
             <Link to={IT_PRIVACY_POLICY_PATH} className="underline underline-offset-2">
               {t("Privacy Policy", "प्राइवेसी पॉलिसी")}
             </Link>
-            <Link to={isHindi ? "/hi" : "/"} className="underline underline-offset-2">
+            <Link to={isHindi ? "/hi" : "/"} reloadDocument className="underline underline-offset-2">
               {t("Mittal Collections home furnishing store →", "मित्तल कलेक्शंस होम फर्निशिंग स्टोर →")}
             </Link>
           </p>

@@ -38,6 +38,7 @@ const runLoader = (url, { goBackTo, appended = [] } = {}) => {
   const listeners = [];
   let reloads = 0;
   const sandbox = {
+    history: { pushState() {}, replaceState() {} },
     location: { hostname, pathname, search, href: url, reload: () => reloads++ },
     document: {
       createElement: (tagName) => ({ tagName }),
