@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
 
 import User from "../models/User.js";
+import { BROKEN_ADMIN_ROLE_MESSAGE, hasBrokenAdminRole } from "../utils/adminRoleStatus.js";
 import { sendEmail } from "../config/mailer.js";
 import { generateUniqueReferralCode } from "../utils/referral.js";
 import { createAndSendOtp, verifyOtp } from "../utils/otp.js";
@@ -341,6 +342,11 @@ export const login = async (req, res) => {
       });
     }
 
+    // Also only after the password check, and before any token is issued.
+    if (await hasBrokenAdminRole(user)) {
+      return res.status(403).json({ success: false, message: BROKEN_ADMIN_ROLE_MESSAGE });
+    }
+
     // Opportunistic refresh, not a dedicated settings toggle (per the
     // "automatic" design this was built with) -- keeps preferredLanguage
     // current for a returning customer who's since switched the
@@ -476,6 +482,11 @@ export const googleAuth = async (req, res) => {
         success: false,
         message: "Your account has been blocked. Please contact support.",
       });
+    }
+
+    if (user.role === "admin") await user.populate("adminRole");
+    if (await hasBrokenAdminRole(user)) {
+      return res.status(403).json({ success: false, message: BROKEN_ADMIN_ROLE_MESSAGE });
     }
 
     const token = jwt.sign(
