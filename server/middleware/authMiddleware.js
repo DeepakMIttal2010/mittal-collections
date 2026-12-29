@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { BROKEN_ADMIN_ROLE_MESSAGE, hasBrokenAdminRole } from "../utils/adminRoleStatus.js";
 
 const authMiddleware = async (req, res, next) => {
   try {
@@ -56,6 +57,11 @@ const authMiddleware = async (req, res, next) => {
         success: false,
         message: "Your account has been blocked. Please contact support.",
       });
+    }
+
+    // Staff whose role is missing or invalid must not pass as a Full Admin.
+    if (await hasBrokenAdminRole(user)) {
+      return res.status(403).json({ success: false, message: BROKEN_ADMIN_ROLE_MESSAGE });
     }
 
     req.user = user;
