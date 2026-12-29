@@ -1,5 +1,6 @@
 // The Accounting Services pages must not run the Meta Pixel (owner decision 2026-12-29, until the legal
-// review of their privacy text). GA4 stays on them, and the shop and IT Services keep both.
+// review of their privacy text). GA4 stays on them, and the shop keeps both.
+// (IT Services has neither: it-pages-no-trackers.test.mjs.)
 //
 // Meta's script reports every in-app page change by itself, so leaving the Pixel out of a direct visit is not
 // enough: moving between these pages and the rest of the site has to load a new document.
@@ -24,7 +25,7 @@ const ACCOUNTING = [
   "/hi/accounting-services/",
   "/Accounting-Services", // the router accepts any letter case
 ];
-const OTHERS = ["/", "/hi", "/it-services", "/hi/it-services", "/business", "/category/bedsheets", "/policies/privacy-policy", "/accounting-services-guide"];
+const OTHERS = ["/", "/hi", "/business", "/category/bedsheets", "/policies/privacy-policy", "/accounting-services-guide"];
 
 // Runs the page's real inline script the way a browser does: script first, then "load", then maybe one
 // navigation: "back" (Back or Forward), "pushState" or "replaceState" (what the router calls for any in-app link).
@@ -88,7 +89,7 @@ test("no Meta Pixel on any Accounting page; GA4 still runs there", () => {
   }
 });
 
-test("the shop and IT Services keep the Meta Pixel and GA4", () => {
+test("the shop keeps the Meta Pixel and GA4", () => {
   for (const p of OTHERS) {
     const r = visit(INDEX, p);
     assert.deepEqual([r.ga, r.meta, r.scripts], [["js", "config"], ["1309398947938801", "PageView"], [GA_SRC, META_SRC]], p);

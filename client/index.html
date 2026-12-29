@@ -115,7 +115,8 @@
          Tested by scripts/analytics-private-pages.test.mjs.
 
          The Accounting Services pages keep GA4 but not the Meta Pixel (owner
-         decision 2026-12-29, until the legal review of their privacy text). -->
+         decision 2026-12-29, until the legal review of their privacy text). The
+         IT Services pages have neither (owner decision 2026-12-29). -->
     <script>
       var isLocalHost =
         location.hostname === "localhost" ||
@@ -127,10 +128,20 @@
         /^(\/hi)?\/((newsletter|reminders)\/unsubscribe|reset-password\/[^/]+)\/?$/i;
       var isPrivateLinkPage = privateLinkPath.test(location.pathname);
 
-      var noMetaPath = /^(\/hi)?\/accounting-services(\/|$)/i;
-      var isNoMetaPage = noMetaPath.test(location.pathname);
+      // Which trackers a page may run: "none" on IT Services, "ga" (no Meta) on
+      // Accounting Services, "both" elsewhere.
+      var trackersOn = (path) => {
+        try {
+          path = decodeURIComponent(path);
+        } catch {
+          // Not a valid address; compare it as it is.
+        }
+        if (/^((\/hi)?\/it-services|\/policies\/it-services-privacy-policy)\/?$/i.test(path)) return "none";
+        return /^(\/hi)?\/accounting-services(\/|$)/i.test(path) ? "ga" : "both";
+      };
+      var pageTrackers = trackersOn(location.pathname);
 
-      if (isPrivateLinkPage) {
+      if (isPrivateLinkPage || pageTrackers === "none") {
         // The next page would otherwise report this address as its referrer.
         var referrerPolicy = document.createElement("meta");
         referrerPolicy.name = "referrer";
@@ -139,37 +150,40 @@
       }
 
       if (!isLocalHost && !isPrivateLinkPage && !location.pathname.startsWith("/admin")) {
-        // Going back to a private page does not load a new document, so the
-        // analytics started here would still be running. Stop them from
-        // seeing the address (this listener is the first one added) and
-        // load the page again without them.
-        window.addEventListener("popstate", (event) => {
-          if (!privateLinkPath.test(location.pathname)) return;
-          event.stopImmediatePropagation();
-          // GA4 also sends a last event while the page unloads.
-          window["ga-disable-G-1HP8PP1ZDM"] = true;
-          location.reload();
-        });
+        // GA4 also sends a last event while the page unloads.
+        const stopGaFor = (path) => {
+          if (privateLinkPath.test(path) || trackersOn(path) === "none") window["ga-disable-G-1HP8PP1ZDM"] = true;
+        };
 
-        // Moving inside the app between a page with the Pixel and one without it:
-        // load a new document instead, so that it starts with the right trackers.
-        // The trackers wrap these functions later and look at the address after
-        // the call; it has not changed then, so they report nothing.
+        // Moving inside the app between pages with different trackers: load a
+        // new document instead, so that it starts with the right ones. Known
+        // links already do; this catches the others, such as footer links added
+        // in the admin panel. The trackers wrap these functions later and look
+        // at the address after the call; it has not changed then, so they
+        // report nothing.
         ["pushState", "replaceState"].forEach((name) => {
           const original = history[name];
           history[name] = function (state, title, url) {
             const target = url == null ? location : new URL(url, location.href);
-            if (noMetaPath.test(target.pathname) === isNoMetaPage) return original.apply(history, arguments);
+            if (trackersOn(target.pathname) === pageTrackers) return original.apply(history, arguments);
+            stopGaFor(target.pathname);
             location[name === "pushState" ? "assign" : "replace"](target.href);
           };
         });
-        // The same for the browser's Back and Forward buttons.
+
+        // Back / Forward does not load a new document either. When it leads to
+        // a private page or to one with different trackers, stop the analytics
+        // started here from seeing the address (this listener is added before
+        // theirs) and load the page again.
         window.addEventListener("popstate", (event) => {
-          if (noMetaPath.test(location.pathname) === isNoMetaPage) return;
+          if (!privateLinkPath.test(location.pathname) && trackersOn(location.pathname) === pageTrackers) return;
           event.stopImmediatePropagation();
+          stopGaFor(location.pathname);
           location.reload();
         });
+      }
 
+      if (!isLocalHost && !isPrivateLinkPage && pageTrackers !== "none" && !location.pathname.startsWith("/admin")) {
         window.dataLayer = window.dataLayer || [];
         function gtag() {
           dataLayer.push(arguments);
@@ -185,7 +199,7 @@
         });
       }
 
-      if (!isLocalHost && !isPrivateLinkPage && !isNoMetaPage && !location.pathname.startsWith("/admin")) {
+      if (!isLocalHost && !isPrivateLinkPage && pageTrackers === "both" && !location.pathname.startsWith("/admin")) {
         // Meta (Facebook) Pixel — same gating and lazy-load timing as the
         // gtag block above, for the same reasons (keep dev/admin usage out
         // of ad-platform data, don't compete with the app's own JS for the
