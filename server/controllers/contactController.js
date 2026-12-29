@@ -1,54 +1,36 @@
 import ContactMessage from "../models/ContactMessage.js";
-import { isValidRequestId } from "../utils/businessEnquiryConfig.js";
+import { validateContactBody } from "../utils/contactValidation.js";
 import { sendItEnquiryConfirmation } from "../utils/itEnquiryConfirmation.js";
 import { IT_ENQUIRY_SUBJECT, sendItEnquiryNotification } from "../utils/itEnquiryNotification.js";
 import { AC_ENQUIRY_SUBJECT, sendAcEnquiryNotification } from "../utils/acEnquiryNotification.js";
 import { sendAcEnquiryConfirmation } from "../utils/acEnquiryConfirmation.js";
 
-// Was a single regex with 3 quantified groups over overlapping character
-// classes -- CodeQL flagged this as polynomial-backtracking-prone on
-// adversarial input (see productController.js's isValidEmail, same fix
-// mirrored here). Splitting on the LAST "@" with a plain string op first
-// does the same structural check with no backtracking possible.
-const isValidEmail = (email) => {
-  if (!email || typeof email !== "string" || email.length > 254) return false;
-  const atIndex = email.lastIndexOf("@");
-  if (atIndex <= 0 || atIndex === email.length - 1) return false;
-  const localPart = email.slice(0, atIndex);
-  const domainPart = email.slice(atIndex + 1);
-  if (/\s/.test(localPart) || /\s/.test(domainPart)) return false;
-  if (!domainPart.includes(".")) return false;
-  if (domainPart.startsWith(".") || domainPart.endsWith(".")) return false;
-  return true;
-};
+// Log only the error type and code. The full error can quote what the visitor typed (names, phone numbers,
+// message text): Mongoose validation / cast errors and duplicate-key errors do.
+const logError = (label, error) =>
+  console.error(label, String(error?.name || "Error").slice(0, 60), error?.code ?? "");
 
 // ============================
 // SUBMIT MESSAGE (Public)
 // ============================
 export const submitMessage = async (req, res) => {
   try {
-    const { name, email, mobile, subject, message, requestId } = req.body;
-
-    if (!name || !email || !subject || !message) {
-      return res.status(400).json({
-        success: false,
-        message: "Name, email, subject and message are required",
-      });
+    // Types, lengths, honeypot, trimming: see utils/contactValidation.js
+    const checked = validateContactBody(req.body);
+    if (!checked.ok) {
+      return res.status(checked.status).json({ success: false, message: checked.message });
     }
 
-    if (!isValidEmail(email)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address",
-      });
-    }
+    const sentOk = { success: true, message: "Message sent successfully" };
+    // Honeypot hit: answer exactly like a success so a bot learns nothing; nothing is saved or emailed.
+    if (checked.honeypot) return res.status(201).json(sentOk);
 
-    const isItEnquiry = typeof subject === "string" && subject.trim() === IT_ENQUIRY_SUBJECT;
-    const isAcEnquiry = typeof subject === "string" && subject.trim() === AC_ENQUIRY_SUBJECT;
+    const { value } = checked;
+    const isItEnquiry = value.subject === IT_ENQUIRY_SUBJECT;
+    const isAcEnquiry = value.subject === AC_ENQUIRY_SUBJECT;
     // Optional UUID sent by the IT and Accounting forms: a retry / double-click carrying the same
     // id is acknowledged without saving or emailing a second time.
-    const cleanRequestId = isValidRequestId(requestId) ? requestId.toLowerCase() : null;
-    const sentOk = { success: true, message: "Message sent successfully" };
+    const cleanRequestId = checked.requestId;
 
     if (cleanRequestId) {
       const existing = await ContactMessage.findOne({ requestId: cleanRequestId }).select("_id").lean();
@@ -57,12 +39,9 @@ export const submitMessage = async (req, res) => {
 
     let saved;
     try {
+      // Only the validated fields are stored; anything else in the body is ignored.
       saved = await ContactMessage.create({
-        name,
-        email: email.toLowerCase().trim(),
-        mobile,
-        subject,
-        message,
+        ...value,
         ...(cleanRequestId && { requestId: cleanRequestId }),
       });
     } catch (error) {
@@ -122,7 +101,7 @@ export const submitMessage = async (req, res) => {
       }
     }
   } catch (error) {
-    console.error("Submit Message Error:", error);
+    logError("Submit Message Error:", error);
 
     if (!res.headersSent) {
       res.status(500).json({
@@ -149,7 +128,7 @@ export const getMessages = async (req, res) => {
       messages,
     });
   } catch (error) {
-    console.error("Get Messages Error:", error);
+    logError("Get Messages Error:", error);
 
     res.status(500).json({
       success: false,
@@ -180,7 +159,7 @@ export const markAsRead = async (req, res) => {
       message: "Marked as read",
     });
   } catch (error) {
-    console.error("Mark As Read Error:", error);
+    logError("Mark As Read Error:", error);
 
     res.status(500).json({
       success: false,
@@ -210,7 +189,7 @@ export const deleteMessage = async (req, res) => {
       message: "Message deleted successfully",
     });
   } catch (error) {
-    console.error("Delete Message Error:", error);
+    logError("Delete Message Error:", error);
 
     res.status(500).json({
       success: false,

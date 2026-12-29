@@ -176,6 +176,7 @@ function Contact() {
             value={formData.message}
             onChange={handleChange}
             required
+            maxLength={5000}
             className={`${inputClass} resize-none`}
           />
 
