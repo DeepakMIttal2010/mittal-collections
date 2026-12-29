@@ -50,8 +50,8 @@ const itBody = () => ({
 
 const post = (body) => request(app).post("/api/contact").set("User-Agent", UA).send(body);
 const settle = () => new Promise((r) => setTimeout(r, 50));
-// Business alerts only; the customer's confirmation has its own test file.
-const alerts = () => sendEmail.mock.calls.filter(([a]) => a.meta.type !== "ac_enquiry_confirmation");
+// Business alerts only; the customer confirmations (Accounting and IT) have their own test files.
+const alerts = () => sendEmail.mock.calls.filter(([a]) => a.meta.type.startsWith("admin_"));
 const sentOnce = () => vi.waitFor(() => expect(alerts()).toHaveLength(1));
 
 let logSpy, errSpy;
@@ -109,8 +109,6 @@ describe("Accounting enquiry notification email", () => {
     expect(arg.meta.type).toBe("admin_it_enquiry");
     expect(arg.bcc).toEqual(["it-bcc@example.test"]);
     expect(arg.subject).toBe("New IT Services Enquiry – SEO");
-    await settle();
-    sendEmail.mock.calls.splice(1); // the IT customer confirmation has its own test file
 
     const res = await post(acBody({ subject: "Order query", message: "Where is my order?" }));
     expect(res.status).toBe(201);
