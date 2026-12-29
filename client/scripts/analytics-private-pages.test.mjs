@@ -43,6 +43,7 @@ const runLoader = (url, { goBackTo, appended = [] } = {}) => {
       createElement: (tagName) => ({ tagName }),
       head: { appendChild: (el) => appended.push(el) },
     },
+    history: {},
     addEventListener: (type, fn) => listeners.push({ type, fn }),
   };
   sandbox.window = sandbox;

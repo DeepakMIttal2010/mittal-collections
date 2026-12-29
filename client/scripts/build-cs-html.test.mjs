@@ -36,6 +36,7 @@ const runTracker = (html, pathname) => {
   const sandbox = {
     location: { hostname: "www.mittalcollections.com", pathname },
     document: { createElement: () => ({}), head: { appendChild: (el) => scripts.push(el.src) } },
+    history: {},
     addEventListener: (type, fn) => type === "load" && fn(),
   };
   sandbox.window = sandbox;
@@ -95,7 +96,7 @@ test("running the scripts: CS pages set up GA4 only, shop pages GA4 and Meta", (
 // comes from would go on reporting CS pages. The link into the CS site must load a new document.
 test("the IT Services link to the CS site is a full page load", () => {
   const page = read("src/pages/ITServices.jsx");
-  assert.match(page, /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument=\{o\.key === "cs"\}/);
+  assert.match(page, /<Link to=\{isHindi \? o\.path\[1\] : o\.path\[0\]\} reloadDocument=\{o\.key === "cs" \|\| o\.key === "accounting"\}/);
   assert.equal(IT_OTHER_SERVICES.find((o) => o.path[0] === BASE_PATH)?.key, "cs");
 });
 
