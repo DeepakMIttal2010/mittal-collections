@@ -45,6 +45,8 @@ function VisitTracker() {
     if (
       pathname.startsWith("/admin") ||
       isGamePath(pathname) ||
+      // The address contains the password-reset key.
+      /^\/reset-password\//i.test(pathname) ||
       isStaff ||
       isInternalDevice() ||
       navigator.webdriver

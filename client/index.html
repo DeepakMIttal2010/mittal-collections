@@ -110,8 +110,9 @@
          personal token (/reminders/unsubscribe?t=...) and, for the
          newsletter, the subscriber's email address. GA4's page_view and
          Meta's PageView send the full page URL, so both were going to
-         Google and Meta (Meta got the email unredacted). Tested by
-         scripts/analytics-private-pages.test.mjs. -->
+         Google and Meta (Meta got the email unredacted). The same goes for
+         the password-reset page, whose address contains the reset key.
+         Tested by scripts/analytics-private-pages.test.mjs. -->
     <script>
       var isLocalHost =
         location.hostname === "localhost" ||
@@ -119,11 +120,31 @@
         location.hostname.startsWith("192.168.") ||
         location.hostname.endsWith(".local");
 
-      var isPrivateLinkPage = /^(\/hi)?\/(newsletter|reminders)\/unsubscribe\/?$/.test(
-        location.pathname,
-      );
+      var privateLinkPath =
+        /^(\/hi)?\/((newsletter|reminders)\/unsubscribe|reset-password\/[^/]+)\/?$/i;
+      var isPrivateLinkPage = privateLinkPath.test(location.pathname);
+
+      if (isPrivateLinkPage) {
+        // The next page would otherwise report this address as its referrer.
+        var referrerPolicy = document.createElement("meta");
+        referrerPolicy.name = "referrer";
+        referrerPolicy.content = "origin";
+        document.head.appendChild(referrerPolicy);
+      }
 
       if (!isLocalHost && !isPrivateLinkPage && !location.pathname.startsWith("/admin")) {
+        // Going back to a private page does not load a new document, so the
+        // analytics started here would still be running. Stop them from
+        // seeing the address (this listener is the first one added) and
+        // load the page again without them.
+        window.addEventListener("popstate", (event) => {
+          if (!privateLinkPath.test(location.pathname)) return;
+          event.stopImmediatePropagation();
+          // GA4 also sends a last event while the page unloads.
+          window["ga-disable-G-1HP8PP1ZDM"] = true;
+          location.reload();
+        });
+
         window.dataLayer = window.dataLayer || [];
         function gtag() {
           dataLayer.push(arguments);

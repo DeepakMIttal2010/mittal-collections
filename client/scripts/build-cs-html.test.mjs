@@ -69,7 +69,7 @@ test("the CS shell has no Meta Pixel; its GA4 code is byte-identical to the shop
   const [ga, meta, close] = splitTracker(INDEX);
   assert.ok(META.test(meta) && !/gtag\(|G-1HP8PP1ZDM/.test(meta), "only Meta code is removed");
   assert.equal(sha(trackerBlock(CS).replace(/\r\n/g, "\n")), sha(ga + close), "GA4 code differs");
-  assert.equal((CS.match(/G-1HP8PP1ZDM/g) || []).length, 2); // config() + gtag.js URL
+  assert.equal((CS.match(/G-1HP8PP1ZDM/g) || []).length, 3); // config() + gtag.js URL + switched off when going back to a private page
 });
 
 test("the shop shell keeps its Meta Pixel and GA4", () => {
