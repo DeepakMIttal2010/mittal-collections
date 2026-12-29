@@ -226,6 +226,7 @@ function Footer() {
                 <li>
                   <Link
                     to={isHindi ? "/hi/accounting-services" : "/accounting-services"}
+                    reloadDocument // no Meta Pixel there, see index.html
                     className="hover:text-white transition-colors"
                   >
                     {t("Accounting Services", "अकाउंटिंग सर्विसेज़")}
