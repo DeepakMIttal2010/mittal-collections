@@ -151,6 +151,7 @@ const AdminTestimonials = lazyWithReload(
   () => import("../pages/admin/AdminTestimonials"),
 );
 const AdminReviews = lazyWithReload(() => import("../pages/admin/AdminReviews"));
+const AdminCustomerReviews = lazyWithReload(() => import("../pages/admin/AdminCustomerReviews"));
 const AdminQuestions = lazyWithReload(() => import("../pages/admin/AdminQuestions"));
 const AdminPages = lazyWithReload(() => import("../pages/admin/AdminPages"));
 const AdminArticles = lazyWithReload(() => import("../pages/admin/AdminArticles"));
@@ -379,6 +380,7 @@ function AppRoutes() {
           <Route path="subcategories" element={<AdminSubcategories />} />
           <Route path="testimonials" element={<AdminTestimonials />} />
           <Route path="reviews" element={<AdminReviews />} />
+          <Route path="customer-reviews" element={<AdminCustomerReviews />} />
           <Route path="questions" element={<AdminQuestions />} />
           <Route path="pages" element={<AdminPages />} />
           <Route path="articles" element={<AdminArticles />} />

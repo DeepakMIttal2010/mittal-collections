@@ -48,6 +48,8 @@ export const PERMISSION_GROUPS = [
       { key: "rewards-settings", label: "Rewards Settings", to: "/admin/rewards-settings" },
       { key: "testimonials", label: "Testimonials", to: "/admin/testimonials" },
       { key: "reviews", label: "Reviews", to: "/admin/reviews" },
+      // Separate from "reviews": shows guests' mobile numbers and emails.
+      { key: "customer-reviews", label: "Customer Reviews", to: "/admin/customer-reviews" },
       { key: "questions", label: "Questions", to: "/admin/questions" },
       // An action permission, not a page — no "to", so it never maps to a
       // route or a sidebar entry. Reversing a review's bonus needs it on

@@ -1,0 +1,266 @@
+import CustomerReview from "../models/CustomerReview.js";
+import Product from "../models/Product.js";
+import { cleanText } from "../utils/businessEnquiryConfig.js";
+import { escapeRegex } from "../utils/escapeRegex.js";
+import { takeSubmissionSlot } from "../utils/customerReviewRate.js";
+import { CONSENT_VERSION } from "../utils/customerReviewConsent.js";
+import {
+  LIMITS,
+  REASON_CODES,
+  REVIEW_TYPES,
+  STATUSES,
+  STATUSES_NEEDING_REASON,
+  TRANSITIONS,
+  generateReviewNo,
+  hasReadableText,
+  hideText,
+  submissionsOpen,
+  validateHideList,
+  validateSubmission,
+} from "../utils/customerReviewConfig.js";
+
+// Error type and code only: a full database error can quote what the
+// customer typed.
+const logError = (label, error) =>
+  console.error(`Customer review ${label} failed`, String(error?.name || "Error").slice(0, 60), error?.code ?? "");
+
+const fail = (res, status, message) => res.status(status).json({ success: false, message });
+
+// Never accept a review until the unique indexes exist, otherwise a double
+// click could be stored twice.
+let indexReady = null;
+const ensureIndexes = () => {
+  if (!indexReady) {
+    indexReady = CustomerReview.init().catch((error) => {
+      indexReady = null;
+      throw error;
+    });
+  }
+  return indexReady;
+};
+
+const reviewNoFor = async (requestId) =>
+  (await CustomerReview.findOne({ requestId }).select("reviewNo").lean())?.reviewNo;
+
+// ============================
+// SUBMIT (Public, no login) — closed unless switched on
+// ============================
+export const submitCustomerReview = async (req, res) => {
+  try {
+    if (!submissionsOpen()) return fail(res, 503, "Reviews are not open yet. Please contact us on WhatsApp.");
+
+    // Honeypot: people never see this field. Answer like a success, store nothing.
+    if (req.body?.website) return res.status(201).json({ success: true, reviewNo: generateReviewNo() });
+
+    const { error: invalid, value } = validateSubmission(req.body);
+    if (invalid) return fail(res, 400, invalid);
+
+    await ensureIndexes();
+
+    // A retry or double click carries the same id: same answer, no new record.
+    const earlier = await reviewNoFor(value.requestId);
+    if (earlier) return res.status(200).json({ success: true, reviewNo: earlier });
+
+    const slot = await takeSubmissionSlot(req.ip);
+    if (!slot.allowed) {
+      res.set("Retry-After", String(slot.retryAfterSeconds));
+      return fail(res, 429, "Too many reviews from this network. Please try again later or contact us on WhatsApp.");
+    }
+
+    if (value.product && !(await Product.exists({ _id: value.product }))) return fail(res, 400, "Product is invalid");
+
+    const now = new Date();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        const saved = await CustomerReview.create({
+          ...value,
+          reviewNo: generateReviewNo(),
+          consentAt: value.publishConsent ? now : null,
+          consentVersion: value.publishConsent ? CONSENT_VERSION : "",
+          history: [{ action: "submitted", to: "pending", at: now }],
+        });
+        return res.status(201).json({ success: true, reviewNo: saved.reviewNo });
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+        const winner = await reviewNoFor(value.requestId);
+        if (winner) return res.status(200).json({ success: true, reviewNo: winner });
+        // Otherwise the review number collided: draw a new one.
+      }
+    }
+    throw new Error("Could not allocate a review number");
+  } catch (error) {
+    logError("submit", error);
+    return fail(res, 500, "Something went wrong. Please try again.");
+  }
+};
+
+// ============================
+// ADMIN: LIST
+// ============================
+// No mobile or email here: they are only in the single-review view.
+const LIST_FIELDS = "reviewNo type rating title content productText name status publishConsent wantsReply createdAt";
+
+const positiveInt = (raw, fallback) => {
+  if (raw === undefined || raw === "") return fallback;
+  return typeof raw === "string" && /^\d{1,6}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null;
+};
+
+export const listCustomerReviews = async (req, res) => {
+  try {
+    const { status = "", type = "", rating = "", search = "" } = req.query;
+    if ([status, type, rating, search].some((v) => typeof v !== "string")) return fail(res, 400, "Invalid filter");
+    if (status && !STATUSES.includes(status)) return fail(res, 400, "Invalid status filter");
+    if (type && !REVIEW_TYPES.includes(type)) return fail(res, 400, "Invalid type filter");
+    if (rating && !/^[1-5]$/.test(rating)) return fail(res, 400, "Invalid rating filter");
+    const page = positiveInt(req.query.page, 1);
+    const limit = positiveInt(req.query.limit, 20);
+    if (page === null || limit === null) return fail(res, 400, "Invalid page");
+    const pageSize = Math.min(limit, 100);
+
+    // Deleted reviews are listed only when asked for.
+    const filter = { status: status || { $ne: "deleted" } };
+    if (type) filter.type = type;
+    if (rating) filter.rating = Number(rating);
+    const term = search.trim().slice(0, 100);
+    if (term) {
+      const rx = new RegExp(escapeRegex(term), "i");
+      filter.$or = ["reviewNo", "name", "productText", "orderNumber", "title", "content"].map((f) => ({ [f]: rx }));
+    }
+
+    const [reviews, total] = await Promise.all([
+      CustomerReview.find(filter)
+        .select(LIST_FIELDS)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+      CustomerReview.countDocuments(filter),
+    ]);
+    res.json({
+      success: true,
+      reviews,
+      total,
+      page,
+      pages: Math.max(Math.ceil(total / pageSize), 1),
+      submissionsOpen: submissionsOpen(),
+    });
+  } catch (error) {
+    logError("list", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+// ============================
+// ADMIN: ONE REVIEW
+// ============================
+export const getCustomerReview = async (req, res) => {
+  try {
+    const review = await CustomerReview.findById(req.params.id).populate("product", "name slug").lean();
+    if (!review) return fail(res, 404, "Review not found");
+    res.json({ success: true, review, nextStatuses: TRANSITIONS[review.status] });
+  } catch (error) {
+    logError("detail", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+const historyEntry = (req, entry) => ({ ...entry, by: req.user._id, byName: req.user.name || "", at: new Date() });
+
+// ============================
+// ADMIN: CHANGE STATUS (approve / reject / delete / back to pending)
+// ============================
+export const updateCustomerReviewStatus = async (req, res) => {
+  try {
+    const { status, expectedStatus, reasonCode = "", reason = "" } = req.body || {};
+    if (!STATUSES.includes(status) || !STATUSES.includes(expectedStatus)) return fail(res, 400, "Invalid status");
+    if (!TRANSITIONS[expectedStatus].includes(status)) {
+      return fail(res, 400, `A ${expectedStatus} review cannot be changed to ${status}`);
+    }
+
+    const reasonText = cleanText(reason);
+    if (reasonText === null || reasonText.length > LIMITS.reason) return fail(res, 400, "Reason is invalid or too long");
+    if (reasonCode !== "" && !REASON_CODES.includes(reasonCode)) return fail(res, 400, "Invalid reason");
+    if (STATUSES_NEEDING_REASON.includes(status)) {
+      if (!reasonCode) return fail(res, 400, "Please choose a reason");
+      if (reasonCode === "other" && !reasonText) return fail(res, 400, "Please explain the reason");
+    }
+
+    const current = await CustomerReview.findById(req.params.id).select("publishConsent").lean();
+    if (!current) return fail(res, 404, "Review not found");
+    if (status === "approved" && !current.publishConsent) {
+      return fail(res, 409, "The customer did not agree to publish this. It can only be kept as private feedback.");
+    }
+
+    // One atomic update: the status and its history entry change together,
+    // and only if nobody else changed the status meanwhile.
+    const updated = await CustomerReview.findOneAndUpdate(
+      { _id: req.params.id, status: expectedStatus, ...(status === "approved" && { publishConsent: true }) },
+      {
+        $set: { status },
+        $push: {
+          history: historyEntry(req, {
+            action: "status",
+            from: expectedStatus,
+            to: status,
+            reasonCode,
+            reason: reasonText,
+          }),
+        },
+      },
+      { returnDocument: "after", runValidators: true },
+    )
+      .select("status")
+      .lean();
+    if (!updated) return fail(res, 409, "This review was just changed. Please refresh and try again.");
+    res.json({ success: true, status: updated.status });
+  } catch (error) {
+    logError("status change", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+// ============================
+// ADMIN: HIDE PERSONAL DETAILS in the public version
+// ============================
+// The body lists exact pieces of the original to cover up; an empty list
+// shows the original again. The original itself never changes.
+export const redactCustomerReview = async (req, res) => {
+  try {
+    const { error: invalid, value: pieces } = validateHideList(req.body?.hide);
+    if (invalid) return fail(res, 400, invalid);
+
+    const review = await CustomerReview.findById(req.params.id).select("title content").lean();
+    if (!review) return fail(res, 404, "Review not found");
+    if (pieces.some((p) => !review.title.includes(p) && !review.content.includes(p))) {
+      return fail(res, 400, "Text to hide must match the review exactly");
+    }
+
+    const publicTitle = pieces.length ? hideText(review.title, pieces) : null;
+    const publicText = pieces.length ? hideText(review.content, pieces) : null;
+    if (pieces.length && !hasReadableText(publicText)) {
+      return fail(res, 400, "Nothing would be left to read. Reject the review instead.");
+    }
+
+    const updated = await CustomerReview.findOneAndUpdate(
+      { _id: req.params.id, status: { $ne: "deleted" } },
+      {
+        $set: { publicTitle, publicText },
+        // How many pieces, never the hidden text itself.
+        $push: {
+          history: historyEntry(req, {
+            action: "redacted",
+            reason: pieces.length ? `${pieces.length} piece(s) of text hidden` : "Original text restored",
+          }),
+        },
+      },
+      { returnDocument: "after", runValidators: true },
+    )
+      .select("publicTitle publicText")
+      .lean();
+    if (!updated) return fail(res, 409, "A deleted review cannot be edited. Restore it first.");
+    res.json({ success: true, publicTitle: updated.publicTitle, publicText: updated.publicText });
+  } catch (error) {
+    logError("redact", error);
+    fail(res, 500, "Server Error");
+  }
+};

@@ -89,6 +89,7 @@ const NAV_GROUPS = [
       { to: "/admin/rewards-settings", icon: FaAward, label: "Rewards Settings" },
       { to: "/admin/testimonials", icon: FaCommentDots, label: "Testimonials" },
       { to: "/admin/reviews", icon: FaStar, label: "Reviews" },
+      { to: "/admin/customer-reviews", icon: FaCommentDots, label: "Customer Reviews" },
       { to: "/admin/questions", icon: FaQuestionCircle, label: "Questions" },
     ],
   },
