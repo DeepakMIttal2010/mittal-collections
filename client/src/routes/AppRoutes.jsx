@@ -260,7 +260,7 @@ function AppRoutes() {
           />
           <Route
             path="/blankets"
-            element={<Navigate to="/category/dohars" replace />}
+            element={<Navigate to="/category/blankets" replace />}
           />
           <Route
             path="/offers"

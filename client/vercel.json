@@ -31,7 +31,7 @@
     { "source": "/towels", "destination": "/category/towels", "permanent": true },
     { "source": "/curtains", "destination": "/category/curtains", "permanent": true },
     { "source": "/pillows", "destination": "/category/cushions", "permanent": true },
-    { "source": "/blankets", "destination": "/category/dohars", "permanent": true },
+    { "source": "/blankets", "destination": "/category/blankets", "permanent": true },
     { "source": "/offers", "destination": "/trending", "permanent": true },
     {
       "source": "/category/hotel",
