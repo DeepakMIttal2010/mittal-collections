@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-// Customer Reviews, Phase 1: admin page only. The API is fully mocked in the
+// Customer Reviews: admin page and its bell alert. The API is fully mocked in the
 // browser and every unmocked write is aborted, so nothing reaches a server.
 
 const DEV_PORTS = new Set(["5173", "5174", "5175"]);
@@ -15,8 +15,9 @@ const REVIEW = {
 async function setup(page, { user = OWNER, review = {} } = {}) {
   const state = {
     puts: [],
+    bell: { customer: 1, messages: 1 },
     review: {
-      ...REVIEW, mobile: "9822222222", email: "", orderNumber: "", consentAt: REVIEW.createdAt, publicText: null, publicTitle: null,
+      ...REVIEW, mobile: "9822222222", email: "", orderNumber: "", consentAt: REVIEW.createdAt, detailsConsentAt: REVIEW.createdAt, detailsConsentVersion: "2027-01-v1", removalRequestedAt: null, publicText: null, publicTitle: null,
       history: [{ action: "submitted", from: null, to: "pending", byName: "customer", at: REVIEW.createdAt }], ...review,
     },
   };
@@ -34,19 +35,34 @@ async function setup(page, { user = OWNER, review = {} } = {}) {
     if (req.method() === "PUT" && url.pathname.startsWith("/api/customer-reviews/")) {
       const body = req.postDataJSON();
       state.puts.push([at, body]);
+      if (at.endsWith("/seen") || at === "/mark-all-read") state.bell.customer = 0;
+      else if (body.reasonCode === "customer_request") state.review.removalRequestedAt = `${body.requestedOn}T00:00:00+05:30`;
       if (at.endsWith("/status")) {
         state.review.history.push({ action: "status", from: state.review.status, to: body.status, reasonCode: body.reasonCode, reason: body.reason, byName: "E2E Owner", at: REVIEW.createdAt });
         state.review.status = body.status;
-      } else state.review.publicText = "Late delivery. Call •••";
+      } else if (at.endsWith("/redact")) state.review.publicText = "Late delivery. Call •••";
+      return route.fulfill({ json: { success: true } });
+    }
+    if (req.method() === "PUT" && url.pathname === "/api/admin/notifications/mark-all-read") {
+      state.puts.push(["all", null]);
+      state.bell.messages = 0;
       return route.fulfill({ json: { success: true } });
     }
     if (req.method() !== "GET") return route.abort();
+    if (url.pathname === "/api/admin/notifications") {
+      const { customer, messages } = state.bell;
+      const notifications = [
+        ...(customer ? [{ id: ID, type: "customer-review", title: "New customer review · 1★", subtitle: "Service · Wants a reply", createdAt: REVIEW.createdAt, link: "/admin/customer-reviews" }] : []),
+        ...(messages ? [{ id: "m1", type: "message", title: "New message from Ravi", subtitle: "Hi", createdAt: REVIEW.createdAt, link: "/admin/messages" }] : []),
+      ];
+      return route.fulfill({ json: { success: true, notifications, totalUnread: customer + messages, unseenCustomerReviewsCount: customer } });
+    }
     if (url.pathname === "/api/customer-reviews/admin") {
       const { mobile: _m, history: _h, ...row } = state.review;
       return route.fulfill({ json: { success: true, reviews: [row], total: 1, page: 1, pages: 1, submissionsOpen: false } });
     }
     if (at === `/admin/${ID}`) {
-      const nextStatuses = state.review.status === "pending" ? ["approved", "rejected", "deleted"] : ["pending"];
+      const nextStatuses = state.review.removalRequestedAt ? [] : state.review.status === "pending" ? ["approved", "rejected", "deleted"] : ["pending"];
       return route.fulfill({ json: { success: true, review: state.review, nextStatuses } });
     }
     return route.fulfill({ json: { success: false } });
@@ -95,6 +111,53 @@ test("hides exact words and shows the public version beside the original", async
   await page.getByRole("button", { name: "Hide these words" }).click();
   await expect(page.getByText("Late delivery. Call •••")).toBeVisible();
   expect(state.puts).toEqual([[`/${ID}/redact`, { hide: ["9822222222"] }]]);
+});
+
+test("a removal the customer asked for needs its date and is final", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/admin/customer-reviews");
+  await page.getByRole("button", { name: /Asha Verma/ }).click();
+  // Not offered among the ordinary delete reasons.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByLabel("Reason").locator("option", { hasText: "Customer asked" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Remove at customer's request" }).click();
+  await expect(page.getByText(/This cannot be undone/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  expect(state.puts).toHaveLength(0); // no date yet
+  await page.getByLabel("Day the customer asked").fill("2026-12-30");
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(page.getByText(/asked for removal on 30\/12\/2026/)).toBeVisible();
+  expect(state.puts).toEqual([[`/${ID}/status`, { status: "deleted", expectedStatus: "pending", reasonCode: "customer_request", reason: "", requestedOn: "2026-12-30" }]]);
+  for (const name of ["Move back to pending", "Remove at customer's request", "Delete"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("the bell clears customer reviews and other alerts separately", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/admin/customer-reviews");
+  await page.locator(".notification-btn").click();
+  await expect(page.locator(".notification-badge")).toHaveText("2");
+  await page.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(page.locator(".notification-badge")).toHaveText("1");
+  await expect(page.getByText("Service · Wants a reply")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Mark customer reviews as read (1)" }).click();
+  await expect(page.locator(".notification-badge")).toHaveCount(0);
+  await expect(page.getByText("No new notifications")).toBeVisible();
+  expect(state.puts.map(([at]) => at)).toEqual(["all", "/mark-all-read"]);
+});
+
+test("clicking the alert marks only that review as seen and opens the page", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/admin");
+  await page.locator(".notification-btn").click();
+  await page.getByRole("button", { name: /New customer review/ }).click();
+  await expect(page).toHaveURL(/\/admin\/customer-reviews/);
+  await expect(page.locator(".notification-badge")).toHaveText("1");
+  expect(state.puts.map(([at]) => at)).toEqual([`/${ID}/seen`]);
 });
 
 test("private feedback cannot be approved", async ({ page }) => {

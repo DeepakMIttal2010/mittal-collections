@@ -15,7 +15,13 @@ const STATUS_STYLE = {
   rejected: "bg-red-100 text-red-900",
   deleted: "bg-slate-200 text-slate-700",
 };
-const ACTION_LABEL = { approved: "Approve", rejected: "Reject", deleted: "Delete", pending: "Move back to pending" };
+const ACTION_LABEL = {
+  approved: "Approve",
+  rejected: "Reject",
+  deleted: "Delete",
+  pending: "Move back to pending",
+  removal: "Remove at customer's request",
+};
 
 // Must match REASON_CODES in server/utils/customerReviewConfig.js.
 const REASONS = [
@@ -29,6 +35,18 @@ const REASONS = [
   ["other", "Other (explain below)"],
 ];
 const REASON_LABEL = Object.fromEntries(REASONS);
+// Has its own form, because it needs a date and cannot be undone.
+const REMOVAL = "customer_request";
+
+const HISTORY_LABEL = {
+  submitted: "Received",
+  redacted: "Text hidden/restored",
+  contact_cleared: "Old contact details deleted",
+};
+
+// India calendar day, YYYY-MM-DD, as a date input wants it.
+const istDay = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const fmtDay = (d) => new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
 
 const fmt = (d) => (d ? new Date(d).toLocaleString("en-IN") : "—");
 const input = "border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white";
@@ -52,10 +70,12 @@ function Detail({ id, onClose, onChanged }) {
   const [nextStatuses, setNextStatuses] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // "rejected" or "deleted" while the reason form is open.
+  // "rejected", "deleted" or "removal" while that form is open.
   const [asking, setAsking] = useState("");
   const [reasonCode, setReasonCode] = useState("");
   const [reason, setReason] = useState("");
+  const [requestedOn, setRequestedOn] = useState("");
+  const [today] = useState(() => istDay(Date.now()));
   const [hide, setHide] = useState("");
   const headingRef = useRef(null);
 
@@ -84,6 +104,7 @@ function Detail({ id, onClose, onChanged }) {
       setAsking("");
       setReasonCode("");
       setReason("");
+      setRequestedOn("");
       setHide("");
       onChanged();
     } else setError(res.message || "Something went wrong");
@@ -94,6 +115,11 @@ function Detail({ id, onClose, onChanged }) {
 
   const changeStatus = (status) =>
     act(() => updateCustomerReviewStatus(id, { status, expectedStatus: review.status, reasonCode, reason }));
+
+  const recordRemoval = () =>
+    act(() =>
+      updateCustomerReviewStatus(id, { status: "deleted", expectedStatus: review.status, reasonCode: REMOVAL, reason, requestedOn }),
+    );
 
   const chooseStatus = (status) => {
     setError("");
@@ -145,6 +171,13 @@ function Detail({ id, onClose, onChanged }) {
         </p>
       )}
 
+      {review.removalRequestedAt && (
+        <p className="text-sm bg-red-50 border border-red-200 text-red-900 rounded-lg px-3 py-2 mb-3">
+          The customer asked for removal on {fmtDay(review.removalRequestedAt)}. It cannot be restored and will be deleted for
+          good within 30 days of that date.
+        </p>
+      )}
+
       <Stars value={review.rating} />
       {review.title && <h3 className="font-semibold mt-1 break-words">{review.title}</h3>}
       <p className="whitespace-pre-line break-words my-2">{review.content}</p>
@@ -163,6 +196,7 @@ function Detail({ id, onClose, onChanged }) {
         {line("Mobile (private)", review.mobile)}
         {line("Email (private)", review.email)}
         {line("Order no. (unchecked)", review.orderNumber)}
+        {line("Privacy notice accepted", `${fmt(review.detailsConsentAt)} (${review.detailsConsentVersion})`)}
         {line("Consent to publish", review.publishConsent ? `Given ${fmt(review.consentAt)}` : "Not given")}
       </dl>
 
@@ -180,29 +214,44 @@ function Detail({ id, onClose, onChanged }) {
             {ACTION_LABEL[s]}
           </button>
         ))}
+        {!review.removalRequestedAt && (
+          <button type="button" disabled={busy} onClick={() => { setError(""); setAsking("removal"); }} className={`${button} border border-red-300 text-red-800 bg-white`}>
+            {ACTION_LABEL.removal}
+          </button>
+        )}
       </div>
 
       {asking && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            changeStatus(asking);
+            if (asking === "removal") recordRemoval();
+            else changeStatus(asking);
           }}
           className="border border-slate-200 rounded-lg p-3 mb-4 space-y-2"
         >
-          <p className="text-sm font-medium">{ACTION_LABEL[asking]} this review?</p>
+          <p className="text-sm font-medium">{asking === "removal" ? "Remove this review because the customer asked?" : `${ACTION_LABEL[asking]} this review?`}</p>
           <p className="text-xs text-slate-600">
-            A review is not rejected just for being negative. You can move it back to pending later.
+            {asking === "removal"
+              ? "This cannot be undone. First check that the request is from the person who wrote the review."
+              : "A review is not rejected just for being negative. You can move it back to pending later."}
           </p>
-          <label className="block text-sm">
-            <span className="block text-slate-600 mb-1">Reason</span>
-            <select required className={`${input} w-full`} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-              <option value="">Choose a reason</option>
-              {REASONS.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
+          {asking === "removal" ? (
+            <label className="block text-sm">
+              <span className="block text-slate-600 mb-1">Day the customer asked</span>
+              <input type="date" required min={istDay(review.createdAt)} max={today} className={input} value={requestedOn} onChange={(e) => setRequestedOn(e.target.value)} />
+            </label>
+          ) : (
+            <label className="block text-sm">
+              <span className="block text-slate-600 mb-1">Reason</span>
+              <select required className={`${input} w-full`} value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
+                <option value="">Choose a reason</option>
+                {REASONS.filter(([value]) => value !== REMOVAL).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block text-sm">
             <span className="block text-slate-600 mb-1">Details{reasonCode === "other" ? "" : " (optional)"}</span>
             <textarea
@@ -215,7 +264,7 @@ function Detail({ id, onClose, onChanged }) {
             />
           </label>
           <div className="flex gap-2">
-            <button disabled={busy} className={`${button} bg-red-700 text-white`}>Confirm {ACTION_LABEL[asking].toLowerCase()}</button>
+            <button disabled={busy} className={`${button} bg-red-700 text-white`}>Confirm {asking === "removal" ? "removal" : ACTION_LABEL[asking].toLowerCase()}</button>
             <button type="button" disabled={busy} onClick={() => setAsking("")} className={`${button} border border-slate-300`}>Cancel</button>
           </div>
         </form>
@@ -253,7 +302,7 @@ function Detail({ id, onClose, onChanged }) {
         {review.history.map((h, i) => (
           <li key={i} className="text-slate-700 break-words">
             <strong>
-              {h.action === "submitted" ? "Received" : h.action === "redacted" ? "Text hidden/restored" : `${STATUS_LABEL[h.from]} → ${STATUS_LABEL[h.to]}`}
+              {HISTORY_LABEL[h.action] || `${STATUS_LABEL[h.from]} → ${STATUS_LABEL[h.to]}`}
             </strong>
             {h.reasonCode && ` · ${REASON_LABEL[h.reasonCode] || h.reasonCode}`}
             {h.reason && ` · ${h.reason}`}
