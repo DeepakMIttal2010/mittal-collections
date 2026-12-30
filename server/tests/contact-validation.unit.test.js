@@ -156,3 +156,60 @@ describe("honeypot", () => {
     expect(validateContactBody(shopPayload()).honeypot).toBe(false);
   });
 });
+
+// The mailer splits a recipient on "," and ";" (admin lists need that), so a customer address must be exactly one.
+describe("email: exactly one address", () => {
+  const rejected = {
+    comma: "a@example.com,b@example.org",
+    "comma and space": "a@example.com, b@example.org",
+    semicolon: "a@example.com;b@example.org",
+    "separator before one address": "a,b@example.com",
+    "separator after one address": "a@example.com,",
+    "two @ signs": "a@b@example.com",
+    "display name form": "Ravi<ravi@example.com>",
+    "quoted local part": '"a"@example.com',
+    "colon": "mailto:a@example.com",
+    "NUL inside": "a\u0000b@example.com",
+    "newline inside": "a@example.com\nbcc:b@example.org",
+    "invisible direction mark": "a\u202eb@example.com",
+    "a full-length list": Array.from({ length: 30 }, (_, i) => `${i}@a.io`).join(","),
+  };
+  for (const [label, email] of Object.entries(rejected)) {
+    it(`${label} is rejected`, () => {
+      expect(validateContactBody(shopPayload({ email }))).toEqual({ ok: false, status: 400, message: "Please enter a valid email address" });
+    });
+  }
+  it("ordinary single addresses are still accepted", () => {
+    for (const email of ["ravi@example.com", "ravi.sharma+shop@mail.example.co.in", "o'brien@example.com", "a_b-c@ex-ample.com", "रवि@example.com"]) {
+      expect(validateContactBody(shopPayload({ email })), email).toMatchObject({ ok: true, value: { email } });
+    }
+  });
+});
+
+describe("name and subject: one clean line", () => {
+  for (const field of ["name", "subject"]) {
+    const clean = (v) => validateContactBody(shopPayload({ [field]: v }));
+    it(`${field}: line breaks and control characters become one space`, () => {
+      expect(clean("Ravi\r\nBcc: x@example.org").value[field]).toBe("Ravi Bcc: x@example.org");
+      expect(clean("A\u0000\u0007\tB\u007fC\u0085D\u2028E\u2029F").value[field]).toBe("A B C D E F");
+    });
+    it(`${field}: characters that reverse the text direction are removed`, () => {
+      expect(clean("Ravi\u202egnp.exe\u2066x\u2069").value[field]).toBe("Ravi gnp.exe x");
+    });
+    it(`${field}: only control characters counts as blank`, () => {
+      expect(clean("\u0000\u202e\u0007")).toMatchObject({ ok: false, status: 400, message: "Name, email, subject and message are required" });
+    });
+    it(`${field}: Hindi and English text is unchanged`, () => {
+      // \u200d and \u200c are invisible but change how Hindi letters join, so they must stay.
+      for (const v of ["दीपक मित्तल", "क्\u200dष", "क्\u200cष", "José O'Brien-Smith", "Meena  Gupta (Delhi) & Co.", "Ravi 🙂"]) expect(clean(v).value[field]).toBe(v);
+    });
+    it(`${field}: length is measured after cleaning`, () => {
+      const max = CONTACT_LIMITS[field];
+      expect(clean(`${"a".repeat(max)}\u0000\u0000`).ok).toBe(true);
+      expect(clean(`${"a".repeat(max)}\u0000b`).ok).toBe(false);
+    });
+  }
+  it("the message keeps its line breaks", () => {
+    expect(validateContactBody(shopPayload({ message: "line 1\nline 2" })).value.message).toBe("line 1\nline 2");
+  });
+});
