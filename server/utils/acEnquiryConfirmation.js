@@ -1,6 +1,5 @@
 import { sendEmail } from "../config/mailer.js";
-import ContactMessage from "../models/ContactMessage.js";
-import { AC_ENQUIRY_SUBJECT } from "./acEnquiryNotification.js";
+import { sendLimitedConfirmation } from "./enquiryConfirmationLimit.js";
 
 // "We received your enquiry" email to the person who filled in the Accounting Services form.
 //
@@ -13,7 +12,6 @@ const SITE = "https://www.mittalcollections.com";
 // Same public business line as client/src/config/businessContact.js (a test compares the two).
 export const AC_WHATSAPP_URL = "https://wa.me/919711208074";
 const CONTACT_EMAIL = "info@mittalcollections.com";
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const COPY = {
   en: {
@@ -81,16 +79,11 @@ export const buildAcConfirmationEmail = () => {
   return { subject: "We received your enquiry – Mittal Collections Accounting Services", html, text };
 };
 
-// Called only AFTER the enquiry is saved. Returns false when skipped (this address had an enquiry in the
-// last 24 hours). Throws if sending fails; the caller must catch.
-export const sendAcEnquiryConfirmation = async (doc) => {
-  const earlier = await ContactMessage.exists({
-    _id: { $ne: doc._id },
-    email: doc.email,
-    subject: AC_ENQUIRY_SUBJECT,
-    createdAt: { $gte: new Date(Date.now() - ONE_DAY_MS) },
+// Called only AFTER the enquiry is saved. Returns false when held back by the limits in
+// enquiryConfirmationLimit.js. Throws if sending fails; the caller must catch.
+export const sendAcEnquiryConfirmation = (enquiry) =>
+  sendLimitedConfirmation({
+    enquiry,
+    type: "ac_enquiry_confirmation",
+    send: () => sendEmail({ to: enquiry.email, ...buildAcConfirmationEmail(), meta: { type: "ac_enquiry_confirmation" } }),
   });
-  if (earlier) return false;
-  await sendEmail({ to: doc.email, ...buildAcConfirmationEmail(), meta: { type: "ac_enquiry_confirmation" } });
-  return true;
-};

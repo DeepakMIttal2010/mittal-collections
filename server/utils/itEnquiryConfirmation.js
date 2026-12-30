@@ -1,6 +1,5 @@
 import { sendEmail } from "../config/mailer.js";
-import MailLog from "../models/MailLog.js";
-import { logMailSkip } from "./mailLog.js";
+import { sendLimitedConfirmation } from "./enquiryConfirmationLimit.js";
 import { IT_ENQUIRY_DEFAULT_TO } from "./itEnquiryNotification.js";
 
 // "We received your enquiry" email to the person who filled in the IT Services form.
@@ -14,7 +13,6 @@ const SITE = "https://www.mittalcollections.com";
 const PRIVACY_URL = `${SITE}/policies/it-services-privacy-policy`;
 // Same public business line as client/src/config/businessContact.js (a test compares the two).
 export const IT_WHATSAPP_URL = "https://wa.me/919711208074";
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 const COPY = {
   en: {
@@ -79,45 +77,11 @@ export const buildItConfirmationEmail = () => {
   return { subject: "We received your enquiry – Mittal Collections IT Services", html, text };
 };
 
-// The Mail Log row that proves "accepted" is written just after the send, not before it. An address is held
-// here meanwhile, so a burst of enquiries cannot slip several emails through. A failed send releases it.
-const HOLD_MS = 60 * 1000;
-const held = new Map(); // address -> time taken
-const hold = (email) => {
-  const now = Date.now();
-  for (const [key, at] of held) if (now - at > HOLD_MS) held.delete(key);
-  if (held.has(email)) return false;
-  held.set(email, now);
-  return true;
-};
-
-const confirmedRecently = (email) =>
-  MailLog.exists({
-    recipient: email,
+// Called only AFTER the enquiry is saved. Returns false when held back by the limits in
+// enquiryConfirmationLimit.js. Throws if sending fails; the caller must catch.
+export const sendItEnquiryConfirmation = (enquiry) =>
+  sendLimitedConfirmation({
+    enquiry,
     type: "it_enquiry_confirmation",
-    status: "accepted",
-    createdAt: { $gte: new Date(Date.now() - ONE_DAY_MS) },
+    send: () => sendEmail({ to: enquiry.email, ...buildItConfirmationEmail(), meta: { type: "it_enquiry_confirmation" } }),
   });
-
-// Called only AFTER the enquiry is saved. Returns false when skipped: this address already had a confirmation
-// ACCEPTED by the email service in the last 24 hours (an earlier enquiry alone, or a failed send, does not
-// count). The skip is shown in Communication History. Throws if sending fails; the caller must catch.
-export const sendItEnquiryConfirmation = async (doc) => {
-  const email = doc.email;
-  const skip = () => {
-    logMailSkip({ sendId: `it-confirmation-${doc._id}`, type: "it_enquiry_confirmation", recipient: email, reasonCode: "RECENT_CONFIRMATION" });
-    return false;
-  };
-  if (!hold(email)) return skip();
-  try {
-    if (await confirmedRecently(email)) {
-      held.delete(email);
-      return skip();
-    }
-    await sendEmail({ to: email, ...buildItConfirmationEmail(), meta: { type: "it_enquiry_confirmation" } });
-    return true;
-  } catch (error) {
-    held.delete(email);
-    throw error;
-  }
-};
