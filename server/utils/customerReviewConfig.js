@@ -9,6 +9,7 @@ import {
   normaliseMobile,
 } from "./businessEnquiryConfig.js";
 import { CONSENT_VERSION } from "./customerReviewConsent.js";
+import { istDateString, istDayStart, istTodayString } from "./istDate.js";
 
 // Customer Reviews, Phase 1: feedback anyone can leave without an account.
 // Separate from the product Review module (login + delivered order + loyalty
@@ -61,6 +62,13 @@ export const LIMITS = Object.freeze({
   hideMaxLength: 200,
 });
 
+// How long data is kept, in days. Counted from: the day it was sent
+// (general), the day it was rejected or deleted (closed), the day the
+// customer asked for removal (customerRequest). The privacy notice promises
+// these periods, so change both together. safetyDays: how much earlier the
+// daily cleanup acts, to keep the promise even if a run is missed.
+export const RETENTION = Object.freeze({ generalDays: 365, closedDays: 90, customerRequestDays: 30, safetyDays: 2 });
+
 // Only a final version such as "2027-01-v1" counts as approved wording;
 // "draft" or anything else unexpected does not.
 const FINAL_CONSENT_VERSION = /^\d{4}-\d{2}-v\d+$/;
@@ -111,6 +119,7 @@ const optionalFlag = (raw, label) => {
 export const validateSubmission = (body) => {
   if (!body || typeof body !== "object" || Array.isArray(body)) return bad("Invalid request");
   if (!isValidRequestId(body.requestId)) return bad("Invalid request");
+  if (body.detailsConsent !== true) return bad("Please agree that we may store and use your feedback");
 
   const { type, rating } = body;
   if (typeof type !== "string" || !REVIEW_TYPES.includes(type)) return bad("Please choose what you are reviewing");
@@ -129,27 +138,33 @@ export const validateSubmission = (body) => {
   if (!content) return bad("Please write your review");
   if (content.length > LIMITS.content) return bad("Review is too long");
 
+  // Contact details are only kept to send a reply. Without that request they
+  // are dropped here, whatever the form sent.
+  const wantsReply = optionalFlag(body.wantsReply, "Reply choice");
+  if (wantsReply.error) return wantsReply;
+  const contact = wantsReply.value ? body : {};
+
   const lines = {};
-  for (const [key, label] of [
-    ["name", "Name"],
-    ["title", "Title"],
-    ["orderNumber", "Order number"],
-    ["productText", "Product name"],
+  for (const [source, key, label] of [
+    [body, "name", "Name"],
+    [body, "title", "Title"],
+    [contact, "orderNumber", "Order number"],
+    [body, "productText", "Product name"],
   ]) {
-    const r = optionalLine(body[key], label, LIMITS[key]);
+    const r = optionalLine(source[key], label, LIMITS[key]);
     if (r.error) return r;
     lines[key] = r.value;
   }
 
   let mobile = "";
-  if (!isBlank(body.mobile)) {
-    mobile = normaliseMobile(body.mobile);
+  if (!isBlank(contact.mobile)) {
+    mobile = normaliseMobile(contact.mobile);
     if (!mobile) return bad("Please enter a valid 10-digit mobile number");
   }
 
   let email = "";
-  if (!isBlank(body.email)) {
-    const e = cleanLine(body.email);
+  if (!isBlank(contact.email)) {
+    const e = cleanLine(contact.email);
     if (e === null || !isValidEmail(e)) return bad("Please enter a valid email address");
     email = e.toLowerCase();
   }
@@ -162,8 +177,6 @@ export const validateSubmission = (body) => {
 
   const publishConsent = optionalFlag(body.publishConsent, "Consent");
   if (publishConsent.error) return publishConsent;
-  const wantsReply = optionalFlag(body.wantsReply, "Reply choice");
-  if (wantsReply.error) return wantsReply;
   if (wantsReply.value && !mobile && !email) return bad("Please add a mobile number or email so we can reply");
 
   return {
@@ -185,6 +198,19 @@ export const validateSubmission = (body) => {
       publishConsent: publishConsent.value,
     },
   };
+};
+
+/**
+ * The day (IST) a customer asked for removal, as "YYYY-MM-DD". It may be
+ * earlier than today, but not before the review was sent.
+ */
+export const parseRequestDay = (raw, sentAt) => {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const day = istDayStart(raw);
+  // The second check refuses days such as 31 February.
+  if (Number.isNaN(day.getTime()) || istDateString(day) !== raw) return null;
+  if (raw > istTodayString() || raw < istDateString(sentAt)) return null;
+  return day;
 };
 
 export const HIDDEN_MARK = "•••";

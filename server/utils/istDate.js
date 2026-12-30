@@ -22,6 +22,10 @@ export const istDayEnd = (dateStr) => new Date(`${dateStr}T23:59:59.999+05:30`);
 export const istTodayString = () =>
   new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+// The IST calendar day of any moment, as YYYY-MM-DD.
+export const istDateString = (date) =>
+  new Date(new Date(date).getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 // `days` calendar days before today, IST, as YYYY-MM-DD.
 export const istDaysAgoString = (days) => {
   const [y, m, d] = istTodayString().split("-").map(Number);

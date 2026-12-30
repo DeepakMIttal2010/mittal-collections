@@ -10,7 +10,7 @@ import { LIMITS, REASON_CODES, REVIEW_TYPES, STATUSES } from "../utils/customerR
 
 const historySchema = new mongoose.Schema(
   {
-    action: { type: String, enum: ["submitted", "status", "redacted"], required: true },
+    action: { type: String, enum: ["submitted", "status", "redacted", "contact_cleared"], required: true },
     from: { type: String, default: null },
     to: { type: String, default: null },
     reasonCode: { type: String, enum: [...REASON_CODES, ""], default: "" },
@@ -46,12 +46,25 @@ const customerReviewSchema = new mongoose.Schema(
     orderNumber: { type: String, default: "", maxlength: LIMITS.orderNumber },
     wantsReply: { type: Boolean, default: false },
 
+    // Agreement to store and use what was entered. Nothing is saved without it.
+    detailsConsentAt: { type: Date, required: true, immutable: true },
+    detailsConsentVersion: { type: String, required: true, immutable: true },
+
     // Without this the review is private feedback and cannot be approved.
     publishConsent: { type: Boolean, required: true, immutable: true },
     consentAt: { type: Date, default: null, immutable: true },
     consentVersion: { type: String, default: "", immutable: true },
 
     status: { type: String, enum: STATUSES, default: "pending" },
+    // When it was rejected or deleted; null while pending or approved.
+    closedAt: { type: Date, default: null },
+    // The day the customer asked for removal. Once set, the review can no
+    // longer be restored or changed, only deleted for good by the cleanup.
+    removalRequestedAt: { type: Date, default: null },
+    // Set only while the review is on the website. Nothing sets it before
+    // Phase 3, which must also clear it when a review is taken down.
+    publishedAt: { type: Date, default: null },
+    isSeenByAdmin: { type: Boolean, default: false },
     // Set only when personal details were hidden; null means "use the original".
     publicTitle: { type: String, default: null },
     publicText: { type: String, default: null },
@@ -63,8 +76,8 @@ const customerReviewSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// No TTL index: the retention period is not approved yet, so nothing is
-// deleted automatically.
+// No TTL index: the periods depend on the status, so utils/customerReviewCleanup.js
+// does the deleting.
 customerReviewSchema.index({ createdAt: -1 });
 customerReviewSchema.index({ status: 1, createdAt: -1 });
 
