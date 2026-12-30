@@ -226,3 +226,32 @@ it("the Email Log screen has words for every skip reason and both confirmation t
   for (const reason of MAIL_SKIP_REASONS) for (const map of [SKIP_REASON_TEXT, SKIP_REASON_FILTER_LABELS]) expect(map[reason], reason).toBeTruthy();
   for (const type of CONFIRMATION_TYPES) expect(MAIL_TYPE_LABELS[type]).toBeTruthy();
 });
+
+describe.each([["IT Services", IT, "IT_ENQUIRY_NOTIFY_TO"], ["Accounting Services", AC, "AC_ENQUIRY_NOTIFY_TO"]])("%s: one enquiry, one customer address", (_name, type, notifyEnv) => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([",", ";", ", "])("several addresses joined with %j are refused: nothing saved, nothing sent", async (separator) => {
+    const res = await request(app).post("/api/contact").set("User-Agent", UA)
+      .send({ name: "Test Person", email: ["x1@example.test", "x2@example.test"].join(separator), mobile: "+1 555 123 4567", subject: SUBJECT[type], message: "Details" });
+    expect(res.status).toBe(400);
+    await settle();
+    expect(calls).toEqual([]);
+    expect(await ContactMessage.countDocuments({})).toBe(0);
+  });
+
+  it("the business alert still goes to every address in its comma-separated list", async () => {
+    vi.stubEnv(notifyEnv, "owner1@example.test, owner2@example.test");
+    await post(type, `one-${type}@example.test`);
+    await vi.waitFor(async () => expect((await MailLog.distinct("recipient", { type: ALERT[type], role: "to" })).sort()).toEqual(["owner1@example.test", "owner2@example.test"]), { timeout: 6000 });
+    await waitRows({ recipient: `one-${type}@example.test`, status: "accepted" }, 1);
+  });
+
+  it("control characters around the subject do not stop the enquiry being recognised", async () => {
+    const email = `ctl-${type}@example.test`;
+    const res = await request(app).post("/api/contact").set("User-Agent", UA)
+      .send({ name: "Ravi\r\nBcc: z@example.test", email, mobile: "+1 555 123 4567", subject: `${SUBJECT[type]}\u0000`, message: "Details" });
+    expect(res.status).toBe(201);
+    await waitRows({ recipient: email, status: "accepted" }, 1);
+    expect(await ContactMessage.findOne({ email }).lean()).toMatchObject({ name: "Ravi Bcc: z@example.test", subject: SUBJECT[type] });
+  });
+});
