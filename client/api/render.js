@@ -1073,8 +1073,11 @@ async function buildCategoryMeta({ categorySlug, subcategorySlug, isHindi }) {
     preloadData: {
       categorySlug: category.slug,
       subcategorySlug: subcategory?.slug || null,
-      categories: data.categories,
-      subcategories: subRes.subcategories || [],
+      // Only what CategoryPage.jsx reads: it picks this category and keeps
+      // its own subcategories. The full lists (every subcategory in the
+      // shop) put ~200 KB in front of the page content.
+      categories: [category],
+      subcategories: categorySubcategories,
       products: categoryProducts,
     },
     preloadKey: "__PRELOADED_CATEGORY__",
