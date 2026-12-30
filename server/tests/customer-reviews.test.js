@@ -1,0 +1,414 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import crypto from "node:crypto";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import mongoose from "mongoose";
+import request from "supertest";
+
+// The real consent version is still a draft, which keeps submissions closed.
+// Tests that need them open pretend a final version exists.
+const consent = vi.hoisted(() => {
+  process.env.DISABLE_AUTH_RATE_LIMIT = "true"; // app-wide limiters only; this module's own limit ignores it
+  return { version: "" };
+});
+vi.mock("../utils/customerReviewConsent.js", () => ({
+  get CONSENT_VERSION() {
+    return consent.version;
+  },
+}));
+
+import "./setup.js";
+import app from "../app.js";
+import CustomerReview from "../models/CustomerReview.js";
+import CustomerReviewRate from "../models/CustomerReviewRate.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
+import Product from "../models/Product.js";
+import Review from "../models/Review.js";
+import Role from "../models/Role.js";
+import { HOURLY_LIMIT, takeSubmissionSlot } from "../utils/customerReviewRate.js";
+import { hashNetwork, hideText } from "../utils/customerReviewConfig.js";
+import { createProduct, createUser, signToken } from "./helpers.js";
+
+const URL = "/api/customer-reviews";
+const body = (over = {}) => ({
+  requestId: crypto.randomUUID(),
+  type: "overall",
+  rating: 5,
+  content: "Very good shop",
+  publishConsent: true,
+  ...over,
+});
+const post = (b, ip = "203.0.113.5") => request(app).post(URL).set("X-Forwarded-For", `${ip}, 10.0.0.1`).send(b);
+const open = () => {
+  consent.version = "2027-01-v1";
+  vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
+  vi.stubEnv("CUSTOMER_REVIEWS_HASH_SECRET", "test-hash-secret");
+};
+const tokenFor = async (over) => signToken(await createUser(over));
+const staff = async (permissions) => {
+  const role = await Role.create({ name: `Role ${crypto.randomUUID()}`, permissions });
+  return tokenFor({ role: "admin", adminRole: role._id });
+};
+const as = (token) => ({
+  get: (p) => request(app).get(URL + p).set("Authorization", `Bearer ${token}`),
+  put: (p, b) => request(app).put(URL + p).set("Authorization", `Bearer ${token}`).send(b),
+});
+const make = async (over) => {
+  const res = await post(body(over));
+  expect(res.status).toBe(201);
+  return CustomerReview.findOne({ reviewNo: res.body.reviewNo }).lean();
+};
+const fresh = (r) => CustomerReview.findById(r._id).lean();
+
+beforeEach(open);
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("the switch", () => {
+  it.each([undefined, "", "false", "TRUE", "1", "true "])("rejects and stores nothing when it is %j", async (value) => {
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", value);
+    for (const b of [body(), body({ website: "bot" }), {}]) expect((await post(b)).status).toBe(503);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+    expect(await CustomerReviewRate.countDocuments()).toBe(0);
+  });
+
+  it("stays closed when the rate-limit key is missing", async () => {
+    vi.stubEnv("CUSTOMER_REVIEWS_HASH_SECRET", "");
+    expect((await post(body())).status).toBe(503);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+  });
+});
+
+describe("draft consent wording", () => {
+  const expectClosed = async () => {
+    expect(process.env.CUSTOMER_REVIEWS_ENABLED).toBe("true");
+    expect(process.env.CUSTOMER_REVIEWS_HASH_SECRET).toBeTruthy();
+    expect((await post(body())).status).toBe(503);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+    expect(await CustomerReviewRate.countDocuments()).toBe(0);
+  };
+
+  it("keeps submissions closed with the version in the code today, even with the switch and key set", async () => {
+    consent.version = (await vi.importActual("../utils/customerReviewConsent.js")).CONSENT_VERSION;
+    expect(consent.version).toBe("2026-12-draft");
+    await expectClosed();
+  });
+
+  it.each(["", undefined, "draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
+    consent.version = version;
+    await expectClosed();
+  });
+});
+
+describe("submitting", () => {
+  it("saves a guest review as pending and returns only a number", async () => {
+    const res = await post(body({ name: "Asha", mobile: "+91 98765 43210", email: "Asha@Example.com" }));
+    expect(res.status).toBe(201);
+    expect(Object.keys(res.body).sort()).toEqual(["reviewNo", "success"]);
+    const doc = await CustomerReview.findOne().lean();
+    expect(doc).toMatchObject({ status: "pending", mobile: "9876543210", email: "asha@example.com", publishConsent: true });
+    expect(doc.consentAt).toBeInstanceOf(Date);
+    expect(doc.consentVersion).toBe("2027-01-v1");
+    expect(doc.history).toHaveLength(1);
+    expect(doc.history[0]).toMatchObject({ action: "submitted", to: "pending" });
+  });
+
+  it("needs no name, mobile or email", async () => {
+    await make({ name: undefined });
+  });
+
+  it("keeps Hindi text exactly", async () => {
+    const doc = await make({ language: "hi", title: "बहुत बढ़िया", content: "चादर की क्वालिटी अच्छी है 👍\nधन्यवाद" });
+    expect(doc).toMatchObject({ language: "hi", title: "बहुत बढ़िया", content: "चादर की क्वालिटी अच्छी है 👍\nधन्यवाद" });
+  });
+
+  it.each([
+    ["array body", []],
+    ["bad request id", { requestId: "1" }],
+    ["object request id", { requestId: { $ne: "" } }],
+    ["unknown type", { type: "shop" }],
+    ["object type", { type: { $ne: "" } }],
+    ["inherited type name", { type: "constructor" }],
+    ["rating 0", { rating: 0 }],
+    ["rating 6", { rating: 6 }],
+    ["rating 4.5", { rating: 4.5 }],
+    ["rating as text", { rating: "5" }],
+    ["rating as array", { rating: [5] }],
+    ["blank text", { content: "   " }],
+    ["object text", { content: { $gt: "" } }],
+    ["long text", { content: "a".repeat(2001) }],
+    ["long title", { title: "a".repeat(121) }],
+    ["object name", { name: { a: 1 } }],
+    ["bad mobile", { mobile: "12345" }],
+    ["object mobile", { mobile: { $ne: 1 } }],
+    ["bad email", { email: "nope" }],
+    ["topic of another type", { topics: ["bedsheets"] }],
+    ["topics not a list", { topics: "trust" }],
+    ["consent as text", { publishConsent: "true" }],
+    ["reply without contact", { wantsReply: true }],
+    ["bad product id", { type: "product", product: "abc" }],
+    ["unknown product", { type: "product", product: "665f00000000000000000001" }],
+  ])("refuses %s", async (_label, over) => {
+    const res = await post(Array.isArray(over) ? over : body(over));
+    expect(res.status).toBe(400);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+  });
+
+  it("ignores fields a customer must not set", async () => {
+    const doc = await make({ status: "approved", publicText: "x", reviewNo: "CR-MINE", history: [], consentVersion: "z" });
+    expect(doc).toMatchObject({ status: "pending", publicText: null });
+    expect(doc.reviewNo).not.toBe("CR-MINE");
+    expect(doc.consentVersion).not.toBe("z");
+  });
+
+  it("stores one record for a repeated and for a simultaneous request", async () => {
+    const b = body();
+    const both = await Promise.all([post(b), post(b), post(b)]);
+    const again = await post(b);
+    expect(new Set([...both, again].map((r) => r.body.reviewNo)).size).toBe(1);
+    expect(again.status).toBe(200);
+    expect(await CustomerReview.countDocuments()).toBe(1);
+  });
+
+  it("answers a filled honeypot like a success but stores nothing", async () => {
+    const res = await post(body({ website: "http://spam" }));
+    expect(res.status).toBe(201);
+    expect(Object.keys(res.body).sort()).toEqual(["reviewNo", "success"]);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+  });
+
+  it("logs no customer text when saving fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(CustomerReview, "create").mockRejectedValue(new Error("secret 9876543210"));
+    const res = await post(body());
+    expect(res.status).toBe(500);
+    expect(JSON.stringify([log.mock.calls, res.body])).not.toContain("9876543210");
+  });
+});
+
+describe("rate limit", () => {
+  it(`allows ${HOURLY_LIMIT} an hour per network, even in parallel, and other networks are unaffected`, async () => {
+    const all = await Promise.all(Array.from({ length: HOURLY_LIMIT + 5 }, () => post(body())));
+    expect(all.filter((r) => r.status === 201)).toHaveLength(HOURLY_LIMIT);
+    const blocked = all.filter((r) => r.status === 429);
+    expect(blocked).toHaveLength(5);
+    expect(Number(blocked[0].headers["retry-after"])).toBeGreaterThan(0);
+    expect(await CustomerReview.countDocuments()).toBe(HOURLY_LIMIT);
+    expect((await post(body(), "198.51.100.9")).status).toBe(201);
+  });
+
+  it("is shared with a separate server process", async () => {
+    for (let i = 0; i < HOURLY_LIMIT; i += 1) await takeSubmissionSlot("203.0.113.5");
+    const { host, port, name } = mongoose.connection;
+    const script = `
+      import mongoose from "mongoose";
+      import { takeSubmissionSlot } from "./utils/customerReviewRate.js";
+      await mongoose.connect("mongodb://${host}:${port}/${name}");
+      const same = await takeSubmissionSlot("203.0.113.5");
+      const other = await takeSubmissionSlot("198.51.100.9");
+      console.log(JSON.stringify([same.allowed, other.allowed]));
+      await mongoose.disconnect();`;
+    const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: fileURLToPath(new globalThis.URL("..", import.meta.url)),
+    });
+    expect(JSON.parse(stdout)).toEqual([false, true]);
+  }, 30000);
+
+  it("starts again in the next hour although the old counter has not been cleaned up", async () => {
+    const at = Date.UTC(2026, 11, 30, 10, 59, 59, 999);
+    for (let i = 0; i < HOURLY_LIMIT; i += 1) await takeSubmissionSlot("203.0.113.5", at);
+    expect((await takeSubmissionSlot("203.0.113.5", at)).allowed).toBe(false);
+    expect((await takeSubmissionSlot("203.0.113.5", at + 1)).allowed).toBe(true);
+    expect(await CustomerReviewRate.countDocuments()).toBe(2);
+  });
+
+  it("never stores the address, and counts one IPv6 home as one network", async () => {
+    await post(body());
+    expect(JSON.stringify(await CustomerReviewRate.find().lean())).not.toContain("203.0.113.5");
+    expect(JSON.stringify(await CustomerReview.find().lean())).not.toContain("203.0.113.5");
+    expect(hashNetwork("2001:db8:1:1::1")).toBe(hashNetwork("2001:db8:1:1::2"));
+    expect(hashNetwork("::ffff:203.0.113.5")).toBe(hashNetwork("203.0.113.5"));
+  });
+});
+
+describe("who may see and moderate", () => {
+  const calls = (id) => [
+    ["get", "/admin"],
+    ["get", `/admin/${id}`],
+    ["put", `/${id}/status`, { status: "approved", expectedStatus: "pending" }],
+    ["put", `/${id}/redact`, { hide: [] }],
+  ];
+
+  it("refuses anonymous visitors, customers, and staff who only have the product-review permission", async () => {
+    const r = await make({ mobile: "9876543210" });
+    const others = [
+      ["customer", await tokenFor({}), 403],
+      ["reviews staff", await staff(["reviews", "loyalty", "customers", "testimonials"]), 403],
+    ];
+    for (const [method, path, b] of calls(r._id)) {
+      expect((await request(app)[method](URL + path).send(b)).status).toBe(401);
+      for (const [who, token, status] of others) {
+        const res = await as(token)[method](path, b);
+        expect([who, path, res.status]).toEqual([who, path, status]);
+        expect(JSON.stringify(res.body)).not.toContain("9876543210");
+      }
+    }
+    expect((await fresh(r)).status).toBe("pending");
+  });
+
+  it("lets staff in once the owner grants the new permission, which does not open product reviews", async () => {
+    const r = await make();
+    const token = await staff(["customer-reviews"]);
+    for (const [method, path, b] of calls(r._id)) expect((await as(token)[method](path, b)).status).toBe(200);
+    expect((await request(app).get("/api/reviews/admin").set("Authorization", `Bearer ${token}`)).status).toBe(403);
+  });
+
+  it("has no public read route", async () => {
+    const r = await make();
+    for (const p of ["", `/${r._id}`, `/${r.reviewNo}`]) expect((await request(app).get(URL + p)).status).toBe(404);
+  });
+});
+
+describe("moderation", () => {
+  let admin;
+  beforeEach(async () => {
+    admin = as(await tokenFor({ role: "admin", name: "Owner" }));
+  });
+  const move = (r, expectedStatus, status, extra) => admin.put(`/${r._id}/status`, { status, expectedStatus, ...extra });
+
+  it.each([1, 5])("approves a %i-star review the same way", async (rating) => {
+    const r = await make({ rating, content: "honest words" });
+    expect((await move(r, "pending", "approved")).status).toBe(200);
+    expect((await fresh(r)).status).toBe("approved");
+  });
+
+  it("cannot approve without the customer's consent", async () => {
+    const r = await make({ publishConsent: false });
+    expect(r).toMatchObject({ consentAt: null, consentVersion: "" });
+    expect((await move(r, "pending", "approved")).status).toBe(409);
+    expect((await fresh(r)).status).toBe("pending");
+  });
+
+  it("needs a reason to reject or delete", async () => {
+    const r = await make();
+    for (const status of ["rejected", "deleted"]) {
+      expect((await move(r, "pending", status)).status).toBe(400);
+      expect((await move(r, "pending", status, { reasonCode: "negative" })).status).toBe(400);
+      expect((await move(r, "pending", status, { reasonCode: "other", reason: "  " })).status).toBe(400);
+      expect((await move(r, "pending", status, { reasonCode: "spam", reason: { a: 1 } })).status).toBe(400);
+    }
+    expect((await fresh(r)).history).toHaveLength(1);
+  });
+
+  it("records who, when, from, to and why through reject, restore, delete, restore", async () => {
+    const r = await make();
+    await move(r, "pending", "rejected", { reasonCode: "spam" });
+    await move(r, "rejected", "pending");
+    await move(r, "pending", "deleted", { reasonCode: "other", reason: "test entry" });
+    expect((await move(r, "deleted", "approved")).status).toBe(400);
+    await move(r, "deleted", "pending");
+    const { history, content } = await fresh(r);
+    expect(history.map((h) => [h.from, h.to, h.reasonCode, h.reason])).toEqual([
+      [null, "pending", "", ""],
+      ["pending", "rejected", "spam", ""],
+      ["rejected", "pending", "", ""],
+      ["pending", "deleted", "other", "test entry"],
+      ["deleted", "pending", "", ""],
+    ]);
+    for (const h of history.slice(1)) {
+      expect(h.byName).toBe("Owner");
+      expect(h.by).toBeTruthy();
+      expect(h.at).toBeInstanceOf(Date);
+    }
+    expect(content).toBe("Very good shop");
+  });
+
+  it("lets only one of two simultaneous decisions win", async () => {
+    const r = await make();
+    const res = await Promise.all([move(r, "pending", "approved"), move(r, "pending", "rejected", { reasonCode: "spam" })]);
+    expect(res.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect((await fresh(r)).history).toHaveLength(2);
+  });
+
+  it("hides exact words publicly and keeps the original and the rating", async () => {
+    const r = await make({ title: "Call 9876543210", content: "Ask Ravi on 9876543210. Colour faded.", rating: 2 });
+    const res = await admin.put(`/${r._id}/redact`, { hide: ["9876543210", "Ravi"] });
+    expect(res.body).toMatchObject({ publicTitle: "Call •••", publicText: "Ask ••• on •••. Colour faded." });
+    const doc = await fresh(r);
+    expect(doc).toMatchObject({ title: r.title, content: r.content, rating: 2 });
+    expect(JSON.stringify(doc.history)).not.toContain("9876543210");
+    await admin.put(`/${r._id}/redact`, { hide: [] });
+    expect(await fresh(r)).toMatchObject({ publicTitle: null, publicText: null });
+  });
+
+  it("refuses to hide words that are not there, everything, or in a deleted review", async () => {
+    const r = await make();
+    for (const hide of [["not there"], ["Very good shop"], [""], ["V"], "Very", [{ $ne: 1 }], undefined]) {
+      expect((await admin.put(`/${r._id}/redact`, { hide })).status).toBe(400);
+    }
+    await move(r, "pending", "deleted", { reasonCode: "spam" });
+    expect((await admin.put(`/${r._id}/redact`, { hide: ["good"] })).status).toBe(409);
+  });
+
+  it("merges overlapping hidden pieces", () => {
+    expect(hideText("abcdef", ["bcd", "cde"])).toBe("a•••f");
+    expect(hideText("aaa b", ["aa"])).toBe("••• b");
+  });
+
+  it("the original words and rating are locked in the model", async () => {
+    const r = await make();
+    await CustomerReview.updateOne({ _id: r._id }, { $set: { content: "changed", rating: 1, publishConsent: false } });
+    expect(await fresh(r)).toMatchObject({ content: r.content, rating: 5, publishConsent: true });
+  });
+
+  it("lists by page without contact details, hides deleted ones, and filters", async () => {
+    const a = await make({ name: "Asha", mobile: "9876543210", email: "asha@example.com", rating: 1 });
+    const b = await make({ type: "website", name: "Bilal (x)" });
+    await move(b, "pending", "deleted", { reasonCode: "spam" });
+    await make({ type: "service" });
+    const list = async (q) => (await admin.get(`/admin${q}`)).body;
+
+    const all = await list("");
+    expect(all.total).toBe(2);
+    expect(JSON.stringify(all)).not.toMatch(/9876543210|asha@example\.com|requestId/);
+    expect((await list("?limit=1&page=2")).reviews[0]._id).toBe(String(a._id));
+    expect((await list("?status=deleted")).reviews[0]._id).toBe(String(b._id));
+    expect((await list("?rating=1")).total).toBe(1);
+    expect((await list("?type=service")).total).toBe(1);
+    expect((await list("?status=deleted&search=bilal%20(x)")).total).toBe(1);
+    for (const q of ["?status=x", "?type=x", "?rating=9", "?page=0", "?limit=-1", "?status=pending&status=deleted", "?search=a&search=b"]) {
+      expect((await admin.get(`/admin${q}`)).status).toBe(400);
+    }
+    const one = (await admin.get(`/admin/${a._id}`)).body;
+    expect(one.review.mobile).toBe("9876543210");
+    expect(one.review.requestId).toBeUndefined();
+    expect(one.nextStatuses).toEqual(["approved", "rejected", "deleted"]);
+  });
+
+  it("handles a bad or unknown id", async () => {
+    expect((await admin.get("/admin/abc")).status).toBe(400);
+    expect((await admin.get("/admin/665f00000000000000000001")).status).toBe(404);
+  });
+
+  it("is also in the admin audit log, without the reason text", async () => {
+    const r = await make();
+    await move(r, "pending", "deleted", { reasonCode: "other", reason: "private words" });
+    await vi.waitFor(async () => expect(await AdminAuditLog.countDocuments({ entity: "customer-reviews" })).toBe(1));
+    expect(JSON.stringify(await AdminAuditLog.find().lean())).not.toContain("private words");
+  });
+});
+
+it("an approved product review here changes no product rating or product review", async () => {
+  const product = await createProduct();
+  const before = await Product.findById(product._id).lean();
+  const r = await make({ type: "product", product: String(product._id), rating: 1 });
+  const admin = as(await tokenFor({ role: "admin" }));
+  await admin.put(`/${r._id}/status`, { status: "approved", expectedStatus: "pending" });
+  expect(await Product.findById(product._id).lean()).toEqual(before);
+  expect(await Review.countDocuments()).toBe(0);
+  const pub = await request(app).get(`/api/reviews/product/${product._id}`);
+  expect(JSON.stringify(pub.body)).not.toContain("Very good shop");
+});
