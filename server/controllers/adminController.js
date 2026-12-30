@@ -13,6 +13,8 @@ import Wishlist from "../models/Wishlist.js";
 import LoyaltyTransaction from "../models/LoyaltyTransaction.js";
 import Ticket from "../models/Ticket.js";
 import ReturnRequest from "../models/ReturnRequest.js";
+import CustomerReview from "../models/CustomerReview.js";
+import { hasAdminPermission } from "../utils/adminAccess.js";
 import {
   istDayStart,
   istDayEnd,
@@ -126,6 +128,10 @@ export const getDashboardData = async (req, res) => {
 
 export const getNotifications = async (req, res) => {
   try {
+    // Unlike everything else in the bell, customer reviews are only shown to
+    // admins with that permission: they come from guests and are private.
+    const seesCustomerReviews = hasAdminPermission(req.user, "customer-reviews");
+
     // Each *Count below is a real countDocuments(), not the .length of
     // the capped-at-15 list fetched alongside it — a busy stretch with,
     // say, 25 unseen orders used to silently report 15 (and total 20,
@@ -145,6 +151,8 @@ export const getNotifications = async (req, res) => {
       unseenTicketsCount,
       unseenReturns,
       unseenReturnsCount,
+      unseenCustomerReviews,
+      unseenCustomerReviewsCount,
     ] = await Promise.all([
       Order.find({ isSeenByAdmin: false })
         .populate("user", "name")
@@ -175,6 +183,14 @@ export const getNotifications = async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(15),
       ReturnRequest.countDocuments({ isSeenByAdmin: false }),
+      seesCustomerReviews
+        ? CustomerReview.find({ isSeenByAdmin: false })
+            .select("type rating wantsReply createdAt")
+            .sort({ createdAt: -1 })
+            .limit(15)
+            .lean()
+        : [],
+      seesCustomerReviews ? CustomerReview.countDocuments({ isSeenByAdmin: false }) : 0,
     ]);
 
     // Low stock is a live gauge, not a discrete "new" event — there's no
@@ -250,6 +266,16 @@ export const getNotifications = async (req, res) => {
       link: "/admin/returns",
     }));
 
+    // No name, text or contact details here.
+    const customerReviewNotifications = unseenCustomerReviews.map((review) => ({
+      id: review._id,
+      type: "customer-review",
+      title: `New customer review · ${review.rating}★`,
+      subtitle: `${review.type[0].toUpperCase()}${review.type.slice(1)}${review.wantsReply ? " · Wants a reply" : ""}`,
+      createdAt: review.createdAt,
+      link: "/admin/customer-reviews",
+    }));
+
     const stockNotifications = [];
     if (outOfStockCount > 0 || lowStockCount > 0) {
       const parts = [];
@@ -273,6 +299,7 @@ export const getNotifications = async (req, res) => {
       ...questionNotifications,
       ...ticketNotifications,
       ...returnNotifications,
+      ...customerReviewNotifications,
       ...stockNotifications,
     ]
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
@@ -287,6 +314,7 @@ export const getNotifications = async (req, res) => {
       unseenQuestionsCount,
       unseenTicketsCount,
       unseenReturnsCount,
+      unseenCustomerReviewsCount,
       lowStockCount,
       outOfStockCount,
       totalUnread:
@@ -296,6 +324,7 @@ export const getNotifications = async (req, res) => {
         unseenQuestionsCount +
         unseenTicketsCount +
         unseenReturnsCount +
+        unseenCustomerReviewsCount +
         stockNotifications.length,
     });
   } catch (error) {
@@ -312,6 +341,8 @@ export const getNotifications = async (req, res) => {
 // Mark All Notifications Read (Admin)
 // ============================
 
+// Customer reviews are left out on purpose: staff without that permission
+// also use this button. They have their own (customerReviewController.js).
 export const markAllNotificationsRead = async (req, res) => {
   try {
     await Order.updateMany(

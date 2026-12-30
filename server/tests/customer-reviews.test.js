@@ -36,6 +36,8 @@ const body = (over = {}) => ({
   type: "overall",
   rating: 5,
   content: "Very good shop",
+  detailsConsent: true,
+  consentVersion: consent.version,
   publishConsent: true,
   ...over,
 });
@@ -105,13 +107,15 @@ describe("draft consent wording", () => {
 
 describe("submitting", () => {
   it("saves a guest review as pending and returns only a number", async () => {
-    const res = await post(body({ name: "Asha", mobile: "+91 98765 43210", email: "Asha@Example.com" }));
+    const res = await post(body({ name: "Asha", wantsReply: true, mobile: "+91 98765 43210", email: "Asha@Example.com" }));
     expect(res.status).toBe(201);
     expect(Object.keys(res.body).sort()).toEqual(["reviewNo", "success"]);
     const doc = await CustomerReview.findOne().lean();
     expect(doc).toMatchObject({ status: "pending", mobile: "9876543210", email: "asha@example.com", publishConsent: true });
     expect(doc.consentAt).toBeInstanceOf(Date);
     expect(doc.consentVersion).toBe("2027-01-v1");
+    expect(doc).toMatchObject({ detailsConsentVersion: "2027-01-v1", isSeenByAdmin: false, closedAt: null, publishedAt: null, removalRequestedAt: null });
+    expect(doc.detailsConsentAt).toEqual(doc.consentAt);
     expect(doc.history).toHaveLength(1);
     expect(doc.history[0]).toMatchObject({ action: "submitted", to: "pending" });
   });
@@ -142,12 +146,15 @@ describe("submitting", () => {
     ["long text", { content: "a".repeat(2001) }],
     ["long title", { title: "a".repeat(121) }],
     ["object name", { name: { a: 1 } }],
-    ["bad mobile", { mobile: "12345" }],
-    ["object mobile", { mobile: { $ne: 1 } }],
-    ["bad email", { email: "nope" }],
+    ["bad mobile", { wantsReply: true, mobile: "12345" }],
+    ["object mobile", { wantsReply: true, mobile: { $ne: 1 } }],
+    ["bad email", { wantsReply: true, email: "nope" }],
     ["topic of another type", { topics: ["bedsheets"] }],
     ["topics not a list", { topics: "trust" }],
     ["consent as text", { publishConsent: "true" }],
+    ["no agreement to store details", { detailsConsent: undefined }],
+    ["refused agreement", { detailsConsent: false }],
+    ["agreement as text", { detailsConsent: "true" }],
     ["reply without contact", { wantsReply: true }],
     ["bad product id", { type: "product", product: "abc" }],
     ["unknown product", { type: "product", product: "665f00000000000000000001" }],
@@ -158,10 +165,29 @@ describe("submitting", () => {
   });
 
   it("ignores fields a customer must not set", async () => {
-    const doc = await make({ status: "approved", publicText: "x", reviewNo: "CR-MINE", history: [], consentVersion: "z" });
+    const doc = await make({ status: "approved", publicText: "x", reviewNo: "CR-MINE", history: [], detailsConsentVersion: "z", removalRequestedAt: new Date(), publishedAt: new Date(), isSeenByAdmin: true });
     expect(doc).toMatchObject({ status: "pending", publicText: null });
     expect(doc.reviewNo).not.toBe("CR-MINE");
-    expect(doc.consentVersion).not.toBe("z");
+    expect(doc).toMatchObject({ detailsConsentVersion: "2027-01-v1", removalRequestedAt: null, publishedAt: null, isSeenByAdmin: false });
+  });
+
+  it.each([undefined, "", "2026-12-draft", "2027-02-v1", ["2027-01-v1"]])("asks to reload when the form showed wording %j", async (consentVersion) => {
+    expect((await post(body({ consentVersion }))).status).toBe(409);
+    expect(await CustomerReview.countDocuments()).toBe(0);
+    expect(await CustomerReviewRate.countDocuments()).toBe(0);
+  });
+
+  it("answers a retry of a saved review although the wording has changed since", async () => {
+    const b = body();
+    const first = await post(b);
+    consent.version = "2027-02-v1";
+    expect((await post(b)).body.reviewNo).toBe(first.body.reviewNo);
+    expect((await CustomerReview.findOne().lean()).detailsConsentVersion).toBe("2027-01-v1");
+  });
+
+  it("drops contact details when no reply is wanted, even wrong ones", async () => {
+    const doc = await make({ name: "Asha", mobile: "123", email: "asha@example.com", orderNumber: "MC1" });
+    expect(doc).toMatchObject({ name: "Asha", mobile: "", email: "", orderNumber: "", wantsReply: false });
   });
 
   it("stores one record for a repeated and for a simultaneous request", async () => {
@@ -240,10 +266,12 @@ describe("who may see and moderate", () => {
     ["get", `/admin/${id}`],
     ["put", `/${id}/status`, { status: "approved", expectedStatus: "pending" }],
     ["put", `/${id}/redact`, { hide: [] }],
+    ["put", `/${id}/seen`],
+    ["put", "/mark-all-read"],
   ];
 
   it("refuses anonymous visitors, customers, and staff who only have the product-review permission", async () => {
-    const r = await make({ mobile: "9876543210" });
+    const r = await make({ wantsReply: true, mobile: "9876543210" });
     const others = [
       ["customer", await tokenFor({}), 403],
       ["reviews staff", await staff(["reviews", "loyalty", "customers", "testimonials"]), 403],
@@ -365,7 +393,7 @@ describe("moderation", () => {
   });
 
   it("lists by page without contact details, hides deleted ones, and filters", async () => {
-    const a = await make({ name: "Asha", mobile: "9876543210", email: "asha@example.com", rating: 1 });
+    const a = await make({ name: "Asha", wantsReply: true, mobile: "9876543210", email: "asha@example.com", rating: 1 });
     const b = await make({ type: "website", name: "Bilal (x)" });
     await move(b, "pending", "deleted", { reasonCode: "spam" });
     await make({ type: "service" });

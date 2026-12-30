@@ -3,12 +3,16 @@ import validateObjectId from "../middleware/validateObjectId.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import adminMiddleware from "../middleware/adminMiddleware.js";
 import requirePermission from "../middleware/requirePermission.js";
+import requireCronSecret from "../middleware/requireCronSecret.js";
 import {
   submitCustomerReview,
   listCustomerReviews,
   getCustomerReview,
   updateCustomerReviewStatus,
   redactCustomerReview,
+  markCustomerReviewSeen,
+  markAllCustomerReviewsSeen,
+  runCustomerReviewCleanup,
 } from "../controllers/customerReviewController.js";
 
 const router = express.Router();
@@ -22,9 +26,16 @@ const guard = [authMiddleware, adminMiddleware, requirePermission("customer-revi
 // Public: submit only (off by default). There is no public read route yet.
 router.post("/", submitCustomerReview);
 
+// Daily deletion of old data, called by an external scheduler. GET as well as
+// POST because the scheduler defaults to GET.
+router.post("/cleanup", requireCronSecret, runCustomerReviewCleanup);
+router.get("/cleanup", requireCronSecret, runCustomerReviewCleanup);
+
 router.get("/admin", ...guard, listCustomerReviews);
 router.get("/admin/:id", ...guard, getCustomerReview);
 router.put("/:id/status", ...guard, updateCustomerReviewStatus);
 router.put("/:id/redact", ...guard, redactCustomerReview);
+router.put("/:id/seen", ...guard, markCustomerReviewSeen);
+router.put("/mark-all-read", ...guard, markAllCustomerReviewsSeen);
 
 export default router;

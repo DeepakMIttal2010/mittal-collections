@@ -29,6 +29,7 @@ import { markReviewSeen } from "../../services/adminReviewService";
 import { markQuestionSeen } from "../../services/adminQuestionService";
 import { markTicketSeen } from "../../services/ticketService";
 import { markReturnSeen } from "../../services/returnService";
+import { markAllCustomerReviewsSeen, markCustomerReviewSeen } from "../../services/adminCustomerReviewService";
 
 import "./AdminHeader.css";
 
@@ -54,6 +55,8 @@ function AdminHeader() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [totalUnread, setTotalUnread] = useState(0);
+  // Part of totalUnread, but "Mark all as read" leaves these alone.
+  const [unseenCustomerReviews, setUnseenCustomerReviews] = useState(0);
 
   const user = getCurrentAdminUser();
 
@@ -63,6 +66,7 @@ function AdminHeader() {
     if (response.success) {
       setNotifications(response.notifications);
       setTotalUnread(response.totalUnread);
+      setUnseenCustomerReviews(response.unseenCustomerReviewsCount || 0);
     }
   };
 
@@ -89,6 +93,8 @@ function AdminHeader() {
       await markTicketSeen(item.id);
     } else if (item.type === "return") {
       await markReturnSeen(item.id);
+    } else if (item.type === "customer-review") {
+      await markCustomerReviewSeen(item.id);
     }
 
     loadNotifications();
@@ -97,6 +103,11 @@ function AdminHeader() {
 
   const handleMarkAllRead = async () => {
     await markAllNotificationsRead();
+    loadNotifications();
+  };
+
+  const handleMarkCustomerReviewsRead = async () => {
+    await markAllCustomerReviewsSeen();
     loadNotifications();
   };
 
@@ -236,7 +247,7 @@ function AdminHeader() {
                   Notifications
                 </h4>
 
-                {totalUnread > 0 && (
+                {totalUnread > unseenCustomerReviews && (
                   <button
                     onClick={handleMarkAllRead}
                     className="text-xs font-medium text-blue-600 hover:underline"
@@ -245,6 +256,17 @@ function AdminHeader() {
                   </button>
                 )}
               </div>
+
+              {unseenCustomerReviews > 0 && (
+                <div className="px-4 py-2 border-b border-slate-100 text-right">
+                  <button
+                    onClick={handleMarkCustomerReviewsRead}
+                    className="text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    Mark customer reviews as read ({unseenCustomerReviews})
+                  </button>
+                </div>
+              )}
 
               <div className="max-h-96 overflow-y-auto">
                 {notifications.length === 0 ? (
@@ -262,7 +284,7 @@ function AdminHeader() {
                         className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                           item.type === "order"
                             ? "bg-blue-100 text-blue-600"
-                            : item.type === "review"
+                            : item.type === "review" || item.type === "customer-review"
                               ? "bg-amber-100 text-amber-600"
                               : item.type === "question"
                                 ? "bg-purple-100 text-purple-600"
@@ -277,7 +299,7 @@ function AdminHeader() {
                       >
                         {item.type === "order" ? (
                           <FaShoppingCart className="text-xs" />
-                        ) : item.type === "review" ? (
+                        ) : item.type === "review" || item.type === "customer-review" ? (
                           <FaStar className="text-xs" />
                         ) : item.type === "question" ? (
                           <FaQuestionCircle className="text-xs" />

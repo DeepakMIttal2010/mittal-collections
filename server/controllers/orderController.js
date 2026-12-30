@@ -38,6 +38,7 @@ import { notifyUser } from "../utils/notify.js";
 import { hasAdminPermission } from "../utils/adminAccess.js";
 import { getDeliveryFeedbackInfo } from "../utils/deliveryFeedback.js";
 import { runReviewEmails } from "../utils/reviewEmails.js";
+import { isDryRunRequest } from "../utils/isDryRunRequest.js";
 import { reverseReviewBonusesForOrder } from "../utils/reviewBonus.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { loadSellerEmailBlock } from "../utils/sellerEmailBlock.js";
@@ -2278,21 +2279,6 @@ export const permanentlyDeleteOrder = async (req, res) => {
 // ?dryRun=1 reports who would be emailed (masked order ids) and writes
 // nothing: no email, no claim, no sent flag, no opt-out token.
 // ============================
-
-// Fails safe: a dry-run flag in any spelling (dryRun, dryrun, dry_run,
-// dryRun[]) with any value except "0"/"false" — even a repeated param,
-// which arrives as an array — means dry run, in the query or the body. A
-// mistyped flag must never turn a preview into real emails.
-const isDryRunRequest = (req) => {
-  const sources = [req.query || {}, req.body && typeof req.body === "object" ? req.body : {}];
-
-  return sources.some((source) =>
-    Object.entries(source).some(([key, value]) => {
-      if (!/^dry[_-]?run(\[\])?$/i.test(key)) return false;
-      return !(value === "0" || value === "false" || value === false || value === 0);
-    }),
-  );
-};
 
 export const sendReviewRequestEmails = async (req, res) => {
   try {

@@ -4,6 +4,8 @@ import { cleanText } from "../utils/businessEnquiryConfig.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { takeSubmissionSlot } from "../utils/customerReviewRate.js";
 import { CONSENT_VERSION } from "../utils/customerReviewConsent.js";
+import { cleanUpCustomerReviews } from "../utils/customerReviewCleanup.js";
+import { isDryRunRequest } from "../utils/isDryRunRequest.js";
 import {
   LIMITS,
   REASON_CODES,
@@ -14,6 +16,7 @@ import {
   generateReviewNo,
   hasReadableText,
   hideText,
+  parseRequestDay,
   submissionsOpen,
   validateHideList,
   validateSubmission,
@@ -61,6 +64,11 @@ export const submitCustomerReview = async (req, res) => {
     const earlier = await reviewNoFor(value.requestId);
     if (earlier) return res.status(200).json({ success: true, reviewNo: earlier });
 
+    // The wording changed while the page was open: they must see the new one.
+    if (req.body.consentVersion !== CONSENT_VERSION) {
+      return fail(res, 409, "Our privacy wording has changed. Please reload the page and agree again.");
+    }
+
     const slot = await takeSubmissionSlot(req.ip);
     if (!slot.allowed) {
       res.set("Retry-After", String(slot.retryAfterSeconds));
@@ -75,6 +83,8 @@ export const submitCustomerReview = async (req, res) => {
         const saved = await CustomerReview.create({
           ...value,
           reviewNo: generateReviewNo(),
+          detailsConsentAt: now,
+          detailsConsentVersion: CONSENT_VERSION,
           consentAt: value.publishConsent ? now : null,
           consentVersion: value.publishConsent ? CONSENT_VERSION : "",
           history: [{ action: "submitted", to: "pending", at: now }],
@@ -157,7 +167,7 @@ export const getCustomerReview = async (req, res) => {
   try {
     const review = await CustomerReview.findById(req.params.id).populate("product", "name slug").lean();
     if (!review) return fail(res, 404, "Review not found");
-    res.json({ success: true, review, nextStatuses: TRANSITIONS[review.status] });
+    res.json({ success: true, review, nextStatuses: review.removalRequestedAt ? [] : TRANSITIONS[review.status] });
   } catch (error) {
     logError("detail", error);
     fail(res, 500, "Server Error");
@@ -168,12 +178,15 @@ const historyEntry = (req, entry) => ({ ...entry, by: req.user._id, byName: req.
 
 // ============================
 // ADMIN: CHANGE STATUS (approve / reject / delete / back to pending)
-// ============================
+// Reason "customer_request" is a removal the customer asked for: it needs the
+// day they asked, works on rejected and deleted reviews too, and is final.
 export const updateCustomerReviewStatus = async (req, res) => {
   try {
-    const { status, expectedStatus, reasonCode = "", reason = "" } = req.body || {};
+    const { status, expectedStatus, reasonCode = "", reason = "", requestedOn } = req.body || {};
     if (!STATUSES.includes(status) || !STATUSES.includes(expectedStatus)) return fail(res, 400, "Invalid status");
-    if (!TRANSITIONS[expectedStatus].includes(status)) {
+    const byCustomer = reasonCode === "customer_request";
+    if (byCustomer && status !== "deleted") return fail(res, 400, "A removal the customer asked for must be a delete");
+    if (!byCustomer && !TRANSITIONS[expectedStatus].includes(status)) {
       return fail(res, 400, `A ${expectedStatus} review cannot be changed to ${status}`);
     }
 
@@ -185,18 +198,32 @@ export const updateCustomerReviewStatus = async (req, res) => {
       if (reasonCode === "other" && !reasonText) return fail(res, 400, "Please explain the reason");
     }
 
-    const current = await CustomerReview.findById(req.params.id).select("publishConsent").lean();
+    const current = await CustomerReview.findById(req.params.id).select("publishConsent createdAt removalRequestedAt").lean();
     if (!current) return fail(res, 404, "Review not found");
     if (status === "approved" && !current.publishConsent) {
       return fail(res, 409, "The customer did not agree to publish this. It can only be kept as private feedback.");
     }
 
+    if (current.removalRequestedAt) {
+      return fail(res, 409, "The customer asked for this review to be removed, so it cannot be changed any more.");
+    }
+    const removalRequestedAt = byCustomer ? parseRequestDay(requestedOn, current.createdAt) : null;
+    if (byCustomer && !removalRequestedAt) {
+      return fail(res, 400, "Please enter the day the customer asked: not in the future and not before the review was sent");
+    }
+
+    const $set = { status, isSeenByAdmin: true };
+    if (removalRequestedAt) $set.removalRequestedAt = removalRequestedAt;
+    // Rejected to deleted keeps the first date, so the 90 days don't restart.
+    if (!STATUSES_NEEDING_REASON.includes(status)) $set.closedAt = null;
+    else if (!STATUSES_NEEDING_REASON.includes(expectedStatus)) $set.closedAt = new Date();
+
     // One atomic update: the status and its history entry change together,
     // and only if nobody else changed the status meanwhile.
     const updated = await CustomerReview.findOneAndUpdate(
-      { _id: req.params.id, status: expectedStatus, ...(status === "approved" && { publishConsent: true }) },
+      { _id: req.params.id, status: expectedStatus, removalRequestedAt: null, ...(status === "approved" && { publishConsent: true }) },
       {
-        $set: { status },
+        $set,
         $push: {
           history: historyEntry(req, {
             action: "status",
@@ -261,6 +288,47 @@ export const redactCustomerReview = async (req, res) => {
     res.json({ success: true, publicTitle: updated.publicTitle, publicText: updated.publicText });
   } catch (error) {
     logError("redact", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+// ============================
+// ADMIN: BELL — these never touch any other kind of alert
+// ============================
+export const markCustomerReviewSeen = async (req, res) => {
+  try {
+    const { matchedCount } = await CustomerReview.updateOne({ _id: req.params.id }, { $set: { isSeenByAdmin: true } });
+    if (!matchedCount) return fail(res, 404, "Review not found");
+    res.json({ success: true });
+  } catch (error) {
+    logError("mark seen", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+export const markAllCustomerReviewsSeen = async (req, res) => {
+  try {
+    await CustomerReview.updateMany({ isSeenByAdmin: false }, { $set: { isSeenByAdmin: true } });
+    res.json({ success: true });
+  } catch (error) {
+    logError("mark all seen", error);
+    fail(res, 500, "Server Error");
+  }
+};
+
+// ============================
+// SCHEDULED CLEANUP (cron secret, not a login)
+// ============================
+// Runs whether or not submissions are open: closing the form must not stop
+// old data from being deleted. ?dryRun=1 only counts. Numbers only, in the
+// answer and in the log.
+export const runCustomerReviewCleanup = async (req, res) => {
+  try {
+    const report = await cleanUpCustomerReviews({ dryRun: isDryRunRequest(req) });
+    console.log("Customer review cleanup", JSON.stringify(report));
+    res.json({ success: true, ...report });
+  } catch (error) {
+    logError("cleanup", error);
     fail(res, 500, "Server Error");
   }
 };

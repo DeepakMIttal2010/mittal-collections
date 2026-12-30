@@ -29,4 +29,8 @@ export const getCustomerReview = (id) => call(`/admin/${id}`);
 
 export const updateCustomerReviewStatus = (id, body) => call(`/${id}/status`, { method: "PUT", body });
 
+export const markCustomerReviewSeen = (id) => call(`/${id}/seen`, { method: "PUT" });
+
+export const markAllCustomerReviewsSeen = () => call("/mark-all-read", { method: "PUT" });
+
 export const redactCustomerReview = (id, hide) => call(`/${id}/redact`, { method: "PUT", body: { hide } });
