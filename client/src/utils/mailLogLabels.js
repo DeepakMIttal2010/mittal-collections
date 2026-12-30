@@ -18,6 +18,8 @@ export const SKIP_REASON_TEXT = {
   CLAIM_UNCONFIRMED: "An earlier attempt was not confirmed, so it was not sent again",
   CONCURRENT_CLAIM: "Another run was already sending it",
   RECENT_CONFIRMATION: "Already sent a confirmation in the last 24 hours",
+  HOURLY_LIMIT: "Hourly limit for enquiry confirmations reached",
+  LOG_UNAVAILABLE: "The email log could not be checked, so it was not sent",
 };
 
 // Shorter names for the filter list.
@@ -28,6 +30,8 @@ export const SKIP_REASON_FILTER_LABELS = {
   CLAIM_UNCONFIRMED: "Earlier attempt unconfirmed",
   CONCURRENT_CLAIM: "Another run sending",
   RECENT_CONFIRMATION: "Confirmation sent recently",
+  HOURLY_LIMIT: "Hourly limit reached",
+  LOG_UNAVAILABLE: "Email log not readable",
 };
 
 export const MAIL_TYPE_LABELS = {
@@ -49,6 +53,7 @@ export const MAIL_TYPE_LABELS = {
   question_answer: "Question answered",
   admin_question_new: "New question (admin)",
   it_enquiry_confirmation: "IT enquiry confirmation",
+  ac_enquiry_confirmation: "Accounting enquiry confirmation",
   cart_reminder: "Cart reminder",
   back_in_stock: "Back in stock",
   price_drop: "Price drop",

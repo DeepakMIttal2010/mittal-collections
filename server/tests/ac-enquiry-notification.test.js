@@ -146,7 +146,8 @@ describe("Accounting enquiry notification email", () => {
   it("the customer is answered while the email is still pending", async () => {
     let release;
     sendEmail.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
-    const res = await post(acBody());
+    // An address no other test uses: a confirmation held back at once would be logged too.
+    const res = await post(acBody({ email: "pending@example.test" }));
     expect(res.status).toBe(201);
     await sentOnce();
     expect(logSpy).not.toHaveBeenCalled();

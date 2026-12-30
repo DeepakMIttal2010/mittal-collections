@@ -46,8 +46,10 @@ export const MAIL_TYPES = [
 // or already reviewed). CLAIM_UNCONFIRMED: an earlier attempt was claimed but
 // never confirmed, so it is unknown whether it went out and it is not re-sent.
 // CONCURRENT_CLAIM: another run took the send first. RECENT_CONFIRMATION: this
-// address already got an enquiry confirmation in the last 24 hours.
-export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM", "RECENT_CONFIRMATION"];
+// address already got an enquiry confirmation in the last 24 hours. HOURLY_LIMIT:
+// the IT and Accounting forms together reached their confirmations for this hour.
+// LOG_UNAVAILABLE: the Email Log could not be read, so the limits were unknown.
+export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM", "RECENT_CONFIRMATION", "HOURLY_LIMIT", "LOG_UNAVAILABLE"];
 
 // The three emails of the review cron (all have type "review_request").
 export const MAIL_NOTICES = ["feedback", "request", "reminder"];
