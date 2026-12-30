@@ -46,6 +46,8 @@ export const PERMISSION_GROUPS = [
       { key: "rewards-settings", label: "Rewards Settings" },
       { key: "testimonials", label: "Testimonials" },
       { key: "reviews", label: "Reviews" },
+      // Separate from "reviews": shows guests' mobile numbers and emails.
+      { key: "customer-reviews", label: "Customer Reviews" },
       { key: "questions", label: "Questions" },
       // An action permission, not a page: no sidebar entry of its own.
       // Reversing a review's bonus needs it on top of "reviews".

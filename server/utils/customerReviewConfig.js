@@ -1,0 +1,221 @@
+import crypto from "crypto";
+import mongoose from "mongoose";
+import { ipKeyGenerator } from "express-rate-limit";
+import {
+  cleanLine,
+  cleanText,
+  isValidEmail,
+  isValidRequestId,
+  normaliseMobile,
+} from "./businessEnquiryConfig.js";
+import { CONSENT_VERSION } from "./customerReviewConsent.js";
+
+// Customer Reviews, Phase 1: feedback anyone can leave without an account.
+// Separate from the product Review module (login + delivered order + loyalty
+// bonus): nothing here touches product ratings or points.
+
+export const REVIEW_TYPES = ["product", "website", "service", "overall"];
+
+export const TOPICS = {
+  product: ["bedsheets", "comforters", "blankets-quilts", "curtains", "towels", "mattress-covers", "other"],
+  website: ["design", "navigation", "product-info", "photos", "pricing", "speed", "mobile", "overall"],
+  service: ["support", "whatsapp", "enquiry", "ordering", "delivery", "after-sales", "other"],
+  overall: ["satisfaction", "trust", "quality", "value", "recommend"],
+};
+
+export const STATUSES = ["pending", "approved", "rejected", "deleted"];
+
+// Which status may follow which. A rejected or deleted review goes back to
+// "pending" first, so it is always looked at again before it can be approved.
+export const TRANSITIONS = {
+  pending: ["approved", "rejected", "deleted"],
+  approved: ["pending", "rejected", "deleted"],
+  rejected: ["pending", "deleted"],
+  deleted: ["pending"],
+};
+
+// Why a review was rejected or deleted. "It is negative" is deliberately not
+// a choice. "other" needs an explanation in words.
+export const REASON_CODES = [
+  "spam",
+  "abusive",
+  "personal_info",
+  "irrelevant",
+  "illegal",
+  "duplicate",
+  "customer_request",
+  "other",
+];
+export const STATUSES_NEEDING_REASON = ["rejected", "deleted"];
+
+export const LIMITS = Object.freeze({
+  name: 100,
+  email: 254,
+  productText: 150,
+  orderNumber: 60,
+  title: 120,
+  content: 2000,
+  reason: 500,
+  hideItems: 20,
+  hideMinLength: 2,
+  hideMaxLength: 200,
+});
+
+// Only a final version such as "2027-01-v1" counts as approved wording;
+// "draft" or anything else unexpected does not.
+const FINAL_CONSENT_VERSION = /^\d{4}-\d{2}-v\d+$/;
+
+// Submissions stay closed unless ALL of these hold:
+// - the switch is exactly "true",
+// - the rate-limit key exists (without it there is no safe way to count by
+//   network, so we refuse instead of running unlimited),
+// - the consent wording is final, so nobody ever agrees to a draft.
+export const submissionsOpen = () =>
+  process.env.CUSTOMER_REVIEWS_ENABLED === "true" &&
+  Boolean(process.env.CUSTOMER_REVIEWS_HASH_SECRET) &&
+  FINAL_CONSENT_VERSION.test(CONSENT_VERSION);
+
+const NO_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const generateReviewNo = () => {
+  let tail = "";
+  for (let i = 0; i < 8; i += 1) tail += NO_CHARS[crypto.randomInt(NO_CHARS.length)];
+  return `CR-${tail}`;
+};
+
+// Keyed hash of the network address (IPv6 by its /56 block, since one home
+// owns a whole block). The raw address is never stored.
+export const hashNetwork = (ip) =>
+  crypto
+    .createHmac("sha256", `customer-review-ip:${process.env.CUSTOMER_REVIEWS_HASH_SECRET}`)
+    .update(ipKeyGenerator(String(ip || "unknown").replace(/^::ffff:/, "")))
+    .digest("hex")
+    .slice(0, 40);
+
+const bad = (message) => ({ error: message });
+const isBlank = (v) => v === undefined || v === null || v === "";
+
+const optionalLine = (raw, label, max) => {
+  if (isBlank(raw)) return { value: "" };
+  const v = cleanLine(raw);
+  if (v === null) return bad(`${label} is invalid`);
+  if (v.length > max) return bad(`${label} is too long`);
+  return { value: v };
+};
+
+const optionalFlag = (raw, label) => {
+  if (raw === undefined || raw === null) return { value: false };
+  return typeof raw === "boolean" ? { value: raw } : bad(`${label} is invalid`);
+};
+
+/** Validates a public submission. Returns { error } or { value } with only known fields. */
+export const validateSubmission = (body) => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return bad("Invalid request");
+  if (!isValidRequestId(body.requestId)) return bad("Invalid request");
+
+  const { type, rating } = body;
+  if (typeof type !== "string" || !REVIEW_TYPES.includes(type)) return bad("Please choose what you are reviewing");
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return bad("Please give a rating from 1 to 5 stars");
+
+  const rawTopics = body.topics ?? [];
+  if (
+    !Array.isArray(rawTopics) ||
+    rawTopics.length > TOPICS[type].length ||
+    rawTopics.some((t) => typeof t !== "string" || !TOPICS[type].includes(t))
+  ) {
+    return bad("Selected topics are invalid");
+  }
+
+  const content = cleanText(body.content);
+  if (!content) return bad("Please write your review");
+  if (content.length > LIMITS.content) return bad("Review is too long");
+
+  const lines = {};
+  for (const [key, label] of [
+    ["name", "Name"],
+    ["title", "Title"],
+    ["orderNumber", "Order number"],
+    ["productText", "Product name"],
+  ]) {
+    const r = optionalLine(body[key], label, LIMITS[key]);
+    if (r.error) return r;
+    lines[key] = r.value;
+  }
+
+  let mobile = "";
+  if (!isBlank(body.mobile)) {
+    mobile = normaliseMobile(body.mobile);
+    if (!mobile) return bad("Please enter a valid 10-digit mobile number");
+  }
+
+  let email = "";
+  if (!isBlank(body.email)) {
+    const e = cleanLine(body.email);
+    if (e === null || !isValidEmail(e)) return bad("Please enter a valid email address");
+    email = e.toLowerCase();
+  }
+
+  let product = null;
+  if (type === "product" && !isBlank(body.product)) {
+    if (typeof body.product !== "string" || !/^[0-9a-f]{24}$/i.test(body.product)) return bad("Product is invalid");
+    product = new mongoose.Types.ObjectId(body.product);
+  }
+
+  const publishConsent = optionalFlag(body.publishConsent, "Consent");
+  if (publishConsent.error) return publishConsent;
+  const wantsReply = optionalFlag(body.wantsReply, "Reply choice");
+  if (wantsReply.error) return wantsReply;
+  if (wantsReply.value && !mobile && !email) return bad("Please add a mobile number or email so we can reply");
+
+  return {
+    value: {
+      requestId: body.requestId.toLowerCase(),
+      type,
+      topics: [...new Set(rawTopics)],
+      product,
+      productText: type === "product" ? lines.productText : "",
+      rating,
+      title: lines.title,
+      content,
+      language: body.language === "hi" ? "hi" : "en",
+      name: lines.name,
+      mobile,
+      email,
+      orderNumber: lines.orderNumber,
+      wantsReply: wantsReply.value,
+      publishConsent: publishConsent.value,
+    },
+  };
+};
+
+export const HIDDEN_MARK = "•••";
+
+/** Validates the admin's list of exact pieces of text to hide. */
+export const validateHideList = (raw) => {
+  if (!Array.isArray(raw) || raw.length > LIMITS.hideItems) return bad("Invalid list of text to hide");
+  for (const item of raw) {
+    if (typeof item !== "string" || !item.trim()) return bad("Text to hide cannot be empty");
+    if (item.length < LIMITS.hideMinLength) return bad("Text to hide is too short");
+    if (item.length > LIMITS.hideMaxLength) return bad("Text to hide is too long");
+  }
+  return { value: [...new Set(raw)] };
+};
+
+// Replaces every occurrence of the given pieces with a visible mark. Works on
+// positions in the ORIGINAL text, so an admin can only cover words up, never
+// add or reword anything, and the reader can see that something was covered.
+export const hideText = (original, pieces) => {
+  const covered = new Array(original.length).fill(false);
+  for (const piece of pieces) {
+    for (let at = original.indexOf(piece); at !== -1; at = original.indexOf(piece, at + 1)) {
+      covered.fill(true, at, at + piece.length);
+    }
+  }
+  let out = "";
+  for (let i = 0; i < original.length; i += 1) {
+    if (!covered[i]) out += original[i];
+    else if (i === 0 || !covered[i - 1]) out += HIDDEN_MARK;
+  }
+  return out;
+};
+
+export const hasReadableText = (text) => /[\p{L}\p{N}]/u.test(text);
