@@ -101,6 +101,7 @@ export const ProductDetails = preloadableRoute(() => import("../pages/ProductDet
 export const TrendingPage = preloadableRoute(() => import("../pages/TrendingPage"));
 export const ClearanceSalePage = preloadableRoute(() => import("../pages/ClearanceSalePage"));
 export const NewArrivalsPage = preloadableRoute(() => import("../pages/NewArrivalsPage"));
+export const BulkOrders = preloadableRoute(() => import("../pages/BulkOrders"));
 export const GiftingPage = preloadableRoute(() => import("../pages/GiftingPage"));
 const PriceRangePage = lazyWithReload(() => import("../pages/PriceRangePage"));
 const SearchResults = lazyWithReload(() => import("../pages/SearchResults"));
@@ -336,6 +337,8 @@ function AppRoutes() {
           <Route path="/new-arrivals" element={<NewArrivalsPage />} />
           <Route path="/hi/new-arrivals" element={<NewArrivalsPage />} />
           <Route path="/gifting" element={<GiftingPage />} />
+          <Route path="/bulk-orders" element={<BulkOrders />} />
+          <Route path="/hi/bulk-orders" element={<BulkOrders />} />
           <Route path="/price/:maxPrice" element={<PriceRangePage />} />
           <Route path="/search" element={<SearchResults />} />
           <Route path="/category/:categorySlug" element={<CategoryPage />} />

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { FaBell, FaFire, FaGift, FaTag } from "react-icons/fa";
+import { FaBell, FaBoxes, FaFire, FaGift, FaTag } from "react-icons/fa";
 import MegaMenu from "../MegaMenu";
 import { useLanguage } from "../../context/LanguageContext";
 import { useHasClearance } from "../../hooks/useHasClearance";
+import { BULK_NAME, bulkPath } from "../../config/bulkOrders";
+import { trackBulkOrderClick } from "../../utils/analytics";
 
 // Mobile no longer gets this row at all — the "Categories" tab in
 // BottomNav (MainLayout.jsx) replaces it with a persistent, thumb-reachable
@@ -25,8 +27,9 @@ function Navbar() {
   const [portalRoot, setPortalRoot] = useState(null);
   const hasClearance = useHasClearance();
 
+  // Tighter below 1536px, so the whole English row still fits a 1280-1366px laptop with Bulk Orders in it.
   const linkClass = ({ isActive }) =>
-    `text-sm font-medium px-4 py-3 whitespace-nowrap transition-colors ${
+    `text-sm font-medium px-2.5 2xl:px-4 py-3 whitespace-nowrap transition-colors ${
       isActive ? "text-amber-600" : "text-slate-700 hover:text-amber-600"
     }`;
 
@@ -88,6 +91,17 @@ function Navbar() {
           >
             <FaGift className="text-xs text-rose-500" />
             {t("Gifting", "गिफ्टिंग")}
+          </NavLink>
+
+          <NavLink
+            to={bulkPath(language === "hi")}
+            onClick={() => trackBulkOrderClick("menu_desktop", language)}
+            className={({ isActive }) =>
+              `flex items-center gap-1.5 ${linkClass({ isActive })}`
+            }
+          >
+            <FaBoxes className="text-xs text-emerald-600" />
+            {t(...BULK_NAME)}
           </NavLink>
 
           <NavLink to={guidesPath} className={linkClass}>

@@ -292,6 +292,11 @@ export const trackWhatsAppEnquiryClick = (source, language) => {
   trackEvent("whatsapp_enquiry_click", language === "en" || language === "hi" ? { source, language } : { source });
 };
 
+// Bulk Orders: one event NAME per place, so GA4 shows them apart without a registered custom dimension.
+// place: menu_desktop | menu_mobile | footer (links to the page) or page_blanket | page_bedsheet |
+// page_comforter | page_other (its WhatsApp buttons). Counts clicks only; nothing personal is sent.
+export const trackBulkOrderClick = (place, language) => trackEvent(`bulk_${place}_click`, { language });
+
 // Snake game (/play, /hi/play). Only the score, the page language, the active play time, a milestone number and a
 // predefined Shop destination -- no PIN, phone, customer id, message text or anything else, and never an e-commerce
 // event. These are not shop conversions. `snake_game_over` is a real Game Over only (a win is not one).

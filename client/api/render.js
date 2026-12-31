@@ -18,6 +18,19 @@
 // dependency-free) instead of being re-typed here, so bot HTML and the page
 // cannot drift apart.
 import {
+  BULK_CATEGORIES,
+  BULK_CONTACT,
+  BULK_DESCRIPTION,
+  BULK_INTRO,
+  BULK_NAME,
+  BULK_NOTE,
+  BULK_PATH,
+  BULK_STEPS,
+  BULK_STEPS_HEADING,
+  BULK_TITLE,
+  buildBulkOrderUrl,
+} from "../src/config/bulkOrders.js";
+import {
   IT_SERVICES, IT_TITLE, IT_DESCRIPTION, IT_STEPS, IT_WHY, IT_PROJECTS, IT_FAQS,
   IT_HERO, IT_HEADINGS, buildItJsonLd, buildItWhatsAppUrl, IT_ABOUT, IT_TRUST, IT_TECH, IT_TECH_INTRO, IT_OTHER_INTRO, IT_OTHER_SERVICES, IT_MORE_SERVICES, IT_CTA} from "../src/config/itServices.js";
 // Accounting Services copy: same idea, one shared config for page and bots.
@@ -1225,6 +1238,29 @@ const buildAccountingBodyHtml = (isHindi, breadcrumbItems) => {
       <h2>${escapeHtml(AC_HEADINGS.enquiry[i])}</h2>
       <p><a href="${escapeHtml(buildAcWhatsAppUrl())}">WhatsApp</a></p>
     </section>
+  `;
+};
+
+// /bulk-orders and /hi/bulk-orders: same sections, wording and enquiry links as src/pages/BulkOrders.jsx, from one shared config.
+const buildBulkOrdersBodyHtml = (isHindi, breadcrumbItems, phone) => {
+  const i = isHindi ? 1 : 0;
+  const enquiryLink = (category) => {
+    const url = buildBulkOrderUrl(phone, category);
+    return url
+      ? `<a href="${escapeHtml(url)}">${escapeHtml(category.button[i])}</a>`
+      : `<a href="${SITE_URL}/contact">${escapeHtml(BULK_CONTACT[i])}</a>`;
+  };
+  return `
+    <nav aria-label="breadcrumb">${buildBreadcrumbHtml(breadcrumbItems)}</nav>
+    <h1>${escapeHtml(BULK_NAME[i])}</h1>
+    <p>${escapeHtml(BULK_INTRO[i])}</p>
+    <ul>${BULK_CATEGORIES.map(
+      (c) =>
+        `<li><h2>${escapeHtml(c.title[i])}</h2><p>${escapeHtml(c.text[i])}</p>${enquiryLink(c)}${c.browse ? `<a href="${SITE_URL}${isHindi ? "/hi" : ""}/category/${c.image}">${escapeHtml(c.browse[i])}</a>` : ""}</li>`,
+    ).join("")}</ul>
+    <h2>${escapeHtml(BULK_STEPS_HEADING[i])}</h2>
+    <ol>${BULK_STEPS.map((s) => `<li>${escapeHtml(s[i])}</li>`).join("")}</ol>
+    <p>${escapeHtml(BULK_NOTE[i])}</p>
   `;
 };
 
@@ -2836,6 +2872,30 @@ const buildMeta = async (path, query = {}) => {
       ],
       jsonLd: [buildBreadcrumbJsonLd(staticBreadcrumbItems)],
       bodyHtml: buildSimpleBodyHtml(staticBreadcrumbItems, staticPage.title, staticPage.description),
+    };
+  }
+
+  if (path === BULK_PATH || path === `/hi${BULK_PATH}`) {
+    const isHindi = path.startsWith("/hi/");
+    const i = isHindi ? 1 : 0;
+    const breadcrumbItems = [{ name: isHindi ? "होम" : "Home", path: isHindi ? "/hi" : "/" }, { name: BULK_NAME[i] }];
+    // Same number source as the page. A settings failure must not cost crawlers the whole page.
+    const settingsData = await fetchJson(`${API_BASE}/api/settings`).catch(() => null);
+
+    return {
+      title: withBrandSuffix(BULK_TITLE[i]),
+      description: BULK_DESCRIPTION[i],
+      image: DEFAULT_IMAGE,
+      url: `${SITE_URL}${path}`,
+      ogType: "website",
+      lang: isHindi ? "hi" : "en",
+      alternateLangs: [
+        { lang: "en", url: `${SITE_URL}${BULK_PATH}` },
+        { lang: "hi", url: `${SITE_URL}/hi${BULK_PATH}` },
+        { lang: "x-default", url: `${SITE_URL}${BULK_PATH}` },
+      ],
+      jsonLd: [buildBreadcrumbJsonLd(breadcrumbItems)],
+      bodyHtml: buildBulkOrdersBodyHtml(isHindi, breadcrumbItems, settingsData?.settings?.phone),
     };
   }
 

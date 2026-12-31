@@ -22,6 +22,7 @@ const HINDI_PAGES = [
   "/hi/articles",
   "/hi/articles/cushion-cover-size-guide-standard-sizes-what-we-stock",
   "/hi/new-arrivals",
+  "/hi/bulk-orders",
   "/hi/play",
   "/hi/review",
 ];
@@ -33,6 +34,7 @@ const ENGLISH_PAGES = [
   "/articles",
   "/articles/some-guide",
   "/new-arrivals",
+  "/bulk-orders",
   "/play",
   "/review",
 ];

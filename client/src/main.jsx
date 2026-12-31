@@ -27,6 +27,7 @@ import {
   ClearanceSalePage,
   NewArrivalsPage,
   GiftingPage,
+  BulkOrders,
 } from "./routes/AppRoutes";
 
 // First load of a product/category/landing URL: fetch that one route chunk
@@ -40,6 +41,7 @@ const PRELOAD_ROUTES = [
   [/^\/clearance-sale\/?$/, ClearanceSalePage],
   [/^\/(hi\/)?new-arrivals\/?$/, NewArrivalsPage],
   [/^\/gifting\/?$/, GiftingPage],
+  [/^\/(hi\/)?bulk-orders\/?$/, BulkOrders],
 ];
 const initialRoute =
   PRELOAD_ROUTES.find(([pattern]) => pattern.test(window.location.pathname))?.[1] ?? null;

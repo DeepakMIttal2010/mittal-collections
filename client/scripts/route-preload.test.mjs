@@ -56,9 +56,9 @@ test("a failed import resolves the preload and keeps the lazy route", async () =
   assert.equal(Route({}).type, LAZY);
 });
 
-const PRELOADABLE = ["ProductDetails", "CategoryPage", "TrendingPage", "ClearanceSalePage", "NewArrivalsPage", "GiftingPage"];
+const PRELOADABLE = ["ProductDetails", "CategoryPage", "TrendingPage", "ClearanceSalePage", "NewArrivalsPage", "GiftingPage", "BulkOrders"];
 
-test("only product/category and the four landing pages are preloadable; other routes stay lazy", () => {
+test("only product/category and the five landing pages are preloadable; other routes stay lazy", () => {
   for (const name of PRELOADABLE) {
     assert.ok(
       routes.includes(`export const ${name} = preloadableRoute(() => import("../pages/${name}"));`),
@@ -90,6 +90,8 @@ test("main.jsx picks the right route chunk for each first-load URL", () => {
     "/new-arrivals/": "NewArrivalsPage",
     "/hi/new-arrivals": "NewArrivalsPage",
     "/gifting": "GiftingPage",
+    "/bulk-orders": "BulkOrders",
+    "/hi/bulk-orders": "BulkOrders",
     "/": null,
     "/hi": null,
     "/trending-now": null,
