@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 test.setTimeout(120_000);
 
 const PHONE = "9876543210";
-const CATEGORY = { _id: "c1", name: "Bedsheets", nameHi: "बेडशीट", slug: "bedsheets", isActive: true, image: "" };
+const CATEGORY = { _id: "c1", name: "Bedsheets", nameHi: "बेडशीट", slug: "bedsheets", description: "Bedsheet description", descriptionHi: "बेडशीट विवरण", isActive: true, image: "" };
 const sub = (id, name, nameHi, slug) => ({ _id: id, name, nameHi, slug, category: CATEGORY, groupLabel: "Type", displayOrder: 1, isActive: true });
 const BOOK_FOLD = sub("s1", "Book Fold Packaging", "बुक फोल्ड पैकेजिंग", "book-fold-packaging");
 const OTHER = sub("s2", "Floral Bedsheets", "फ्लोरल बेडशीट", "floral-bedsheets");
@@ -15,13 +15,14 @@ const BEDSHEET = {
   isActive: true, image: "", images: [], category: CATEGORY, subcategories: [OTHER, BOOK_FOLD], variants: [], averageRating: 0, totalReviews: 0,
   createdAt: "2026-11-01T10:00:00.000Z",
 };
-const COMFORTERS = { _id: "c2", name: "Comforters", nameHi: "कंफर्टर", slug: "comforters", isActive: true, image: "" };
+const COMFORTERS = { _id: "c2", name: "Comforters", nameHi: "कंफर्टर", slug: "comforters", description: "Comforter description", descriptionHi: "कंफर्टर विवरण", isActive: true, image: "" };
 const DOUBLE_BED = { ...sub("s3", "Double Bed Size", "डबल बेड साइज़", "double-bed-size"), category: COMFORTERS };
 const COMFORTER = { category: COMFORTERS, subcategories: [DOUBLE_BED] };
 const TEXT_EN = "Bulk orders may be available in assorted colours and designs. Contact us on WhatsApp for bulk pricing, quantity and availability.";
 const TEXT_HI = "बल्क ऑर्डर में अलग-अलग रंग और डिज़ाइन मिल सकते हैं। बल्क रेट, मात्रा और उपलब्धता के लिए WhatsApp करें।";
 
-async function setup(page, { product = {}, phone = PHONE, lang = "en" } = {}) {
+async function setup(page, { product = {}, phone = PHONE, lang = "en", description = true } = {}) {
+  const categories = [CATEGORY, COMFORTERS].map((c) => (description ? c : { ...c, description: "", descriptionHi: "" }));
   const item = { ...BEDSHEET, ...product };
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -30,7 +31,7 @@ async function setup(page, { product = {}, phone = PHONE, lang = "en" } = {}) {
     const json = (body) => route.fulfill({ json: { success: true, ...body } });
     if (url.pathname === "/api/settings") return json({ settings: { freeShippingThreshold: 499, deliveryFee: 0, codCharge: 50, shippingTiers: [], bundleRules: [], phone } });
     if (url.pathname === "/api/products/g1") return json({ product: item });
-    return json({ products: [item], categories: [CATEGORY, COMFORTERS], subcategories: [BOOK_FOLD, OTHER, DOUBLE_BED], banners: [], articles: [], reviews: [], questions: [], sections: [], coupon: null, totalReviews: 0, averageRating: 0 });
+    return json({ products: [item], categories, subcategories: [BOOK_FOLD, OTHER, DOUBLE_BED], banners: [], articles: [], reviews: [], questions: [], sections: [], coupon: null, totalReviews: 0, averageRating: 0 });
   });
   await page.addInitScript((lang) => {
     localStorage.setItem("language", lang);
@@ -44,6 +45,16 @@ const textOf = async (page) => new URL(await box(page).getByRole("link").getAttr
 const clickSource = async (page) => {
   await box(page).getByRole("link").evaluate((a) => { a.addEventListener("click", (e) => e.preventDefault()); a.click(); });
   return page.evaluate(() => window.__ga.filter((a) => a[1] === "whatsapp_enquiry_click").map((a) => a[2].source));
+};
+// One box, right below the title and (if the category has one) the description, above every filter link and the products.
+const expectAtTop = async (page, description) => {
+  await expect(box(page)).toHaveCount(1);
+  const top = async (locator) => (await locator.first().boundingBox()).y;
+  const y = await top(box(page));
+  expect(y).toBeGreaterThan(await top(page.getByRole("heading", { level: 1 })));
+  if (description) expect(y).toBeGreaterThan(await top(page.locator("p", { hasText: description })));
+  expect(y).toBeLessThan(await top(page.getByRole("link", { name: /^(All|सभी)$/ })));
+  expect(y).toBeLessThan(await top(page.locator('a[href*="/product/g1"]')));
 };
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
@@ -70,13 +81,12 @@ test("BB-E2 Hindi bedsheet page", async ({ page }) => {
   await expect(box(page)).toContainText(TEXT_HI);
 });
 
-test("BB-E3 Book Fold category page: one box below the products, message names the collection", async ({ page }) => {
+test("BB-E3 Book Fold category page: one box above the filters and products, message names the collection", async ({ page }) => {
   await setup(page);
   await page.goto("/category/bedsheets/book-fold-packaging");
   await expect(box(page)).toHaveCount(1, { timeout: 60_000 });
   await expect(box(page)).toContainText("Need bedsheets in bulk for gifting?");
-  const card = await page.getByText("Purple Grey Bedsheet").first().boundingBox();
-  expect((await box(page).boundingBox()).y).toBeGreaterThan(card.y);
+  await expectAtTop(page, "Bedsheet description");
   const text = await textOf(page);
   expect(text).toContain("Collection: *Bedsheets - Book Fold Packaging*");
   expect(text).toContain("https://www.mittalcollections.com/category/bedsheets/book-fold-packaging");
@@ -84,21 +94,45 @@ test("BB-E3 Book Fold category page: one box below the products, message names t
   expect(await noSideScroll(page)).toBe(true);
 });
 
+for (const [path, text] of [["/category/bedsheets/book-fold-packaging", "Bedsheet description"], ["/category/comforters", "Comforter description"]])
+  test(`BB-E8 no description on ${path}: the box still sits below the title`, async ({ page }) => {
+    await setup(page, { description: false, product: path.includes("comforters") ? COMFORTER : {} });
+    await page.goto(path);
+    await expect(box(page)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(text)).toHaveCount(0);
+    await expectAtTop(page);
+  });
+
+for (const [lang, path, short, long] of [
+  ["en", "/category/bedsheets/book-fold-packaging", "WhatsApp us for bulk rate and availability.", TEXT_EN],
+  ["hi", "/hi/category/comforters", "बल्क रेट और उपलब्धता के लिए WhatsApp करें।", TEXT_HI],
+])
+  test(`BB-E9 ${path}: small box on a phone, full box on a desktop, button at least 44px`, async ({ page }) => {
+    await setup(page, { lang, product: path.includes("comforters") ? COMFORTER : {} });
+    await page.goto(path);
+    await expect(box(page)).toBeVisible({ timeout: 60_000 });
+    const phone = page.viewportSize().width < 640;
+    await expect(box(page).getByText(short, { exact: true })).toBeVisible({ visible: phone });
+    await expect(box(page).getByText(long, { exact: true })).toBeVisible({ visible: !phone });
+    expect((await box(page).getByRole("link").boundingBox()).height).toBeGreaterThanOrEqual(44);
+    if (phone) expect((await box(page).boundingBox()).height).toBeLessThanOrEqual(135);
+  });
+
 test("BB-E4 Hindi category page links to the Hindi collection", async ({ page }) => {
   await setup(page, { lang: "hi" });
   await page.goto("/hi/category/bedsheets/book-fold-packaging");
   await expect(box(page)).toContainText("गिफ्ट देने के लिए बेडशीट", { timeout: 60_000 });
+  await expectAtTop(page, "बेडशीट विवरण");
   expect(await textOf(page)).toContain("/hi/category/bedsheets/book-fold-packaging");
 });
 
-test("BB-E6 main Comforters page: comforter box below the products, own message and GA source", async ({ page }) => {
+test("BB-E6 main Comforters page: comforter box above the filters and products, own message and GA source", async ({ page }) => {
   await setup(page, { product: COMFORTER });
   await page.goto("/category/comforters");
   await expect(box(page)).toHaveCount(1, { timeout: 60_000 });
   await expect(box(page)).toContainText("Need comforters in bulk?");
   await expect(box(page)).toContainText(TEXT_EN);
-  const card = await page.getByText("Purple Grey Bedsheet").first().boundingBox();
-  expect((await box(page).boundingBox()).y).toBeGreaterThan(card.y);
+  await expectAtTop(page, "Comforter description");
   const text = await textOf(page);
   expect(text).toContain("bulk order ke liye comforters");
   expect(text).toContain("Collection: *Comforters*");
@@ -111,6 +145,7 @@ test("BB-E7 Hindi Comforters page", async ({ page }) => {
   await setup(page, { product: COMFORTER, lang: "hi" });
   await page.goto("/hi/category/comforters");
   await expect(box(page)).toContainText("कंफर्टर अधिक मात्रा में चाहिए?", { timeout: 60_000 });
+  await expectAtTop(page, "कंफर्टर विवरण");
   await expect(box(page)).toContainText(TEXT_HI);
 });
 
@@ -120,7 +155,8 @@ for (const [name, path, opts] of [
   ["a bedsheet that is not Book Fold", "/product/g1/purple-grey", { product: { subcategories: [OTHER] } }],
   ["another bedsheet category page", "/category/bedsheets/floral-bedsheets", {}],
   ["the main Bedsheets page", "/category/bedsheets", {}],
-  ["no shop phone", "/category/bedsheets/book-fold-packaging", { phone: "" }],
+  ["no shop phone, Book Fold", "/category/bedsheets/book-fold-packaging", { phone: "" }],
+  ["no shop phone, Comforters", "/category/comforters", { product: COMFORTER, phone: "" }],
 ])
   test(`BB-E5 no box: ${name}`, async ({ page }) => {
     await setup(page, opts);

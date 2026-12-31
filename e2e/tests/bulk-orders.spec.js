@@ -52,7 +52,10 @@ for (const [lang, path, name, button] of [
     }
     expect(await bulkEvents(page)).toEqual(["blanket", "bedsheet", "comforter", "other"].map((k) => [`bulk_page_${k}_click`, { language: lang }]));
     const prefix = lang === "hi" ? "/hi" : "";
-    await expect(page.getByTestId("bulk-bedsheet").locator(`a[href="${prefix}/category/bedsheets"]`)).toBeVisible();
+    for (const [key, slugs] of [["blanket", ["blankets"]], ["bedsheet", ["bedsheets/book-fold-packaging"]], ["comforter", ["comforters"]], ["other", ["towels", "curtains", "cushion-covers"]]]) {
+      const hrefs = await page.getByTestId(`bulk-${key}`).locator('a[href*="/category/"]').evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+      expect(hrefs).toEqual(slugs.map((s) => `${prefix}/category/${s}`));
+    }
     await expect(page.locator('link[rel="canonical"]').last()).toHaveAttribute("href", `https://www.mittalcollections.com${path}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

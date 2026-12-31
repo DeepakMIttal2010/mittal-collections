@@ -18,7 +18,7 @@ export const BULK_INTRO = [
 ];
 
 // key: also part of the GA4 event name. message: how the category is written in the WhatsApp message.
-// image: slug of the category whose own photo is shown. browse: false = no "See products" link.
+// image: slug of the category whose own photo is shown. browse: links to the matching products.
 export const BULK_CATEGORIES = [
   {
     key: "blanket",
@@ -27,7 +27,7 @@ export const BULK_CATEGORIES = [
     title: ["Blankets in bulk", "कंबल, अधिक मात्रा में"],
     text: ["For donation and distribution, NGOs, temples and institutions.", "दान और वितरण, NGO, मंदिर और संस्थाओं के लिए।"],
     button: ["Ask about blankets", "कंबल के लिए पूछें"],
-    browse: ["See blankets", "कंबल देखें"],
+    browse: [{ path: "blankets", label: ["See blankets", "कंबल देखें"] }],
   },
   {
     key: "bedsheet",
@@ -36,7 +36,7 @@ export const BULK_CATEGORIES = [
     title: ["Bedsheets in bulk", "बेडशीट, अधिक मात्रा में"],
     text: ["For gifting, functions and institutions.", "गिफ्ट, समारोह और संस्थाओं के लिए।"],
     button: ["Ask about bedsheets", "बेडशीट के लिए पूछें"],
-    browse: ["See bedsheets", "बेडशीट देखें"],
+    browse: [{ path: "bedsheets/book-fold-packaging", label: ["See Book Fold bedsheets", "बुक फोल्ड बेडशीट देखें"] }],
   },
   {
     key: "comforter",
@@ -45,16 +45,20 @@ export const BULK_CATEGORIES = [
     title: ["Comforters in bulk", "कंफर्टर, अधिक मात्रा में"],
     text: ["For gifting, distribution and the winter season.", "गिफ्ट, वितरण और सर्दी के मौसम के लिए।"],
     button: ["Ask about comforters", "कंफर्टर के लिए पूछें"],
-    browse: ["See comforters", "कंफर्टर देखें"],
+    browse: [{ path: "comforters", label: ["See comforters", "कंफर्टर देखें"] }],
   },
   {
     key: "other",
     image: "towels",
     message: "Other home furnishing",
     title: ["Other home furnishing", "अन्य होम फर्निशिंग"],
-    text: ["Towels, curtains, cushion covers or something else.", "टॉवल, पर्दे, कुशन कवर या कुछ और।"],
+    text: ["Towels, curtains, cushion covers or something else.", "तौलिए, पर्दे, कुशन कवर या कुछ और।"],
     button: ["Ask about other items", "अन्य सामान के लिए पूछें"],
-    browse: null,
+    browse: [
+      { path: "towels", label: ["Towels", "तौलिए"] },
+      { path: "curtains", label: ["Curtains", "पर्दे"] },
+      { path: "cushion-covers", label: ["Cushion covers", "कुशन कवर"] },
+    ],
   },
 ];
 

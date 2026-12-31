@@ -881,6 +881,22 @@ function CategoryPage() {
         </p>
       )}
 
+      {/* Right below the title and description, above the filters and products (owner's choice). shopPhone is
+          set in the same load as the page, so the box does not shift the products afterwards. */}
+      {bulkKind && (
+        <div className="mb-4 max-w-3xl">
+          <BulkEnquiryBox
+            compact
+            kind={bulkKind}
+            label="Collection"
+            name={[category, activeSubcategory].filter(Boolean).map((c) => t(c.name, c.nameHi)).join(" - ")}
+            url={`${SITE_URL}${categoryUrlPrefix}/category/${categorySlug}${activeSubcategory ? `/${activeSubcategory.slug}` : ""}`}
+            phone={shopPhone}
+            source={bulkKind === "gifting" ? "bulk_bedsheet_category" : "bulk_comforter_category"}
+          />
+        </div>
+      )}
+
       {/* Was one full-width card per bundle partner and per guide link —
           on a category with 2 of each (e.g. Doormats: Bedsheets + Cushion
           Covers bundles, Size + Buying guides) that pushed the product
@@ -1123,20 +1139,6 @@ function CategoryPage() {
           </div>
         </div>
       </div>
-
-      {/* Below the grid, like the About text, so it never pushes products down. */}
-      {bulkKind && (
-        <div className="mt-8 max-w-3xl">
-          <BulkEnquiryBox
-            kind={bulkKind}
-            label="Collection"
-            name={[category, activeSubcategory].filter(Boolean).map((c) => t(c.name, c.nameHi)).join(" - ")}
-            url={`${SITE_URL}${categoryUrlPrefix}/category/${categorySlug}${activeSubcategory ? `/${activeSubcategory.slug}` : ""}`}
-            phone={shopPhone}
-            source={bulkKind === "gifting" ? "bulk_bedsheet_category" : "bulk_comforter_category"}
-          />
-        </div>
-      )}
 
       {/* Below the grid, so it never pushes products down on mobile. */}
       {aboutParagraphs.length > 0 && (

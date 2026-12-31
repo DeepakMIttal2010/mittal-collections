@@ -1256,7 +1256,7 @@ const buildBulkOrdersBodyHtml = (isHindi, breadcrumbItems, phone) => {
     <p>${escapeHtml(BULK_INTRO[i])}</p>
     <ul>${BULK_CATEGORIES.map(
       (c) =>
-        `<li><h2>${escapeHtml(c.title[i])}</h2><p>${escapeHtml(c.text[i])}</p>${enquiryLink(c)}${c.browse ? `<a href="${SITE_URL}${isHindi ? "/hi" : ""}/category/${c.image}">${escapeHtml(c.browse[i])}</a>` : ""}</li>`,
+        `<li><h2>${escapeHtml(c.title[i])}</h2><p>${escapeHtml(c.text[i])}</p>${enquiryLink(c)}${c.browse.map((b) => `<a href="${SITE_URL}${isHindi ? "/hi" : ""}/category/${b.path}">${escapeHtml(b.label[i])}</a>`).join(" ")}</li>`,
     ).join("")}</ul>
     <h2>${escapeHtml(BULK_STEPS_HEADING[i])}</h2>
     <ol>${BULK_STEPS.map((s) => `<li>${escapeHtml(s[i])}</li>`).join("")}</ol>
