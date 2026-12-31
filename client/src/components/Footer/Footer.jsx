@@ -20,6 +20,8 @@ import { DELIVERY_AREAS } from "../../utils/deliveryAreas";
 import { useHindiLinks } from "../../utils/hindiPath";
 import { friendlyGroupLabel, friendlyGroupLabelHi } from "../../utils/groupLabels";
 import { buildSellerInfo } from "../../utils/sellerInfo";
+import { BULK_NAME, bulkPath } from "../../config/bulkOrders";
+import { trackBulkOrderClick } from "../../utils/analytics";
 
 // Footer column order of subcategory groups; anything else goes last.
 const GROUP_ORDER = ["By Type", "Bed Size", "By Brand", "By Material", "By Pattern", "By Design", "Size"];
@@ -213,6 +215,15 @@ function Footer() {
                 <li>
                   <Link to="/business" className="hover:text-white transition-colors">
                     {t("For Businesses", "बिज़नेस के लिए")}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={bulkPath(isHindi)}
+                    onClick={() => trackBulkOrderClick("footer", isHindi ? "hi" : "en")}
+                    className="hover:text-white transition-colors"
+                  >
+                    {t(...BULK_NAME)}
                   </Link>
                 </li>
                 <li>

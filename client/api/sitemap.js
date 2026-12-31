@@ -24,6 +24,8 @@ const STATIC_ROUTES = [
   "/new-arrivals",
   "/hi/new-arrivals",
   "/gifting",
+  "/bulk-orders",
+  "/hi/bulk-orders",
   "/rewards",
   "/about",
   "/contact",
@@ -158,6 +160,13 @@ const NEW_ARRIVALS_ALTERNATES = [
   { lang: "x-default", href: "/new-arrivals" },
 ];
 
+// "/bulk-orders" and "/hi/bulk-orders" — same pairing (BulkOrders.jsx, render.js).
+const BULK_ORDERS_ALTERNATES = [
+  { lang: "en", href: "/bulk-orders" },
+  { lang: "hi", href: "/hi/bulk-orders" },
+  { lang: "x-default", href: "/bulk-orders" },
+];
+
 // "/" and "/hi" — the homepage pair. Added alongside the "/hi" route/
 // render.js branch fix (2026-10-16); previously "/hi" wasn't even in
 // STATIC_ROUTES, so it had no sitemap entry at all.
@@ -178,6 +187,8 @@ export default async function handler(req, res) {
           ? ARTICLES_LISTING_ALTERNATES
           : loc === "/new-arrivals" || loc === "/hi/new-arrivals"
           ? NEW_ARRIVALS_ALTERNATES
+          : loc === "/bulk-orders" || loc === "/hi/bulk-orders"
+          ? BULK_ORDERS_ALTERNATES
           : undefined,
       ),
     ),

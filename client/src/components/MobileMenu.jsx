@@ -5,6 +5,7 @@ import {
   FaChevronDown,
   FaChevronUp,
   FaBell,
+  FaBoxes,
   FaFire,
   FaGift,
   FaTag,
@@ -15,6 +16,8 @@ import { getSubcategories } from "../services/subcategoryService";
 import { useLanguage } from "../context/LanguageContext";
 import { useHindiLinks } from "../utils/hindiPath";
 import { useHasClearance } from "../hooks/useHasClearance";
+import { BULK_NAME, bulkPath } from "../config/bulkOrders";
+import { trackBulkOrderClick } from "../utils/analytics";
 
 // Controlled drawer — open state lives in MainLayout so BottomNav's
 // "Categories" tab can open the same drawer instead of each owning a
@@ -112,6 +115,18 @@ function MobileMenu({ isOpen, onClose }) {
             className="block px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-amber-600"
           >
             {t("Home", "होम")}
+          </NavLink>
+
+          <NavLink
+            to={bulkPath(language === "hi")}
+            onClick={() => {
+              trackBulkOrderClick("menu_mobile", language);
+              close();
+            }}
+            className="flex items-center gap-2 px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-amber-600 border-t border-slate-100"
+          >
+            <FaBoxes className="text-xs text-emerald-600" />
+            {t(...BULK_NAME)}
           </NavLink>
 
           {categories.map((category) => {
