@@ -28,6 +28,7 @@ import Review from "../models/Review.js";
 import Role from "../models/Role.js";
 import { HOURLY_LIMIT, takeSubmissionSlot } from "../utils/customerReviewRate.js";
 import { hashNetwork, hideText } from "../utils/customerReviewConfig.js";
+import { FEEDBACK_ABOUT, buildFeedback } from "../../client/src/config/customerFeedback.js";
 import { createProduct, createUser, signToken } from "./helpers.js";
 
 const URL = "/api/customer-reviews";
@@ -102,6 +103,39 @@ describe("draft consent wording", () => {
   it.each(["", undefined, "draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
     consent.version = version;
     await expectClosed();
+  });
+});
+
+describe("the website form", () => {
+  const status = async () => {
+    const res = await request(app).get(`${URL}/form`);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    return res.body;
+  };
+
+  it("is told open or closed, and nothing else", async () => {
+    expect(await status()).toEqual({ success: true, open: true });
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "false");
+    expect(await status()).toEqual({ success: true, open: false });
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
+    consent.version = (await vi.importActual("../utils/customerReviewConsent.js")).CONSENT_VERSION;
+    expect(await status()).toEqual({ success: true, open: false });
+  });
+
+  // What the form really sends, so the two sides cannot drift apart.
+  it.each(FEEDBACK_ABOUT.map((a) => a.key))("sends feedback about %s that is accepted and stays private", async (about) => {
+    const values = { about, rating: 2, content: "रंग हल्का है", name: "", mobile: "+91 98765 43210", agree: true };
+    const sent = { ...buildFeedback(values, { requestId: crypto.randomUUID(), language: "hi" }), consentVersion: consent.version };
+    expect((await post(sent)).status).toBe(201);
+    expect(await CustomerReview.findOne().lean()).toMatchObject({
+      content: "रंग हल्का है", language: "hi", mobile: "9876543210", wantsReply: true, publishConsent: false, status: "pending", topics: sent.topics,
+    });
+  });
+
+  it("is refused with the draft wording it has today", async () => {
+    const values = { about: "website", rating: 5, content: "Good", name: "", mobile: "", agree: true };
+    expect((await post(buildFeedback(values, { requestId: crypto.randomUUID(), language: "en" }))).status).toBe(409);
+    expect(await CustomerReview.countDocuments()).toBe(0);
   });
 });
 

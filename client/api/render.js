@@ -2637,6 +2637,26 @@ const buildMeta = async (path, query = {}) => {
     return buildCategoryMeta({ categorySlug: parts[2], subcategorySlug: parts[3], isHindi: true });
   }
 
+  // Customer feedback form and its notice: a title for link previews (the
+  // link is shared on WhatsApp), never indexed. Before the generic policy
+  // branch, because the notice is not an admin page.
+  const feedbackTitle = {
+    "/review": "Share your feedback",
+    "/hi/review": "अपना फ़ीडबैक दें",
+    "/policies/review-privacy-notice": "Review Privacy Notice",
+  }[path];
+  if (feedbackTitle) {
+    return {
+      title: withBrandSuffix(feedbackTitle),
+      description: "",
+      image: DEFAULT_IMAGE,
+      url: `${SITE_URL}${path}`,
+      ogType: "website",
+      lang: path.startsWith("/hi/") ? "hi" : "en",
+      noindex: true,
+    };
+  }
+
   if (parts[0] === "policies" && parts[1]) {
     const data = await fetchJson(`${API_BASE}/api/pages/${parts[1]}`);
 

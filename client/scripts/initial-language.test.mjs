@@ -23,6 +23,7 @@ const HINDI_PAGES = [
   "/hi/articles/cushion-cover-size-guide-standard-sizes-what-we-stock",
   "/hi/new-arrivals",
   "/hi/play",
+  "/hi/review",
 ];
 const ENGLISH_PAGES = [
   "/",
@@ -33,6 +34,7 @@ const ENGLISH_PAGES = [
   "/articles/some-guide",
   "/new-arrivals",
   "/play",
+  "/review",
 ];
 // No Hindi route exists for these, so the saved choice must still decide.
 const NOT_BILINGUAL = ["/cart", "/checkout", "/account", "/wishlist", "/search", "/hi/contact", "/hi/cart", "/hindi-guide", "/trending", "/categories"];

@@ -1,0 +1,155 @@
+// The short customer feedback form (/review, /hi/review) and its privacy
+// notice. No imports, so node --test and the server tests can load it.
+//
+// DRAFT WORDING: not approved by the owner or a legal adviser yet. While the
+// version below is not a final one such as "2027-01-v1", neither the form nor
+// the notice is shown to anybody, whatever the server says.
+//
+// The version belongs to the texts in this file. Change it with every change
+// to them, together with CONSENT_VERSION in
+// server/utils/customerReviewConsent.js (a test compares the two).
+export const FEEDBACK_WORDING_VERSION = "2026-12-draft";
+
+export const wordingIsFinal = () => /^\d{4}-\d{2}-v\d+$/.test(FEEDBACK_WORDING_VERSION);
+
+export const FEEDBACK_MAX = { content: 2000, name: 100, mobile: 16 };
+
+// One simple choice for the customer; type and topics are what the server stores.
+export const FEEDBACK_ABOUT = [
+  { key: "bedsheet", en: "Bedsheet", hi: "बेडशीट", type: "product", topics: ["bedsheets"] },
+  { key: "comforter", en: "Comforter / Blanket", hi: "कम्फर्टर / कंबल", type: "product", topics: ["comforters", "blankets-quilts"] },
+  { key: "other", en: "Curtains / Other", hi: "पर्दे / अन्य", type: "product", topics: ["curtains", "other"] },
+  { key: "website", en: "Website / Shopping experience", hi: "वेबसाइट / खरीदारी का अनुभव", type: "website", topics: [] },
+];
+
+export const cleanMobile = (raw) =>
+  raw.replace(/[\s-]/g, "").replace(/^\+91/, "").replace(/^0(?=\d{10}$)/, "");
+
+/** Names of the fields that need attention, in page order. */
+export const findProblems = (v) => {
+  const problems = [];
+  if (!FEEDBACK_ABOUT.some((a) => a.key === v.about)) problems.push("about");
+  if (!(v.rating >= 1 && v.rating <= 5)) problems.push("rating");
+  if (!v.content.trim()) problems.push("content");
+  if (v.mobile.trim() && !/^[6-9]\d{9}$/.test(cleanMobile(v.mobile))) problems.push("mobile");
+  if (!v.agree) problems.push("agree");
+  return problems;
+};
+
+/** What is sent to POST /api/customer-reviews. */
+export const buildFeedback = (v, { requestId, language, website = "" }) => {
+  const { type, topics } = FEEDBACK_ABOUT.find((a) => a.key === v.about);
+  const mobile = v.mobile.trim();
+  return {
+    requestId,
+    website,
+    type,
+    topics,
+    rating: v.rating,
+    content: v.content,
+    name: v.name,
+    mobile,
+    // A number is only asked for, and only kept, to reply.
+    wantsReply: Boolean(mobile),
+    detailsConsent: v.agree,
+    consentVersion: FEEDBACK_WORDING_VERSION,
+    // The form does not ask for permission to publish, so it never claims it.
+    publishConsent: false,
+    language,
+  };
+};
+
+export const FEEDBACK_CONSENT = {
+  en: "I am 18 or older. I agree that Mittal Collections may keep my feedback and use it to improve and to reply to me.",
+  hi: "मेरी उम्र 18 साल या उससे ज़्यादा है। मैं सहमत हूँ कि Mittal Collections मेरा फ़ीडबैक रख सकता है और सुधार करने व मुझे जवाब देने के लिए इसका इस्तेमाल कर सकता है।",
+};
+
+export const NOTICE_TITLE = { en: "Review Privacy Notice", hi: "रिव्यू गोपनीयता सूचना" };
+
+// The periods must match RETENTION in server/utils/customerReviewConfig.js.
+export const NOTICE = {
+  en: {
+    intro:
+      "This notice is about the feedback form at mittalcollections.com/review. The form is run by Mittal Collections (sole proprietor: Geetika Mittal), Sector 3, Vasundhara, Ghaziabad, Uttar Pradesh 201012.",
+    sections: [
+      {
+        title: "What we collect",
+        points: [
+          "Your feedback: what it is about, your star rating, your words and your language",
+          "Your name, if you give it",
+          "Your mobile number, if you give it so that we can reply",
+          "When you agreed to this notice, and which version of it",
+          "A coded form of your network (IP) address, to stop spam. We do not store the address itself with your feedback.",
+        ],
+      },
+      {
+        title: "Why we use it",
+        text: "To read and act on your feedback, to reply if you gave a number, and to stop spam. We do not use it for marketing. Your feedback is private: we do not show it on our website.",
+      },
+      {
+        title: "Who can see it",
+        text: "Our authorised staff, and the service providers that run our website (Vercel), server (Render), database (MongoDB Atlas), error monitoring (Sentry) and backups (GitHub, where backups are created and then stored encrypted). We do not sell your information. Google Analytics and Meta Pixel are not used on this form. We may share information when the law requires it.",
+      },
+      {
+        title: "How long we keep it",
+        points: [
+          "Your feedback, name and mobile number: up to 12 months from the day you send it",
+          "Feedback we reject or delete ourselves: up to 90 days from that day",
+          "Feedback you ask us to remove: deleted from our active database within 30 days of your request",
+          "The coded network address: less than one day",
+          "Encrypted backups may hold a copy for up to 90 days after we delete it from our database",
+        ],
+      },
+      {
+        title: "Your choices",
+        text: "You can ask us to show you your feedback or remove it. We do not edit feedback; to correct it, ask us to remove it and send a new one. Email info@mittalcollections.com with the subject \"Privacy Request\" and your feedback number. If you gave a mobile number, mention it, so that we can check the feedback is yours.",
+      },
+      {
+        title: "Questions or complaints",
+        text: "Grievance Officer: Geetika Mittal, Proprietor. Email: info@mittalcollections.com. Phone: +91-9971678662. We acknowledge complaints within 48 hours and aim to resolve them within one month.",
+      },
+    ],
+  },
+  hi: {
+    intro:
+      "यह सूचना mittalcollections.com/review के फ़ीडबैक फ़ॉर्म के बारे में है। यह फ़ॉर्म Mittal Collections (प्रोप्राइटर: गीतिका मित्तल), सेक्टर 3, वसुंधरा, गाज़ियाबाद, उत्तर प्रदेश 201012 चलाता है।",
+    sections: [
+      {
+        title: "हम क्या जानकारी लेते हैं",
+        points: [
+          "आपका फ़ीडबैक: वह किस बारे में है, स्टार रेटिंग, आपकी लिखी बात और आपकी भाषा",
+          "आपका नाम, अगर आप दें",
+          "आपका मोबाइल नंबर, अगर आप जवाब पाने के लिए दें",
+          "आपने इस सूचना पर कब सहमति दी और इसके किस संस्करण पर",
+          "स्पैम रोकने के लिए आपके नेटवर्क (IP) पते का कोड किया हुआ रूप। असली पता हम आपके फ़ीडबैक के साथ नहीं रखते।",
+        ],
+      },
+      {
+        title: "हम इसका इस्तेमाल क्यों करते हैं",
+        text: "आपका फ़ीडबैक पढ़ने और उस पर काम करने, नंबर देने पर आपको जवाब देने, और स्पैम रोकने के लिए। हम इसका इस्तेमाल मार्केटिंग के लिए नहीं करते। आपका फ़ीडबैक निजी है: हम इसे अपनी वेबसाइट पर नहीं दिखाते।",
+      },
+      {
+        title: "इसे कौन देख सकता है",
+        text: "हमारा अधिकृत स्टाफ़, और वे सेवाएँ जो हमारी वेबसाइट (Vercel), सर्वर (Render), डेटाबेस (MongoDB Atlas), एरर मॉनिटरिंग (Sentry) और बैकअप (GitHub, जहाँ बैकअप बनाए जाते हैं और फिर एन्क्रिप्ट करके रखे जाते हैं) चलाती हैं। हम आपकी जानकारी बेचते नहीं हैं। इस फ़ॉर्म पर Google Analytics और Meta Pixel का इस्तेमाल नहीं होता। कानून के अनुसार ज़रूरी होने पर हम जानकारी साझा कर सकते हैं।",
+      },
+      {
+        title: "हम इसे कितने समय तक रखते हैं",
+        points: [
+          "आपका फ़ीडबैक, नाम और मोबाइल नंबर: भेजने के दिन से अधिकतम 12 महीने",
+          "जो फ़ीडबैक हम खुद अस्वीकार करें या हटाएँ: उस दिन से अधिकतम 90 दिन",
+          "जो फ़ीडबैक आप हटाने को कहें: आपके अनुरोध के 30 दिन के अंदर हमारे सक्रिय डेटाबेस से हटा दिया जाएगा",
+          "नेटवर्क पते का कोड किया हुआ रूप: एक दिन से कम",
+          "एन्क्रिप्टेड बैकअप: हमारे डेटाबेस से हटाने के बाद भी कॉपी अधिकतम 90 दिन तक रह सकती है",
+        ],
+      },
+      {
+        title: "आपके विकल्प",
+        text: "आप हमसे अपना फ़ीडबैक दिखाने या हटाने को कह सकते हैं। हम फ़ीडबैक में बदलाव नहीं करते; सुधार के लिए उसे हटाने को कहें और नया भेजें। अपने फ़ीडबैक नंबर के साथ info@mittalcollections.com पर \"Privacy Request\" विषय से ईमेल करें। अगर आपने मोबाइल नंबर दिया था, तो उसे भी लिखें, ताकि हम जाँच सकें कि फ़ीडबैक आपका है।",
+      },
+      {
+        title: "सवाल या शिकायत",
+        text: "शिकायत अधिकारी: गीतिका मित्तल, प्रोप्राइटर। ईमेल: info@mittalcollections.com। फ़ोन: +91-9971678662। हम 48 घंटे में शिकायत मिलने की सूचना देते हैं और एक महीने के अंदर उसे सुलझाने की कोशिश करते हैं।",
+      },
+    ],
+  },
+};

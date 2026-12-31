@@ -17,7 +17,7 @@ import { getSiteSettings } from "../services/settingsService";
 import { getBannerCoupon } from "../services/couponService";
 import { useModalA11y } from "../hooks/useModalA11y";
 import { earnCopy } from "../utils/loyaltyCopy";
-import { isGamePath } from "../utils/languageFromPath";
+import { isFeedbackPath, isGamePath } from "../utils/languageFromPath";
 import {
   WELCOME_DELAY_MS,
   scrolledFarEnough,
@@ -46,8 +46,9 @@ function WelcomeBenefitsPopup({
   } = useAuth();
   const { t } = useLanguage();
   const { pathname } = useLocation();
-  // Never over the Snake page (its controls need the screen), and no use of the 24h slot there either.
-  const onGamePage = !previewMode && isGamePath(pathname);
+  // Never over the Snake page (its controls need the screen) or the feedback form, and no use of the
+  // 24h slot there either.
+  const popupBlocked = !previewMode && (isGamePath(pathname) || isFeedbackPath(pathname));
   const [rewards, setRewards] = useState(null);
   const [coupon, setCoupon] = useState(null);
   const [enabled, setEnabled] = useState(true);
@@ -102,7 +103,7 @@ function WelcomeBenefitsPopup({
       return;
     }
 
-    if (onGamePage) return;
+    if (popupBlocked) return;
     if (isLoggedIn || !enabled) return;
     if (welcomeRecentlyShown(localStorage.getItem(SHOWN_KEY))) return;
 
@@ -125,7 +126,7 @@ function WelcomeBenefitsPopup({
       clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [isLoggedIn, enabled, previewMode, onGamePage]);
+  }, [isLoggedIn, enabled, previewMode, popupBlocked]);
 
   // Clear the just-logged-in flag without showing the popup — an
   // existing account logging in isn't a new-visitor moment.
@@ -166,9 +167,9 @@ function WelcomeBenefitsPopup({
   // can't be called conditionally (rules of hooks), but what counts as
   // "active" for focus-trapping purposes must track the same visibility
   // this component actually renders under.
-  const panelRef = useModalA11y(visible && !!rewards && !onGamePage, handleClose);
+  const panelRef = useModalA11y(visible && !!rewards && !popupBlocked, handleClose);
 
-  if (onGamePage || !visible || !rewards) return null;
+  if (popupBlocked || !visible || !rewards) return null;
 
   const discountLabel = coupon
     ? coupon.discountType === "flat"
