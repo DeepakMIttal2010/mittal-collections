@@ -77,7 +77,7 @@ test("App.jsx hides the floating widgets on the game routes", () => {
 test("WelcomeBenefitsPopup stays away from the game routes (and does not use up its 24h slot there)", () => {
   const src = read("src/components/WelcomeBenefitsPopup.jsx");
   assert.match(src, /isGamePath\(pathname\)/);
-  assert.match(src, /if \(onGamePage\) return;/);
+  assert.match(src, /if \(popupBlocked\) return;/);
 });
 
 test("analytics: the snake events carry exactly the approved, non-personal parameters", () => {
