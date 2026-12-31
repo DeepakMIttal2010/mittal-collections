@@ -78,7 +78,7 @@ const FINAL_CONSENT_VERSION = /^\d{4}-\d{2}-v\d+$/;
 // - the rate-limit key exists (without it there is no safe way to count by
 //   network, so we refuse instead of running unlimited),
 // - the consent wording is final, so nobody ever agrees to a draft,
-// - the privacy notice has no unconfirmed details left in it.
+// - the privacy notice is complete and has passed the legal review.
 export const submissionsOpen = () =>
   process.env.CUSTOMER_REVIEWS_ENABLED === "true" &&
   Boolean(process.env.CUSTOMER_REVIEWS_HASH_SECRET) &&

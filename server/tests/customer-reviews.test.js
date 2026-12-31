@@ -116,10 +116,16 @@ describe("draft consent wording", () => {
     expect((await request(app).get(`${URL}/form`)).body).toEqual({ success: true, open: false });
   });
 
-  it("the server's notice lock says what the notice itself says: incomplete today", async () => {
+  it("the server's notice lock is closed today, and may never be open while the notice has a gap", async () => {
     const real = await vi.importActual("../utils/customerReviewConsent.js");
-    expect(real.NOTICE_COMPLETE).toBe(noticeIsComplete());
-    expect(real.NOTICE_COMPLETE).toBe(false);
+    expect(real.NOTICE_COMPLETE).toBe(false); // until the legal review
+    expect(real.NOTICE_COMPLETE && !noticeIsComplete()).toBe(false);
+  });
+
+  it("keeps them closed with a final version and the notice lock as it is in the code today", async () => {
+    expect(consent.version).toBe("2027-01-v1");
+    consent.noticeComplete = (await vi.importActual("../utils/customerReviewConsent.js")).NOTICE_COMPLETE;
+    await expectClosed();
   });
 });
 

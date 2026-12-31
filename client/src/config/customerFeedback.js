@@ -5,8 +5,8 @@
 // version below is not a final one such as "2027-01-v1", or any "[...]" gap is
 // left in the notice, neither the form nor the notice is shown to anybody,
 // whatever the server says. This file is public on GitHub: write a detail here
-// only once it is confirmed. When the last gap is filled, also set
-// NOTICE_COMPLETE in server/utils/customerReviewConsent.js.
+// only once it is confirmed. The owner has confirmed all details; the legal
+// review is still open (NOTICE_COMPLETE in server/utils/customerReviewConsent.js).
 //
 // The version belongs to the texts in this file. Change it with every change
 // to them, together with CONSENT_VERSION in
@@ -80,7 +80,7 @@ export const NOTICE_TITLE = { en: "Review Privacy Notice", hi: "रिव्य�
 export const NOTICE = {
   en: {
     intro:
-      "This notice is about the feedback form at mittalcollections.com/review. The form is run by Mittal Collections (sole proprietor: [to be confirmed]), Sector 3, Vasundhara, Ghaziabad, Uttar Pradesh 201012.",
+      "This notice is about the feedback form at mittalcollections.com/review. The form is run by Mittal Collections (sole proprietor: Geetika Mittal), Sector 3, Vasundhara, Ghaziabad, Uttar Pradesh 201012.",
     sections: [
       {
         title: "What we collect",
@@ -107,8 +107,8 @@ export const NOTICE = {
           "Feedback we reject or delete ourselves: up to 90 days from that day",
           "Feedback you ask us to remove: deleted from our active database within 30 days of your request",
           "The coded network address: less than one day",
-          "Encrypted backups on GitHub may hold a copy for up to 90 days after we delete it from our database",
-          "Encrypted backups on our laptop are not deleted automatically. We securely delete each one ourselves within 90 days of making it [to be confirmed]",
+          "Encrypted backups on GitHub are kept for up to 90 days, so a copy may remain that long after we delete it from our database",
+          "Encrypted backups on our laptop are not deleted automatically. We securely delete each one ourselves within 90 days of making it",
         ],
       },
       {
@@ -117,13 +117,13 @@ export const NOTICE = {
       },
       {
         title: "Questions or complaints",
-        text: "Grievance Officer: [to be confirmed]. Email: info@mittalcollections.com. Phone: +91-9971678662. How soon we reply to and resolve complaints: [to be confirmed].",
+        text: "Grievance Officer: Geetika Mittal. Email: info@mittalcollections.com. Phone: +91-9971678662. We acknowledge complaints within 48 hours and aim to resolve them within one month.",
       },
     ],
   },
   hi: {
     intro:
-      "यह सूचना mittalcollections.com/review के फ़ीडबैक फ़ॉर्म के बारे में है। यह फ़ॉर्म Mittal Collections (प्रोप्राइटर: [पुष्टि बाकी]), सेक्टर 3, वसुंधरा, गाज़ियाबाद, उत्तर प्रदेश 201012 चलाता है।",
+      "यह सूचना mittalcollections.com/review के फ़ीडबैक फ़ॉर्म के बारे में है। यह फ़ॉर्म Mittal Collections (प्रोप्राइटर: गीतिका मित्तल), सेक्टर 3, वसुंधरा, गाज़ियाबाद, उत्तर प्रदेश 201012 चलाता है।",
     sections: [
       {
         title: "हम क्या जानकारी लेते हैं",
@@ -150,8 +150,8 @@ export const NOTICE = {
           "जो फ़ीडबैक हम खुद अस्वीकार करें या हटाएँ: उस दिन से अधिकतम 90 दिन",
           "जो फ़ीडबैक आप हटाने को कहें: आपके अनुरोध के 30 दिन के अंदर हमारे सक्रिय डेटाबेस से हटा दिया जाएगा",
           "नेटवर्क पते का कोड किया हुआ रूप: एक दिन से कम",
-          "GitHub पर एन्क्रिप्टेड बैकअप: हमारे डेटाबेस से हटाने के बाद भी कॉपी अधिकतम 90 दिन तक रह सकती है",
-          "हमारे लैपटॉप पर रखा एन्क्रिप्टेड बैकअप अपने-आप नहीं हटता। हर बैकअप को बनने के 90 दिन के अंदर हम खुद सुरक्षित रूप से हटाते हैं [पुष्टि बाकी]",
+          "GitHub पर एन्क्रिप्टेड बैकअप अधिकतम 90 दिन रखे जाते हैं, इसलिए हमारे डेटाबेस से हटाने के बाद भी कॉपी इतने समय तक रह सकती है",
+          "हमारे लैपटॉप पर रखा एन्क्रिप्टेड बैकअप अपने-आप नहीं हटता। हर बैकअप को बनने के 90 दिन के अंदर हम खुद सुरक्षित रूप से हटाते हैं",
         ],
       },
       {
@@ -160,7 +160,7 @@ export const NOTICE = {
       },
       {
         title: "सवाल या शिकायत",
-        text: "शिकायत अधिकारी: [पुष्टि बाकी]। ईमेल: info@mittalcollections.com। फ़ोन: +91-9971678662। शिकायत का जवाब देने और उसे सुलझाने का समय: [पुष्टि बाकी]।",
+        text: "शिकायत अधिकारी: गीतिका मित्तल। ईमेल: info@mittalcollections.com। फ़ोन: +91-9971678662। हम 48 घंटे में शिकायत मिलने की सूचना देते हैं और एक महीने के अंदर उसे सुलझाने की कोशिश करते हैं।",
       },
     ],
   },

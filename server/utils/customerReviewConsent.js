@@ -8,6 +8,7 @@
 // approved the wording yet.
 export const CONSENT_VERSION = "2026-12-draft";
 
-// Second lock: stays false while the privacy notice in that file still has
-// "[to be confirmed]" gaps. A test compares this with the notice itself.
+// Second lock: stays false until the privacy notice in that file has no
+// "[to be confirmed]" gaps AND has passed the legal review. A test makes sure
+// it is never true while the notice has a gap.
 export const NOTICE_COMPLETE = false;

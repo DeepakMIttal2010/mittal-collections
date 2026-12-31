@@ -3,12 +3,12 @@ import { test, expect } from "@playwright/test";
 // The short customer feedback form (/review, /hi/review) and its privacy
 // notice. The API is mocked in the browser and every other write is aborted,
 // so nothing reaches a server. The form is closed today because its wording
-// is a draft with gaps; tests of the open form replace both in the page only.
+// is a draft; tests of the open form replace the version in the page only.
 
 const DEV_PORTS = new Set(["5173", "5174", "5175"]);
 const NOTICE = "/policies/review-privacy-notice";
 
-async function setup(page, { finalWording = true, fillGaps = finalWording, open = true, reply } = {}) {
+async function setup(page, { finalWording = true, gap = false, open = true, reply } = {}) {
   const state = { posts: [], statusCalls: 0, trackers: [], visits: 0, open };
   await page.route("**/*", async (route) => {
     const req = route.request();
@@ -20,7 +20,10 @@ async function setup(page, { finalWording = true, fillGaps = finalWording, open 
     if (finalWording && url.pathname === "/src/config/customerFeedback.js") {
       const response = await route.fetch();
       let body = (await response.text()).replace('"2026-12-draft"', '"2027-01-v1"');
-      if (fillGaps) body = body.replace(/\[(to be confirmed|पुष्टि बाकी)\]/g, "Confirmed");
+      if (gap) {
+        expect(body).toContain("(sole proprietor: Geetika Mittal)");
+        body = body.replace("(sole proprietor: Geetika Mittal)", "(sole proprietor: [to be confirmed])");
+      }
       return route.fulfill({ response, body });
     }
     if (!url.pathname.startsWith("/api/") || DEV_PORTS.has(url.port)) return route.continue();
@@ -57,7 +60,7 @@ const send = (page) => page.getByRole("button", { name: "Send feedback" }).click
 
 for (const [name, options] of [
   ["the draft wording in the code today, even if the server says open", { finalWording: false }],
-  ["a final version but unconfirmed details left in the notice", { fillGaps: false }],
+  ["a final version but unconfirmed detail left in the notice", { gap: true }],
   ["the server switched off", { open: false }],
 ]) {
   test(`closed with ${name}: no form, only a message and WhatsApp`, async ({ page }) => {
@@ -87,7 +90,7 @@ test("if the shop settings cannot be loaded, the page still works and only the W
   expect(errors).toEqual([]);
 });
 
-for (const [name, options] of [["draft", { finalWording: false }], ["incomplete", { fillGaps: false }]]) {
+for (const [name, options] of [["draft", { finalWording: false }], ["incomplete", { gap: true }]]) {
   test(`the ${name} privacy notice is not shown to anybody`, async ({ page }) => {
     await setup(page, options);
     await page.goto(NOTICE);

@@ -29,20 +29,26 @@ test("the wording version is the server's, and still a draft that keeps everythi
 
 test("a notice with unconfirmed details can never be final, even with a final version", () => {
   const FINAL = "2027-01-v1";
-  assert.equal(noticeIsComplete(), false);
-  assert.equal(wordingIsFinal(FINAL), false);
-  // Who runs the shop, the grievance officer, the reply times and the laptop backup, in both languages.
-  assert.equal(JSON.stringify(NOTICE.en).split("[to be confirmed]").length - 1, 4);
-  assert.equal(JSON.stringify(NOTICE.hi).split("[पुष्टि बाकी]").length - 1, 4);
+  // Every detail is confirmed today; the draft version still keeps the form closed.
+  assert.equal(noticeIsComplete(), true);
+  assert.equal(wordingIsFinal(FINAL), true);
+  assert.equal(wordingIsFinal(), false);
 
-  const fill = (gap) => JSON.parse(JSON.stringify(NOTICE).replaceAll("[to be confirmed]", "confirmed").replaceAll("[पुष्टि बाकी]", gap));
-  assert.equal(wordingIsFinal(FINAL, fill("पक्का")), true);
-  assert.equal(wordingIsFinal("2026-12-draft", fill("पक्का")), false);
-  // One language left, or a marker written differently.
-  for (const gap of ["[पुष्टि बाकी]", "[TBC]", "[ ]"]) assert.equal(wordingIsFinal(FINAL, fill(gap)), false, gap);
-  const pointsOnly = fill("पक्का");
-  pointsOnly.hi.sections.find((s) => s.points).points[0] = "[TBC]";
-  assert.equal(wordingIsFinal(FINAL, pointsOnly), false);
+  // One gap in one language is enough, wherever it is and however it is written.
+  for (const lang of ["en", "hi"]) {
+    for (const gap of ["[to be confirmed]", "[पुष्टि बाकी]", "[TBC]", "[ ]"]) {
+      for (const put of [
+        (n) => (n.intro += gap),
+        (n) => (n.sections.at(-1).text += gap),
+        (n) => (n.sections.find((s) => s.points).points[0] += gap),
+      ]) {
+        const notice = structuredClone(NOTICE);
+        put(notice[lang]);
+        assert.equal(noticeIsComplete(notice), false, `${lang} ${gap}`);
+        assert.equal(wordingIsFinal(FINAL, notice), false, `${lang} ${gap}`);
+      }
+    }
+  }
 });
 
 test("the notice names every service that handles feedback, and the backup that is not deleted automatically", () => {
@@ -50,6 +56,19 @@ test("the notice names every service that handles feedback, and the backup that 
     const text = JSON.stringify(NOTICE[lang]);
     for (const name of ["Render", "MongoDB Atlas", "GitHub", "Vercel", "Sentry", "Zoho Mail"]) assert.ok(text.includes(name), `${lang} ${name}`);
     assert.match(text, /not deleted automatically|अपने-आप नहीं हटता/, lang);
+  }
+});
+
+test("the notice has the grievance details and backup periods the owner confirmed", () => {
+  for (const [lang, details, github, laptop] of [
+    ["en", ["Geetika Mittal", "within 48 hours", "within one month"], /GitHub.*90 days/, /laptop.*90 days/],
+    ["hi", ["गीतिका मित्तल", "48 घंटे", "एक महीने"], /GitHub.*90 दिन/, /लैपटॉप.*90 दिन/],
+  ]) {
+    assert.ok(NOTICE[lang].intro.includes(details[0]), lang);
+    const complaints = NOTICE[lang].sections.at(-1).text;
+    for (const d of [...details, "info@mittalcollections.com", "+91-9971678662"]) assert.ok(complaints.includes(d), `${lang} ${d}`);
+    const periods = NOTICE[lang].sections.flatMap((s) => s.points || []);
+    for (const p of [github, laptop]) assert.ok(periods.some((x) => p.test(x)), `${lang} ${p}`);
   }
 });
 
