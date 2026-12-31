@@ -10,11 +10,14 @@ import request from "supertest";
 // Tests that need them open pretend a final version exists.
 const consent = vi.hoisted(() => {
   process.env.DISABLE_AUTH_RATE_LIMIT = "true"; // app-wide limiters only; this module's own limit ignores it
-  return { version: "" };
+  return { version: "", noticeComplete: true };
 });
 vi.mock("../utils/customerReviewConsent.js", () => ({
   get CONSENT_VERSION() {
     return consent.version;
+  },
+  get NOTICE_COMPLETE() {
+    return consent.noticeComplete;
   },
 }));
 
@@ -28,7 +31,7 @@ import Review from "../models/Review.js";
 import Role from "../models/Role.js";
 import { HOURLY_LIMIT, takeSubmissionSlot } from "../utils/customerReviewRate.js";
 import { hashNetwork, hideText } from "../utils/customerReviewConfig.js";
-import { FEEDBACK_ABOUT, buildFeedback } from "../../client/src/config/customerFeedback.js";
+import { FEEDBACK_ABOUT, buildFeedback, noticeIsComplete } from "../../client/src/config/customerFeedback.js";
 import { createProduct, createUser, signToken } from "./helpers.js";
 
 const URL = "/api/customer-reviews";
@@ -45,6 +48,7 @@ const body = (over = {}) => ({
 const post = (b, ip = "203.0.113.5") => request(app).post(URL).set("X-Forwarded-For", `${ip}, 10.0.0.1`).send(b);
 const open = () => {
   consent.version = "2027-01-v1";
+  consent.noticeComplete = true;
   vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
   vi.stubEnv("CUSTOMER_REVIEWS_HASH_SECRET", "test-hash-secret");
 };
@@ -103,6 +107,19 @@ describe("draft consent wording", () => {
   it.each(["", undefined, "draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
     consent.version = version;
     await expectClosed();
+  });
+
+  it.each([false, undefined, "true"])("keeps them closed with a final version while the privacy notice is incomplete (%j)", async (complete) => {
+    expect(consent.version).toBe("2027-01-v1");
+    consent.noticeComplete = complete;
+    await expectClosed();
+    expect((await request(app).get(`${URL}/form`)).body).toEqual({ success: true, open: false });
+  });
+
+  it("the server's notice lock says what the notice itself says: incomplete today", async () => {
+    const real = await vi.importActual("../utils/customerReviewConsent.js");
+    expect(real.NOTICE_COMPLETE).toBe(noticeIsComplete());
+    expect(real.NOTICE_COMPLETE).toBe(false);
   });
 });
 

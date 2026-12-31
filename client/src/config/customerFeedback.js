@@ -2,15 +2,25 @@
 // notice. No imports, so node --test and the server tests can load it.
 //
 // DRAFT WORDING: not approved by the owner or a legal adviser yet. While the
-// version below is not a final one such as "2027-01-v1", neither the form nor
-// the notice is shown to anybody, whatever the server says.
+// version below is not a final one such as "2027-01-v1", or any "[...]" gap is
+// left in the notice, neither the form nor the notice is shown to anybody,
+// whatever the server says. This file is public on GitHub: write a detail here
+// only once it is confirmed. When the last gap is filled, also set
+// NOTICE_COMPLETE in server/utils/customerReviewConsent.js.
 //
 // The version belongs to the texts in this file. Change it with every change
 // to them, together with CONSENT_VERSION in
 // server/utils/customerReviewConsent.js (a test compares the two).
 export const FEEDBACK_WORDING_VERSION = "2026-12-draft";
 
-export const wordingIsFinal = () => /^\d{4}-\d{2}-v\d+$/.test(FEEDBACK_WORDING_VERSION);
+// Any square bracket counts as a gap, so a slightly different marker cannot slip through.
+export const noticeIsComplete = (notice = NOTICE) =>
+  Object.values(notice).every((n) =>
+    [n.intro, ...n.sections.flatMap((s) => [s.title, s.text || "", ...(s.points || [])])].every((text) => !/[[\]]/.test(text)),
+  );
+
+export const wordingIsFinal = (version = FEEDBACK_WORDING_VERSION, notice = NOTICE) =>
+  /^\d{4}-\d{2}-v\d+$/.test(version) && noticeIsComplete(notice);
 
 export const FEEDBACK_MAX = { content: 2000, name: 100, mobile: 16 };
 
@@ -70,7 +80,7 @@ export const NOTICE_TITLE = { en: "Review Privacy Notice", hi: "रिव्य�
 export const NOTICE = {
   en: {
     intro:
-      "This notice is about the feedback form at mittalcollections.com/review. The form is run by Mittal Collections (sole proprietor: Geetika Mittal), Sector 3, Vasundhara, Ghaziabad, Uttar Pradesh 201012.",
+      "This notice is about the feedback form at mittalcollections.com/review. The form is run by Mittal Collections (sole proprietor: [to be confirmed]), Sector 3, Vasundhara, Ghaziabad, Uttar Pradesh 201012.",
     sections: [
       {
         title: "What we collect",
@@ -88,7 +98,7 @@ export const NOTICE = {
       },
       {
         title: "Who can see it",
-        text: "Our authorised staff, and the service providers that run our website (Vercel), server (Render), database (MongoDB Atlas), error monitoring (Sentry) and backups (GitHub, where backups are created and then stored encrypted). We do not sell your information. Google Analytics and Meta Pixel are not used on this form. We may share information when the law requires it.",
+        text: "Our authorised staff, and the service providers we use: Render (our server, which receives your feedback), MongoDB Atlas (our database, which stores it) and GitHub (where backups are created and then stored encrypted). We also keep encrypted backup copies on an authorised laptop, for recovery; only authorised staff can open them. Vercel shows you this page, but your feedback goes straight to our server. Sentry tells us about technical errors and is set up not to receive what you write in the form. If you email us, Zoho Mail handles that email. We do not sell your information. Google Analytics and Meta Pixel are not used on this form. We may share information when the law requires it.",
       },
       {
         title: "How long we keep it",
@@ -97,7 +107,8 @@ export const NOTICE = {
           "Feedback we reject or delete ourselves: up to 90 days from that day",
           "Feedback you ask us to remove: deleted from our active database within 30 days of your request",
           "The coded network address: less than one day",
-          "Encrypted backups may hold a copy for up to 90 days after we delete it from our database",
+          "Encrypted backups on GitHub may hold a copy for up to 90 days after we delete it from our database",
+          "Encrypted backups on our laptop are not deleted automatically. We securely delete each one ourselves within 90 days of making it [to be confirmed]",
         ],
       },
       {
@@ -106,13 +117,13 @@ export const NOTICE = {
       },
       {
         title: "Questions or complaints",
-        text: "Grievance Officer: Geetika Mittal, Proprietor. Email: info@mittalcollections.com. Phone: +91-9971678662. We acknowledge complaints within 48 hours and aim to resolve them within one month.",
+        text: "Grievance Officer: [to be confirmed]. Email: info@mittalcollections.com. Phone: +91-9971678662. How soon we reply to and resolve complaints: [to be confirmed].",
       },
     ],
   },
   hi: {
     intro:
-      "यह सूचना mittalcollections.com/review के फ़ीडबैक फ़ॉर्म के बारे में है। यह फ़ॉर्म Mittal Collections (प्रोप्राइटर: गीतिका मित्तल), सेक्टर 3, वसुंधरा, गाज़ियाबाद, उत्तर प्रदेश 201012 चलाता है।",
+      "यह सूचना mittalcollections.com/review के फ़ीडबैक फ़ॉर्म के बारे में है। यह फ़ॉर्म Mittal Collections (प्रोप्राइटर: [पुष्टि बाकी]), सेक्टर 3, वसुंधरा, गाज़ियाबाद, उत्तर प्रदेश 201012 चलाता है।",
     sections: [
       {
         title: "हम क्या जानकारी लेते हैं",
@@ -130,7 +141,7 @@ export const NOTICE = {
       },
       {
         title: "इसे कौन देख सकता है",
-        text: "हमारा अधिकृत स्टाफ़, और वे सेवाएँ जो हमारी वेबसाइट (Vercel), सर्वर (Render), डेटाबेस (MongoDB Atlas), एरर मॉनिटरिंग (Sentry) और बैकअप (GitHub, जहाँ बैकअप बनाए जाते हैं और फिर एन्क्रिप्ट करके रखे जाते हैं) चलाती हैं। हम आपकी जानकारी बेचते नहीं हैं। इस फ़ॉर्म पर Google Analytics और Meta Pixel का इस्तेमाल नहीं होता। कानून के अनुसार ज़रूरी होने पर हम जानकारी साझा कर सकते हैं।",
+        text: "हमारा अधिकृत स्टाफ़, और ये सेवाएँ: Render (हमारा सर्वर, जिस पर आपका फ़ीडबैक आता है), MongoDB Atlas (हमारा डेटाबेस, जहाँ वह रखा जाता है) और GitHub (जहाँ बैकअप बनाए जाते हैं और फिर एन्क्रिप्ट करके रखे जाते हैं)। डेटा वापस पाने के लिए हम एक अधिकृत लैपटॉप पर भी बैकअप की एन्क्रिप्टेड कॉपियाँ रखते हैं; इन्हें केवल अधिकृत स्टाफ़ खोल सकता है। Vercel आपको यह पेज दिखाता है, पर आपका फ़ीडबैक सीधे हमारे सर्वर पर जाता है। Sentry हमें तकनीकी गड़बड़ियों की जानकारी देता है और इस तरह सेट है कि फ़ॉर्म में लिखी बातें उसे न मिलें। अगर आप हमें ईमेल करते हैं, तो वह ईमेल Zoho Mail के ज़रिए आता है। हम आपकी जानकारी बेचते नहीं हैं। इस फ़ॉर्म पर Google Analytics और Meta Pixel का इस्तेमाल नहीं होता। कानून के अनुसार ज़रूरी होने पर हम जानकारी साझा कर सकते हैं।",
       },
       {
         title: "हम इसे कितने समय तक रखते हैं",
@@ -139,7 +150,8 @@ export const NOTICE = {
           "जो फ़ीडबैक हम खुद अस्वीकार करें या हटाएँ: उस दिन से अधिकतम 90 दिन",
           "जो फ़ीडबैक आप हटाने को कहें: आपके अनुरोध के 30 दिन के अंदर हमारे सक्रिय डेटाबेस से हटा दिया जाएगा",
           "नेटवर्क पते का कोड किया हुआ रूप: एक दिन से कम",
-          "एन्क्रिप्टेड बैकअप: हमारे डेटाबेस से हटाने के बाद भी कॉपी अधिकतम 90 दिन तक रह सकती है",
+          "GitHub पर एन्क्रिप्टेड बैकअप: हमारे डेटाबेस से हटाने के बाद भी कॉपी अधिकतम 90 दिन तक रह सकती है",
+          "हमारे लैपटॉप पर रखा एन्क्रिप्टेड बैकअप अपने-आप नहीं हटता। हर बैकअप को बनने के 90 दिन के अंदर हम खुद सुरक्षित रूप से हटाते हैं [पुष्टि बाकी]",
         ],
       },
       {
@@ -148,7 +160,7 @@ export const NOTICE = {
       },
       {
         title: "सवाल या शिकायत",
-        text: "शिकायत अधिकारी: गीतिका मित्तल, प्रोप्राइटर। ईमेल: info@mittalcollections.com। फ़ोन: +91-9971678662। हम 48 घंटे में शिकायत मिलने की सूचना देते हैं और एक महीने के अंदर उसे सुलझाने की कोशिश करते हैं।",
+        text: "शिकायत अधिकारी: [पुष्टि बाकी]। ईमेल: info@mittalcollections.com। फ़ोन: +91-9971678662। शिकायत का जवाब देने और उसे सुलझाने का समय: [पुष्टि बाकी]।",
       },
     ],
   },

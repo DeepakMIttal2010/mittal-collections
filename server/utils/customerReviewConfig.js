@@ -8,7 +8,7 @@ import {
   isValidRequestId,
   normaliseMobile,
 } from "./businessEnquiryConfig.js";
-import { CONSENT_VERSION } from "./customerReviewConsent.js";
+import { CONSENT_VERSION, NOTICE_COMPLETE } from "./customerReviewConsent.js";
 import { istDateString, istDayStart, istTodayString } from "./istDate.js";
 
 // Customer Reviews, Phase 1: feedback anyone can leave without an account.
@@ -77,11 +77,13 @@ const FINAL_CONSENT_VERSION = /^\d{4}-\d{2}-v\d+$/;
 // - the switch is exactly "true",
 // - the rate-limit key exists (without it there is no safe way to count by
 //   network, so we refuse instead of running unlimited),
-// - the consent wording is final, so nobody ever agrees to a draft.
+// - the consent wording is final, so nobody ever agrees to a draft,
+// - the privacy notice has no unconfirmed details left in it.
 export const submissionsOpen = () =>
   process.env.CUSTOMER_REVIEWS_ENABLED === "true" &&
   Boolean(process.env.CUSTOMER_REVIEWS_HASH_SECRET) &&
-  FINAL_CONSENT_VERSION.test(CONSENT_VERSION);
+  FINAL_CONSENT_VERSION.test(CONSENT_VERSION) &&
+  NOTICE_COMPLETE === true;
 
 const NO_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const generateReviewNo = () => {

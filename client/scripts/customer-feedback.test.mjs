@@ -11,6 +11,7 @@ import {
   NOTICE,
   buildFeedback,
   findProblems,
+  noticeIsComplete,
   wordingIsFinal,
 } from "../src/config/customerFeedback.js";
 import { REVIEW_NOTICE_PATH, isFeedbackPath } from "../src/utils/languageFromPath.js";
@@ -24,6 +25,32 @@ test("the wording version is the server's, and still a draft that keeps everythi
   assert.equal(FEEDBACK_WORDING_VERSION, server);
   assert.equal(FEEDBACK_WORDING_VERSION, "2026-12-draft");
   assert.equal(wordingIsFinal(), false);
+});
+
+test("a notice with unconfirmed details can never be final, even with a final version", () => {
+  const FINAL = "2027-01-v1";
+  assert.equal(noticeIsComplete(), false);
+  assert.equal(wordingIsFinal(FINAL), false);
+  // Who runs the shop, the grievance officer, the reply times and the laptop backup, in both languages.
+  assert.equal(JSON.stringify(NOTICE.en).split("[to be confirmed]").length - 1, 4);
+  assert.equal(JSON.stringify(NOTICE.hi).split("[पुष्टि बाकी]").length - 1, 4);
+
+  const fill = (gap) => JSON.parse(JSON.stringify(NOTICE).replaceAll("[to be confirmed]", "confirmed").replaceAll("[पुष्टि बाकी]", gap));
+  assert.equal(wordingIsFinal(FINAL, fill("पक्का")), true);
+  assert.equal(wordingIsFinal("2026-12-draft", fill("पक्का")), false);
+  // One language left, or a marker written differently.
+  for (const gap of ["[पुष्टि बाकी]", "[TBC]", "[ ]"]) assert.equal(wordingIsFinal(FINAL, fill(gap)), false, gap);
+  const pointsOnly = fill("पक्का");
+  pointsOnly.hi.sections.find((s) => s.points).points[0] = "[TBC]";
+  assert.equal(wordingIsFinal(FINAL, pointsOnly), false);
+});
+
+test("the notice names every service that handles feedback, and the backup that is not deleted automatically", () => {
+  for (const lang of ["en", "hi"]) {
+    const text = JSON.stringify(NOTICE[lang]);
+    for (const name of ["Render", "MongoDB Atlas", "GitHub", "Vercel", "Sentry", "Zoho Mail"]) assert.ok(text.includes(name), `${lang} ${name}`);
+    assert.match(text, /not deleted automatically|अपने-आप नहीं हटता/, lang);
+  }
 });
 
 test("only what is about, stars, words and agreement are needed", () => {
