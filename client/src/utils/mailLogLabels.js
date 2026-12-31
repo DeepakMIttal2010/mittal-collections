@@ -18,7 +18,7 @@ export const SKIP_REASON_TEXT = {
   CLAIM_UNCONFIRMED: "An earlier attempt was not confirmed, so it was not sent again",
   CONCURRENT_CLAIM: "Another run was already sending it",
   RECENT_CONFIRMATION: "Already sent a confirmation in the last 24 hours",
-  HOURLY_LIMIT: "Hourly limit for enquiry confirmations reached",
+  HOURLY_LIMIT: "Hourly limit for enquiry emails reached",
   LOG_UNAVAILABLE: "The email log could not be checked, so it was not sent",
 };
 

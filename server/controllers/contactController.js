@@ -59,8 +59,8 @@ export const submitMessage = async (req, res) => {
       // A mail problem must never undo or hide a saved enquiry, and nothing personal
       // is logged: only the record id and the error class.
       try {
-        await sendItEnquiryNotification(saved);
-        console.info("IT enquiry notification sent", { enquiryId: String(saved._id) });
+        const sent = await sendItEnquiryNotification(saved);
+        console.info(`IT enquiry notification ${sent ? "sent" : "skipped"}`, { enquiryId: String(saved._id) });
       } catch (error) {
         console.error("IT enquiry notification failed", {
           enquiryId: String(saved._id),
@@ -81,8 +81,8 @@ export const submitMessage = async (req, res) => {
 
     if (isAcEnquiry) {
       try {
-        await sendAcEnquiryNotification(saved);
-        console.info("Accounting enquiry notification sent", { enquiryId: String(saved._id) });
+        const sent = await sendAcEnquiryNotification(saved);
+        console.info(`Accounting enquiry notification ${sent ? "sent" : "skipped"}`, { enquiryId: String(saved._id) });
       } catch (error) {
         console.error("Accounting enquiry notification failed", {
           enquiryId: String(saved._id),
