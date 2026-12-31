@@ -42,18 +42,7 @@ export const MAX_FILL_MS = 24 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isValidRequestId = (v) => typeof v === "string" && UUID_RE.test(v);
 
-// Plain string ops, no backtracking-prone regex (same approach as
-// contactController's isValidEmail).
-export const isValidEmail = (email) => {
-  if (typeof email !== "string" || email.length > 254) return false;
-  const at = email.lastIndexOf("@");
-  if (at <= 0 || at === email.length - 1) return false;
-  const local = email.slice(0, at);
-  const domain = email.slice(at + 1);
-  if (/\s/.test(local) || /\s/.test(domain)) return false;
-  if (!domain.includes(".") || domain.startsWith(".") || domain.endsWith(".")) return false;
-  return true;
-};
+export { isValidEmail } from "./emailAddress.js";
 
 // Indian mobile: 10 digits starting 6-9. Accepts +91 / 91 / 0 prefixes and
 // spaces or dashes; always returns the bare 10 digits (or "" if invalid).

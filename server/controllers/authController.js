@@ -9,6 +9,7 @@ import { sendEmail } from "../config/mailer.js";
 import { generateUniqueReferralCode } from "../utils/referral.js";
 import { createAndSendOtp, verifyOtp } from "../utils/otp.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
+import { isValidEmail } from "../utils/emailAddress.js";
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_OAUTH_CLIENT_ID);
 
@@ -66,6 +67,15 @@ export const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid email or mobile number",
+      });
+    }
+
+    // Exactly one address: the mailer splits a list on "," and ";", so a
+    // list here would send the code to every address in it.
+    if (!isValidEmail(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
       });
     }
 
