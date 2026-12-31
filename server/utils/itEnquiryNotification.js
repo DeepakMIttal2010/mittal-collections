@@ -1,4 +1,5 @@
 import { sendEmail, parseEmailList } from "../config/mailer.js";
+import { sendLimitedAlert } from "./enquiryAlertLimit.js";
 import { escapeHtml } from "./escapeHtml.js";
 
 // Notification email for IT Services enquiries (the IT form posts to the shared
@@ -115,9 +116,11 @@ export const getItEnquiryRecipients = () => {
 };
 
 // Called only AFTER the enquiry is saved. Throws if sending fails; the caller must
-// catch so a mail problem can never undo or hide a saved enquiry.
+// catch so a mail problem can never undo or hide a saved enquiry. Returns false when the hourly limit held it
+// back (enquiryAlertLimit.js), otherwise true.
 export const sendItEnquiryNotification = async (doc) => {
   const { to, bcc } = getItEnquiryRecipients();
   const { subject, html, text } = buildItEnquiryEmail(doc);
-  await sendEmail({ to, bcc, subject, html, text, meta: { type: "admin_it_enquiry" } });
+  const send = () => sendEmail({ to, bcc, subject, html, text, meta: { type: "admin_it_enquiry" } });
+  return sendLimitedAlert({ enquiry: doc, type: "admin_it_enquiry", to, send });
 };

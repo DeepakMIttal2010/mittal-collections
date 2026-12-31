@@ -47,7 +47,8 @@ export const MAIL_TYPES = [
 // never confirmed, so it is unknown whether it went out and it is not re-sent.
 // CONCURRENT_CLAIM: another run took the send first. RECENT_CONFIRMATION: this
 // address already got an enquiry confirmation in the last 24 hours. HOURLY_LIMIT:
-// the IT and Accounting forms together reached their confirmations for this hour.
+// the IT and Accounting forms together reached their confirmations, or their alerts
+// to the business, for this hour.
 // LOG_UNAVAILABLE: the Email Log could not be read, so the limits were unknown.
 export const MAIL_SKIP_REASONS = ["NO_EMAIL", "OPTED_OUT", "NO_ELIGIBLE_ITEM", "CLAIM_UNCONFIRMED", "CONCURRENT_CLAIM", "RECENT_CONFIRMATION", "HOURLY_LIMIT", "LOG_UNAVAILABLE"];
 

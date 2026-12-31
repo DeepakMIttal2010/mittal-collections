@@ -91,12 +91,13 @@ export const logMailSend = (details) => {
 // every day pass a fixed sendId built from those, and a repeat (or a second
 // run at the same moment) hits the unique index -- a duplicate is expected
 // and ignored without a log line. Nothing is stored but ids, the type, the
-// notice, the reason code and the customer's own address (null if none).
+// notice, the reason code and the customer's own address (null if none), or
+// for an alert to the business (audience "admin") the business address.
 const isDuplicateKey = (error) =>
   error?.code === 11000 ||
   (Array.isArray(error?.writeErrors) && error.writeErrors.length > 0 && error.writeErrors.every((e) => (e?.code ?? e?.err?.code) === 11000));
 
-export const logMailSkip = ({ sendId, type, userId, orderId, recipient, reasonCode, notice }) => {
+export const logMailSkip = ({ sendId, type, userId, orderId, recipient, reasonCode, notice, audience = "customer" }) => {
   Promise.resolve()
     .then(() =>
       MailLog.insertMany(
@@ -106,7 +107,7 @@ export const logMailSkip = ({ sendId, type, userId, orderId, recipient, reasonCo
             messageId: null,
             recipient: recipient ? String(recipient).trim().toLowerCase() : null,
             role: "to",
-            audience: "customer",
+            audience,
             type: MAIL_TYPES.includes(type) ? type : "other",
             subject: "",
             user: idOrNull(userId),

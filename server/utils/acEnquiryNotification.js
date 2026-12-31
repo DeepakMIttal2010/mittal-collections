@@ -1,4 +1,5 @@
 import { sendEmail, parseEmailList } from "../config/mailer.js";
+import { sendLimitedAlert } from "./enquiryAlertLimit.js";
 import { escapeHtml } from "./escapeHtml.js";
 
 // Notification email for Accounting Services enquiries (the form posts to the shared
@@ -95,13 +96,12 @@ export const buildAcEnquiryEmail = (doc) => {
 };
 
 // Called only AFTER the enquiry is saved. Throws if sending fails; the caller must
-// catch so a mail problem can never undo or hide a saved enquiry.
+// catch so a mail problem can never undo or hide a saved enquiry. Returns false when the hourly limit held it
+// back (enquiryAlertLimit.js), otherwise true.
 export const sendAcEnquiryNotification = async (doc) => {
-  const to = parseEmailList(process.env.AC_ENQUIRY_NOTIFY_TO);
-  await sendEmail({
-    to: to.length ? to : [AC_ENQUIRY_DEFAULT_TO],
-    bcc: parseEmailList(process.env.AC_ENQUIRY_NOTIFY_BCC),
-    ...buildAcEnquiryEmail(doc),
-    meta: { type: "admin_ac_enquiry" },
-  });
+  const list = parseEmailList(process.env.AC_ENQUIRY_NOTIFY_TO);
+  const to = list.length ? list : [AC_ENQUIRY_DEFAULT_TO];
+  const bcc = parseEmailList(process.env.AC_ENQUIRY_NOTIFY_BCC);
+  const send = () => sendEmail({ to, bcc, ...buildAcEnquiryEmail(doc), meta: { type: "admin_ac_enquiry" } });
+  return sendLimitedAlert({ enquiry: doc, type: "admin_ac_enquiry", to, send });
 };
