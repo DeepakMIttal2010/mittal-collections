@@ -69,6 +69,7 @@ import { getProductViewCount } from "../services/analyticsService";
 import { getPublicRewardsInfo } from "../services/rewardsService";
 import AutoCompareTable from "../components/AutoCompareTable";
 import BuyingGuides from "../components/BuyingGuides";
+import BulkEnquiryBox from "../components/BulkEnquiryBox";
 import { localizeSize } from "../utils/localizeSize";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
@@ -1503,6 +1504,12 @@ function ProductDetails() {
                   : t("Ask on WhatsApp", "WhatsApp पर पूछें")}
               </a>
             ))}
+
+          <BulkEnquiryBox
+            product={product}
+            phone={whatsappPhone}
+            url={`${SITE_URL}${productUrl(product, isHindi)}`}
+          />
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mt-6 pt-6 border-t border-slate-200">
             {[
