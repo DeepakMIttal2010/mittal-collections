@@ -46,7 +46,7 @@ for (const [path, lang, i] of [["/bulk-orders", "en", 0], ["/hi/bulk-orders", "h
     }
     assert.ok(body.includes(`href="${SITE}${i ? "/hi" : ""}/category/blankets"`));
     assert.equal(body.match(/<title>([^<]*)<\/title>/)[1], esc(`${cfg.BULK_TITLE[i]} | Mittal Collections`));
-    const descriptions = [...body.replace(/<!--[^]*?-->/g, "").matchAll(/<meta[^>]*name="description"[^>]*>/g)].map((m) => m[0].match(/content="([^"]*)"/)[1]);
+    const descriptions = [...body.matchAll(/<meta name="description" content="([^"]*)"/g)].map((m) => m[1]);
     assert.deepEqual(descriptions, [esc(cfg.BULK_DESCRIPTION[i])]);
     // The four enquiry links a customer sees: same label, number and message.
     const links = [...body.matchAll(/<a href="(https:\/\/wa\.me\/[^"]*)">([^<]*)<\/a>/g)].map((m) => [m[1].replace(/&#39;/g, "'").replace(/&amp;/g, "&"), m[2]]);
