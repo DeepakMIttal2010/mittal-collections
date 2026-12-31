@@ -13,6 +13,8 @@ import Seo from "../components/Seo";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { buildBreadcrumbJsonLd } from "../utils/breadcrumbJsonLd";
 import { getSiteSettings } from "../services/settingsService";
+import BulkEnquiryBox from "../components/BulkEnquiryBox";
+import { bulkKindForCollection } from "../utils/bulkEnquiry";
 import { SITE_URL } from "../utils/siteUrl";
 import { productUrl } from "../utils/productUrl";
 import { truncateAtWordBoundary } from "../utils/truncateMetaDescription";
@@ -227,6 +229,8 @@ function CategoryPage() {
   const [products, setProducts] = useState([]);
   const [sortBy, setSortBy] = useState("featured");
   const [bundlePartners, setBundlePartners] = useState([]);
+  const [shopPhone, setShopPhone] = useState("");
+  const bulkKind = bulkKindForCollection(category?.slug, activeSubcategory?.slug);
   // priceRange is [min, max] in rupees, or null for "no price filter
   // applied". isFilterOpen controls the bottom-sheet panel visibility —
   // separate from the selection itself so opening the panel doesn't
@@ -363,6 +367,7 @@ function CategoryPage() {
       );
       setProducts(productsRes.products);
       setBundlePartners(matchedRules);
+      setShopPhone(settingsRes.settings?.phone || "");
       setStatus("ready");
     };
 
@@ -1118,6 +1123,20 @@ function CategoryPage() {
           </div>
         </div>
       </div>
+
+      {/* Below the grid, like the About text, so it never pushes products down. */}
+      {bulkKind && (
+        <div className="mt-8 max-w-3xl">
+          <BulkEnquiryBox
+            kind={bulkKind}
+            label="Collection"
+            name={[category, activeSubcategory].filter(Boolean).map((c) => t(c.name, c.nameHi)).join(" - ")}
+            url={`${SITE_URL}${categoryUrlPrefix}/category/${categorySlug}${activeSubcategory ? `/${activeSubcategory.slug}` : ""}`}
+            phone={shopPhone}
+            source={bulkKind === "gifting" ? "bulk_bedsheet_category" : "bulk_comforter_category"}
+          />
+        </div>
+      )}
 
       {/* Below the grid, so it never pushes products down on mobile. */}
       {aboutParagraphs.length > 0 && (

@@ -70,6 +70,7 @@ import { getPublicRewardsInfo } from "../services/rewardsService";
 import AutoCompareTable from "../components/AutoCompareTable";
 import BuyingGuides from "../components/BuyingGuides";
 import BulkEnquiryBox from "../components/BulkEnquiryBox";
+import { bulkKindForProduct } from "../utils/bulkEnquiry";
 import { localizeSize } from "../utils/localizeSize";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
@@ -90,6 +91,7 @@ function ProductDetails() {
   const hasSyncedLanguageRef = useRef(false);
 
   const [product, setProduct] = useState(null);
+  const bulkKind = bulkKindForProduct(product);
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1506,7 +1508,9 @@ function ProductDetails() {
             ))}
 
           <BulkEnquiryBox
-            product={product}
+            kind={bulkKind}
+            name={t(product.name, product.nameHi)}
+            source={bulkKind === "gifting" ? "bulk_bedsheet" : "bulk_blanket"}
             phone={whatsappPhone}
             url={`${SITE_URL}${productUrl(product, isHindi)}`}
           />
