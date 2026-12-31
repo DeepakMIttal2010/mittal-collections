@@ -91,6 +91,24 @@ test("the owner's tracker table: shop both, Accounting GA4 only, IT none", () =>
   for (const p of IT_PAGES) assert.deepEqual(running(p), [false, false], p);
 });
 
+// The customer feedback form promises no Google Analytics or Meta (owner decision 2026-12-30).
+const FEEDBACK_PAGES = ["/review", "/hi/review", "/policies/review-privacy-notice"];
+
+test("the feedback form and its notice run no tracker, when opened directly or reached from the shop", () => {
+  for (const p of [...FEEDBACK_PAGES, "/review/", "/Review", "/review?x=1"]) {
+    assert.equal(open(p).tracked, false, p);
+    assert.equal(open(p).referrer, "origin", p);
+    const shop = open("/");
+    shop.sandbox.history.pushState({}, "", p);
+    assert.deepEqual([shop.calls.assign, shop.calls.push, shop.sandbox[GA_OFF]], [[SITE + p], [], true], p);
+    const leaving = open(p);
+    leaving.sandbox.history.pushState({}, "", "/cart");
+    assert.deepEqual(leaving.calls.assign, [`${SITE}/cart`], p);
+  }
+  for (const p of FEEDBACK_PAGES) assert.deepEqual(open("/").back(p), { reloads: 1, gaOff: true, othersSaw: null }, p);
+  for (const p of ["/reviews", "/review/x", "/product/1/review"]) assert.equal(open(p).tracked, true, p);
+});
+
 test("between Accounting and IT, both ways, a new page is loaded and GA4 never sees the IT address", () => {
   const toIt = open("/accounting-services");
   toIt.sandbox.history.pushState({}, "", "/it-services");

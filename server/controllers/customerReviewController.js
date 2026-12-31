@@ -46,6 +46,14 @@ const reviewNoFor = async (requestId) =>
   (await CustomerReview.findOne({ requestId }).select("reviewNo").lean())?.reviewNo;
 
 // ============================
+// IS THE FORM OPEN? (Public)
+// ============================
+export const getFormStatus = (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, open: submissionsOpen() });
+};
+
+// ============================
 // SUBMIT (Public, no login) — closed unless switched on
 // ============================
 export const submitCustomerReview = async (req, res) => {

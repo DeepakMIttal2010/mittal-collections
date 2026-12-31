@@ -10,11 +10,14 @@ import request from "supertest";
 // Tests that need them open pretend a final version exists.
 const consent = vi.hoisted(() => {
   process.env.DISABLE_AUTH_RATE_LIMIT = "true"; // app-wide limiters only; this module's own limit ignores it
-  return { version: "" };
+  return { version: "", noticeComplete: true };
 });
 vi.mock("../utils/customerReviewConsent.js", () => ({
   get CONSENT_VERSION() {
     return consent.version;
+  },
+  get NOTICE_COMPLETE() {
+    return consent.noticeComplete;
   },
 }));
 
@@ -28,6 +31,7 @@ import Review from "../models/Review.js";
 import Role from "../models/Role.js";
 import { HOURLY_LIMIT, takeSubmissionSlot } from "../utils/customerReviewRate.js";
 import { hashNetwork, hideText } from "../utils/customerReviewConfig.js";
+import { FEEDBACK_ABOUT, buildFeedback, noticeIsComplete } from "../../client/src/config/customerFeedback.js";
 import { createProduct, createUser, signToken } from "./helpers.js";
 
 const URL = "/api/customer-reviews";
@@ -44,6 +48,7 @@ const body = (over = {}) => ({
 const post = (b, ip = "203.0.113.5") => request(app).post(URL).set("X-Forwarded-For", `${ip}, 10.0.0.1`).send(b);
 const open = () => {
   consent.version = "2027-01-v1";
+  consent.noticeComplete = true;
   vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
   vi.stubEnv("CUSTOMER_REVIEWS_HASH_SECRET", "test-hash-secret");
 };
@@ -102,6 +107,58 @@ describe("draft consent wording", () => {
   it.each(["", undefined, "draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
     consent.version = version;
     await expectClosed();
+  });
+
+  it.each([false, undefined, "true"])("keeps them closed with a final version while the privacy notice is incomplete (%j)", async (complete) => {
+    expect(consent.version).toBe("2027-01-v1");
+    consent.noticeComplete = complete;
+    await expectClosed();
+    expect((await request(app).get(`${URL}/form`)).body).toEqual({ success: true, open: false });
+  });
+
+  it("the server's notice lock is closed today, and may never be open while the notice has a gap", async () => {
+    const real = await vi.importActual("../utils/customerReviewConsent.js");
+    expect(real.NOTICE_COMPLETE).toBe(false); // until the legal review
+    expect(real.NOTICE_COMPLETE && !noticeIsComplete()).toBe(false);
+  });
+
+  it("keeps them closed with a final version and the notice lock as it is in the code today", async () => {
+    expect(consent.version).toBe("2027-01-v1");
+    consent.noticeComplete = (await vi.importActual("../utils/customerReviewConsent.js")).NOTICE_COMPLETE;
+    await expectClosed();
+  });
+});
+
+describe("the website form", () => {
+  const status = async () => {
+    const res = await request(app).get(`${URL}/form`);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    return res.body;
+  };
+
+  it("is told open or closed, and nothing else", async () => {
+    expect(await status()).toEqual({ success: true, open: true });
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "false");
+    expect(await status()).toEqual({ success: true, open: false });
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
+    consent.version = (await vi.importActual("../utils/customerReviewConsent.js")).CONSENT_VERSION;
+    expect(await status()).toEqual({ success: true, open: false });
+  });
+
+  // What the form really sends, so the two sides cannot drift apart.
+  it.each(FEEDBACK_ABOUT.map((a) => a.key))("sends feedback about %s that is accepted and stays private", async (about) => {
+    const values = { about, rating: 2, content: "रंग हल्का है", name: "", mobile: "+91 98765 43210", agree: true };
+    const sent = { ...buildFeedback(values, { requestId: crypto.randomUUID(), language: "hi" }), consentVersion: consent.version };
+    expect((await post(sent)).status).toBe(201);
+    expect(await CustomerReview.findOne().lean()).toMatchObject({
+      content: "रंग हल्का है", language: "hi", mobile: "9876543210", wantsReply: true, publishConsent: false, status: "pending", topics: sent.topics,
+    });
+  });
+
+  it("is refused with the draft wording it has today", async () => {
+    const values = { about: "website", rating: 5, content: "Good", name: "", mobile: "", agree: true };
+    expect((await post(buildFeedback(values, { requestId: crypto.randomUUID(), language: "en" }))).status).toBe(409);
+    expect(await CustomerReview.countDocuments()).toBe(0);
   });
 });
 

@@ -128,7 +128,7 @@
         /^(\/hi)?\/((newsletter|reminders)\/unsubscribe|reset-password\/[^/]+)\/?$/i;
       var isPrivateLinkPage = privateLinkPath.test(location.pathname);
 
-      // Which trackers a page may run: "none" on IT Services, "ga" (no Meta) on
+      // Which trackers a page may run: "none" on IT Services and the customer feedback form, "ga" (no Meta) on
       // Accounting Services, "both" elsewhere.
       var trackersOn = (path) => {
         try {
@@ -136,7 +136,7 @@
         } catch {
           // Not a valid address; compare it as it is.
         }
-        if (/^((\/hi)?\/it-services|\/policies\/it-services-privacy-policy)\/?$/i.test(path)) return "none";
+        if (/^((\/hi)?\/(it-services|review)|\/policies\/(it-services-privacy-policy|review-privacy-notice))\/?$/i.test(path)) return "none";
         return /^(\/hi)?\/accounting-services(\/|$)/i.test(path) ? "ga" : "both";
       };
       var pageTrackers = trackersOn(location.pathname);

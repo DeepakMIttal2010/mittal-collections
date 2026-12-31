@@ -7,11 +7,17 @@ export const isHindiPath = (pathname = "") => pathname === "/hi" || pathname.sta
 // home, category/subcategory, product, articles list/detail, new arrivals.
 // Tested against the path with any "/hi" prefix removed, so a /hi/ URL
 // that has no Hindi route (e.g. "/hi/contact") does not count.
-export const BILINGUAL_ROUTE = /^\/(?:$|category\/|product\/|articles(?:\/|$)|new-arrivals\/?$|it-services\/?$|accounting-services\/?$|play\/?$)/;
+export const BILINGUAL_ROUTE = /^\/(?:$|category\/|product\/|articles(?:\/|$)|new-arrivals\/?$|it-services\/?$|accounting-services\/?$|play\/?$|review\/?$)/;
 
 // The Snake game page (/play, /hi/play). Not a shopping page: no PageVisit record, no floating
 // widgets, no welcome popup there (see VisitTracker, App, WelcomeBenefitsPopup).
 export const isGamePath = (pathname = "") => /^(?:\/hi)?\/play\/?$/.test(pathname);
+
+// The customer feedback form and its privacy notice. Private: no analytics
+// (see trackersOn in index.html), no PageVisit record, no welcome popup.
+export const REVIEW_NOTICE_PATH = "/policies/review-privacy-notice";
+export const isFeedbackPath = (pathname = "") =>
+  /^(?:(?:\/hi)?\/review|\/policies\/review-privacy-notice)\/?$/i.test(pathname);
 
 // The language a URL itself stands for.
 export const urlLanguage = (pathname = "") => (isHindiPath(pathname) ? "hi" : "en");

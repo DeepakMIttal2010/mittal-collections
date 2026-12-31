@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom";
 import { recordVisit, markInternalDevice } from "../services/analyticsService";
 import { useAuth } from "../context/AuthContext";
 import { isAdminLoggedIn } from "../services/authService";
-import { isGamePath } from "../utils/languageFromPath";
+import { isFeedbackPath, isGamePath } from "../utils/languageFromPath";
 import {
   getVisitorId,
   isInternalDevice,
@@ -45,6 +45,9 @@ function VisitTracker() {
     if (
       pathname.startsWith("/admin") ||
       isGamePath(pathname) ||
+      // A visit record has the account, city and time, so it could show who
+      // sent which feedback.
+      isFeedbackPath(pathname) ||
       // The address contains the password-reset key.
       /^\/reset-password\//i.test(pathname) ||
       isStaff ||

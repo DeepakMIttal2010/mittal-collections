@@ -9,8 +9,8 @@ vi.hoisted(() => {
   process.env.DISABLE_AUTH_RATE_LIMIT = "true";
   process.env.BUSINESS_ENQUIRY_HASH_SECRET = "test-bq-hash-secret";
 });
-// The real consent version is a draft, which keeps review submissions closed.
-vi.mock("../utils/customerReviewConsent.js", () => ({ CONSENT_VERSION: "2027-01-v1" }));
+// In the real code the consent version is a draft and the notice is not complete, which keeps review submissions closed.
+vi.mock("../utils/customerReviewConsent.js", () => ({ CONSENT_VERSION: "2027-01-v1", NOTICE_COMPLETE: true }));
 
 import "./setup.js";
 import app from "../app.js";

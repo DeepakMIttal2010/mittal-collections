@@ -110,6 +110,8 @@ const MyOrders = lazyWithReload(() => import("../pages/MyOrders"));
 const OrderDetails = lazyWithReload(() => import("../pages/OrderDetails"));
 const OrderReceiptPage = lazyWithReload(() => import("../pages/OrderReceiptPage"));
 const PolicyPage = lazyWithReload(() => import("../pages/PolicyPage"));
+const CustomerFeedback = lazyWithReload(() => import("../pages/CustomerFeedback"));
+const ReviewPrivacyNotice = lazyWithReload(() => import("../pages/ReviewPrivacyNotice"));
 const Articles = lazyWithReload(() => import("../pages/Articles"));
 const ArticleDetail = lazyWithReload(() => import("../pages/ArticleDetail"));
 const CurtainSizeCalculator = lazyWithReload(
@@ -309,6 +311,10 @@ function AppRoutes() {
             <Route path="/notifications" element={<Notifications />} />
           </Route>
 
+          {/* Customer feedback form (closed until its wording is approved) and its notice. */}
+          <Route path="/review" element={<CustomerFeedback />} />
+          <Route path="/hi/review" element={<CustomerFeedback />} />
+          <Route path="/policies/review-privacy-notice" element={<ReviewPrivacyNotice />} />
           <Route path="/policies/:slug" element={<PolicyPage />} />
           <Route path="/articles" element={<Articles />} />
           <Route path="/articles/:slug" element={<ArticleDetail />} />
