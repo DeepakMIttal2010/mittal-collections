@@ -6,8 +6,8 @@ import { promisify } from "node:util";
 import mongoose from "mongoose";
 import request from "supertest";
 
-// The real consent version is still a draft, which keeps submissions closed.
-// Tests that need them open pretend a final version exists.
+// The consent version and the notice lock are replaced here, so that tests can
+// try a draft version or an incomplete notice.
 const consent = vi.hoisted(() => {
   process.env.DISABLE_AUTH_RATE_LIMIT = "true"; // app-wide limiters only; this module's own limit ignores it
   return { version: "", noticeComplete: true };
@@ -98,13 +98,20 @@ describe("draft consent wording", () => {
     expect(await CustomerReviewRate.countDocuments()).toBe(0);
   };
 
-  it("keeps submissions closed with the version in the code today, even with the switch and key set", async () => {
-    consent.version = (await vi.importActual("../utils/customerReviewConsent.js")).CONSENT_VERSION;
-    expect(consent.version).toBe("2026-12-draft");
-    await expectClosed();
+  it("the code as it is today opens only with the switch and the key", async () => {
+    const real = await vi.importActual("../utils/customerReviewConsent.js");
+    consent.version = real.CONSENT_VERSION;
+    consent.noticeComplete = real.NOTICE_COMPLETE;
+    const isOpen = async () => (await request(app).get(`${URL}/form`)).body.open;
+    expect(await isOpen()).toBe(true);
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "");
+    expect(await isOpen()).toBe(false);
+    vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
+    vi.stubEnv("CUSTOMER_REVIEWS_HASH_SECRET", "");
+    expect(await isOpen()).toBe(false);
   });
 
-  it.each(["", undefined, "draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
+  it.each(["", undefined, "draft", "2026-12-draft", "2027-01-v1-draft", "2027-01-V1", "2027-01"])("keeps them closed for %j", async (version) => {
     consent.version = version;
     await expectClosed();
   });
@@ -116,16 +123,9 @@ describe("draft consent wording", () => {
     expect((await request(app).get(`${URL}/form`)).body).toEqual({ success: true, open: false });
   });
 
-  it("the server's notice lock is closed today, and may never be open while the notice has a gap", async () => {
+  it("the server's notice lock may never be open while the notice has a gap", async () => {
     const real = await vi.importActual("../utils/customerReviewConsent.js");
-    expect(real.NOTICE_COMPLETE).toBe(false); // until the legal review
     expect(real.NOTICE_COMPLETE && !noticeIsComplete()).toBe(false);
-  });
-
-  it("keeps them closed with a final version and the notice lock as it is in the code today", async () => {
-    expect(consent.version).toBe("2027-01-v1");
-    consent.noticeComplete = (await vi.importActual("../utils/customerReviewConsent.js")).NOTICE_COMPLETE;
-    await expectClosed();
   });
 });
 
@@ -141,7 +141,7 @@ describe("the website form", () => {
     vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "false");
     expect(await status()).toEqual({ success: true, open: false });
     vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "true");
-    consent.version = (await vi.importActual("../utils/customerReviewConsent.js")).CONSENT_VERSION;
+    consent.version = "2026-12-draft";
     expect(await status()).toEqual({ success: true, open: false });
   });
 
@@ -155,7 +155,8 @@ describe("the website form", () => {
     });
   });
 
-  it("is refused with the draft wording it has today", async () => {
+  it("is refused when the server already has a newer wording", async () => {
+    consent.version = "2099-01-v1";
     const values = { about: "website", rating: 5, content: "Good", name: "", mobile: "", agree: true };
     expect((await post(buildFeedback(values, { requestId: crypto.randomUUID(), language: "en" }))).status).toBe(409);
     expect(await CustomerReview.countDocuments()).toBe(0);
