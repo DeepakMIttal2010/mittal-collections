@@ -165,6 +165,13 @@ function Detail({ id, onClose, onChanged }) {
           Private feedback: the customer did not agree to publish this, so it cannot be approved.
         </p>
       )}
+      {review.publishConsent && (
+        <p className="text-sm bg-green-50 border border-green-200 text-green-900 rounded-lg px-3 py-2 mb-3">
+          {review.status === "approved"
+            ? "Approved: the homepage shows the newest 20 approved reviews, with rating, short name and city. Move it back to pending to take it down."
+            : "The customer agreed to publish this. Approving it shows the text, rating, short name (such as Asha G.) and city on the homepage."}
+        </p>
+      )}
       {review.wantsReply && (
         <p className="text-sm bg-blue-50 border border-blue-200 text-blue-900 rounded-lg px-3 py-2 mb-3">
           The customer has asked for a reply.

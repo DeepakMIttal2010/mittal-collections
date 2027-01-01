@@ -65,8 +65,8 @@ const customerReviewSchema = new mongoose.Schema(
     // The day the customer asked for removal. Once set, the review can no
     // longer be restored or changed, only deleted for good by the cleanup.
     removalRequestedAt: { type: Date, default: null },
-    // Set only while the review is on the website. Nothing sets it before
-    // Phase 3, which must also clear it when a review is taken down.
+    // Set by the approval and cleared when a review is taken down, so it is
+    // only there while the review may be shown on the website.
     publishedAt: { type: Date, default: null },
     isSeenByAdmin: { type: Boolean, default: false },
     // Set only when personal details were hidden; null means "use the original".
