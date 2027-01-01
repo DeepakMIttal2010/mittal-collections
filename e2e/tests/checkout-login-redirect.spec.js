@@ -341,6 +341,9 @@ test("CL-E19 after the mobile number is saved, opening /login later goes straigh
   await googleSignIn(page);
   await saveMobile(page);
   await expectPath(page, "/checkout");
+  // Wait for the page itself, not only its address: leaving while its code is still loading makes the
+  // app reload /checkout (lazyWithReload in AppRoutes.jsx), and Firefox then cancels the goto below.
+  await expect(page.getByRole("main").getByText("Your cart is empty.")).toBeVisible({ timeout: 30_000 });
   await page.goto("/login?redirect=/my-orders", { waitUntil: "commit" });
   await expectPath(page, "/my-orders");
   await expect(mobileModal(page)).toHaveCount(0);
