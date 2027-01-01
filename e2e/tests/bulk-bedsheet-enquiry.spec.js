@@ -115,7 +115,14 @@ for (const [lang, path, short, long] of [
     await expect(box(page).getByText(short, { exact: true })).toBeVisible({ visible: phone });
     await expect(box(page).getByText(long, { exact: true })).toBeVisible({ visible: !phone });
     expect((await box(page).getByRole("link").boundingBox()).height).toBeGreaterThanOrEqual(44);
-    if (phone) expect((await box(page).boundingBox()).height).toBeLessThanOrEqual(135);
+    // Padding, not height: the heading can wrap to a second line, depending on the font.
+    const padding = await box(page).evaluate((e) => {
+      const style = getComputedStyle(e);
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return { top: parseFloat(style.paddingTop) / root, bottom: parseFloat(style.paddingBottom) / root };
+    });
+    expect(padding.top).toBeCloseTo(phone ? 0.75 : 1);
+    expect(padding.bottom).toBeCloseTo(phone ? 0.75 : 1);
   });
 
 test("BB-E4 Hindi category page links to the Hindi collection", async ({ page }) => {
