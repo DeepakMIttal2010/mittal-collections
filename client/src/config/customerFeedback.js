@@ -69,8 +69,8 @@ export const buildFeedback = (v, { requestId, language, website = "" }) => {
 };
 
 export const FEEDBACK_CONSENT = {
-  en: "I am 18 or older. I agree that Mittal Collections may keep my feedback and use it to improve, to reply to me and to stop spam.",
-  hi: "मेरी उम्र 18 साल या उससे ज़्यादा है। मैं सहमत हूँ कि Mittal Collections मेरा फ़ीडबैक रख सकता है और सुधार करने, मुझे जवाब देने और स्पैम रोकने के लिए इसका इस्तेमाल कर सकता है।",
+  en: "I am 18 or older. I agree that Mittal Collections may keep my feedback, and any name or mobile number I give, and use them to improve, to reply to me and to stop spam.",
+  hi: "मेरी उम्र 18 साल या उससे ज़्यादा है। मैं सहमत हूँ कि Mittal Collections मेरा फ़ीडबैक, और मेरा दिया हुआ नाम या मोबाइल नंबर, रख सकता है और सुधार करने, मुझे जवाब देने और स्पैम रोकने के लिए इनका इस्तेमाल कर सकता है।",
 };
 
 export const NOTICE_TITLE = { en: "Review Privacy Notice", hi: "रिव्यू गोपनीयता सूचना" };

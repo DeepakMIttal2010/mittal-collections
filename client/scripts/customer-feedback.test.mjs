@@ -99,6 +99,8 @@ test("the notice says the same in both languages, and names the periods the serv
     const text = JSON.stringify(NOTICE[lang]);
     for (const n of [/12 (months|महीने)/, /90 (days|दिन)/, /30 (days|दिन)/]) assert.match(text, n, lang);
     assert.ok(FEEDBACK_CONSENT[lang].includes("18"));
+    for (const word of { en: ["name", "mobile number", "reply", "spam"], hi: ["नाम", "मोबाइल नंबर", "जवाब", "स्पैम"] }[lang])
+      assert.ok(FEEDBACK_CONSENT[lang].includes(word), `${lang} ${word}`);
   }
 });
 
