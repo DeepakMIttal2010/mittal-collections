@@ -137,14 +137,17 @@ function BulkOrders() {
               <h2 className="text-lg font-semibold text-slate-900">{category.title[i]}</h2>
               <p className="text-sm text-slate-600 mt-1 mb-4 flex-1">{category.text[i]}</p>
               {renderButton(category)}
-              {category.browse && (
-                <Link
-                  to={`${isHindi ? "/hi" : ""}/category/${category.image}`}
-                  className="text-sm text-center font-medium text-blue-800 hover:underline py-2 mt-1"
-                >
-                  {category.browse[i]}
-                </Link>
-              )}
+              <div className="flex flex-wrap justify-center gap-x-4 mt-1">
+                {category.browse.map((link) => (
+                  <Link
+                    key={link.path}
+                    to={`${isHindi ? "/hi" : ""}/category/${link.path}`}
+                    className="text-sm font-medium text-blue-800 hover:underline py-2"
+                  >
+                    {link.label[i]}
+                  </Link>
+                ))}
+              </div>
             </div>
           </li>
         ))}

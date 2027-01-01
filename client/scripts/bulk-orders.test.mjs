@@ -44,7 +44,10 @@ for (const [path, lang, i] of [["/bulk-orders", "en", 0], ["/hi/bulk-orders", "h
     for (const x of [cfg.BULK_TITLE, cfg.BULK_INTRO, cfg.BULK_NOTE, ...cfg.BULK_STEPS, ...cfg.BULK_CATEGORIES.flatMap((c) => [c.title, c.text])]) {
       assert.ok(body.includes(esc(x[i])), x[i]);
     }
-    assert.ok(body.includes(`href="${SITE}${i ? "/hi" : ""}/category/blankets"`));
+    // Each card links to its own products, and to nothing else.
+    const cards = [...body.matchAll(/<li><h2>([^<]*)<\/h2>(.*?)<\/li>/gs)].map((m) => [m[1], [...m[2].matchAll(/href="([^"]*\/category\/[^"]*)"/g)].map((a) => a[1])]);
+    const slugs = [["blankets"], ["bedsheets/book-fold-packaging"], ["comforters"], ["towels", "curtains", "cushion-covers"]];
+    assert.deepEqual(cards, cfg.BULK_CATEGORIES.map((c, n) => [esc(c.title[i]), slugs[n].map((s) => `${SITE}${i ? "/hi" : ""}/category/${s}`)]));
     assert.equal(body.match(/<title>([^<]*)<\/title>/)[1], esc(`${cfg.BULK_TITLE[i]} | Mittal Collections`));
     const descriptions = [...body.matchAll(/<meta name="description" content="([^"]*)"/g)].map((m) => m[1]);
     assert.deepEqual(descriptions, [esc(cfg.BULK_DESCRIPTION[i])]);
