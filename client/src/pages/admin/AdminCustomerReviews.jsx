@@ -193,6 +193,7 @@ function Detail({ id, onClose, onChanged }) {
         {line("Topics", review.topics?.join(", "))}
         {line("Product", review.product?.name || review.productText)}
         {line("Name", review.name)}
+        {line("City", review.location)}
         {line("Mobile (private)", review.mobile)}
         {line("Email (private)", review.email)}
         {line("Order no. (unchecked)", review.orderNumber)}

@@ -39,8 +39,11 @@ const customerReviewSchema = new mongoose.Schema(
     content: { type: String, required: true, maxlength: LIMITS.content, immutable: true },
     language: { type: String, enum: ["en", "hi"], default: "en" },
 
-    // Private: admin only. Not immutable, so they can be cleared later.
+    // May be shown with the review, but only with publishConsent AND approval.
     name: { type: String, default: "", maxlength: LIMITS.name },
+    location: { type: String, default: "", maxlength: LIMITS.location },
+
+    // Private: admin only, never published. Not immutable, so they can be cleared later.
     mobile: { type: String, default: "" },
     email: { type: String, default: "", maxlength: LIMITS.email },
     orderNumber: { type: String, default: "", maxlength: LIMITS.orderNumber },
@@ -50,6 +53,7 @@ const customerReviewSchema = new mongoose.Schema(
     detailsConsentAt: { type: Date, required: true, immutable: true },
     detailsConsentVersion: { type: String, required: true, immutable: true },
 
+    // Agreement to show the review, rating, name and location on the website.
     // Without this the review is private feedback and cannot be approved.
     publishConsent: { type: Boolean, required: true, immutable: true },
     consentAt: { type: Date, default: null, immutable: true },

@@ -51,6 +51,7 @@ export const STATUSES_NEEDING_REASON = ["rejected", "deleted"];
 
 export const LIMITS = Object.freeze({
   name: 100,
+  location: 60,
   email: 254,
   productText: 150,
   orderNumber: 60,
@@ -158,6 +159,11 @@ export const validateSubmission = (body) => {
     lines[key] = r.value;
   }
 
+  // A city only. No digits: that keeps out phone numbers, PIN codes and most addresses.
+  const location = optionalLine(body.location, "City", LIMITS.location);
+  if (location.error) return location;
+  if (/\p{Nd}/u.test(location.value)) return bad("Please write only your city, without numbers");
+
   let mobile = "";
   if (!isBlank(contact.mobile)) {
     mobile = normaliseMobile(contact.mobile);
@@ -193,6 +199,7 @@ export const validateSubmission = (body) => {
       content,
       language: body.language === "hi" ? "hi" : "en",
       name: lines.name,
+      location: location.value,
       mobile,
       email,
       orderNumber: lines.orderNumber,
@@ -214,6 +221,11 @@ export const parseRequestDay = (raw, sentAt) => {
   if (raw > istTodayString() || raw < istDateString(sentAt)) return null;
   return day;
 };
+
+// An Indian mobile number anywhere in the text, also with spaces, dots, dashes
+// or brackets in between, +91 or 0 in front, or in Hindi digits.
+export const containsMobile = (text) =>
+  /[6-9](?:[\s.()-]*\d){9}/.test(String(text || "").replace(/[\u0966-\u096f]/g, (d) => String(d.charCodeAt(0) - 0x966)));
 
 export const HIDDEN_MARK = "•••";
 

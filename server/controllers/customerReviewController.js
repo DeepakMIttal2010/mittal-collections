@@ -13,6 +13,7 @@ import {
   STATUSES,
   STATUSES_NEEDING_REASON,
   TRANSITIONS,
+  containsMobile,
   generateReviewNo,
   hasReadableText,
   hideText,
@@ -206,10 +207,19 @@ export const updateCustomerReviewStatus = async (req, res) => {
       if (reasonCode === "other" && !reasonText) return fail(res, 400, "Please explain the reason");
     }
 
-    const current = await CustomerReview.findById(req.params.id).select("publishConsent createdAt removalRequestedAt").lean();
+    const current = await CustomerReview.findById(req.params.id)
+      .select("publishConsent createdAt removalRequestedAt title content publicTitle publicText name location")
+      .lean();
     if (!current) return fail(res, 404, "Review not found");
     if (status === "approved" && !current.publishConsent) {
       return fail(res, 409, "The customer did not agree to publish this. It can only be kept as private feedback.");
+    }
+
+    // A mobile number is never published, also not one typed into the text.
+    const approving = status === "approved";
+    const shown = [current.publicTitle ?? current.title, current.publicText ?? current.content, current.name, current.location];
+    if (approving && shown.some(containsMobile)) {
+      return fail(res, 409, "This review contains a mobile number. Hide it in the text first; if it is in the name, the review cannot be approved.");
     }
 
     if (current.removalRequestedAt) {
@@ -229,7 +239,13 @@ export const updateCustomerReviewStatus = async (req, res) => {
     // One atomic update: the status and its history entry change together,
     // and only if nobody else changed the status meanwhile.
     const updated = await CustomerReview.findOneAndUpdate(
-      { _id: req.params.id, status: expectedStatus, removalRequestedAt: null, ...(status === "approved" && { publishConsent: true }) },
+      {
+        _id: req.params.id,
+        status: expectedStatus,
+        removalRequestedAt: null,
+        // The public text must still be the one that was checked above.
+        ...(approving && { publishConsent: true, publicTitle: current.publicTitle, publicText: current.publicText }),
+      },
       {
         $set,
         $push: {
@@ -276,8 +292,10 @@ export const redactCustomerReview = async (req, res) => {
       return fail(res, 400, "Nothing would be left to read. Reject the review instead.");
     }
 
+    // An approved review must never get a mobile number back into its public text.
+    const showsMobile = [publicTitle ?? review.title, publicText ?? review.content].some(containsMobile);
     const updated = await CustomerReview.findOneAndUpdate(
-      { _id: req.params.id, status: { $ne: "deleted" } },
+      { _id: req.params.id, status: { $nin: showsMobile ? ["deleted", "approved"] : ["deleted"] } },
       {
         $set: { publicTitle, publicText },
         // How many pieces, never the hidden text itself.
@@ -292,7 +310,15 @@ export const redactCustomerReview = async (req, res) => {
     )
       .select("publicTitle publicText")
       .lean();
-    if (!updated) return fail(res, 409, "A deleted review cannot be edited. Restore it first.");
+    if (!updated) {
+      return fail(
+        res,
+        409,
+        showsMobile
+          ? "This would show a mobile number. Hide the number too, or move the review back to pending first."
+          : "A deleted review cannot be edited. Restore it first.",
+      );
+    }
     res.json({ success: true, publicTitle: updated.publicTitle, publicText: updated.publicText });
   } catch (error) {
     logError("redact", error);

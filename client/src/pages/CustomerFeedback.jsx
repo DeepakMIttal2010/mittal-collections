@@ -7,7 +7,9 @@ import Seo from "../components/Seo";
 import {
   FEEDBACK_ABOUT,
   FEEDBACK_CONSENT,
+  FEEDBACK_INTRO,
   FEEDBACK_MAX,
+  FEEDBACK_PUBLISH_CONSENT,
   NOTICE_TITLE,
   buildFeedback,
   findProblems,
@@ -22,7 +24,7 @@ import { newRequestId } from "../utils/requestId";
 import { SITE_URL } from "../utils/siteUrl";
 import { toWhatsAppNumber } from "../utils/whatsapp";
 
-const EMPTY = { about: "", rating: 0, content: "", name: "", mobile: "", agree: false };
+const EMPTY = { about: "", rating: 0, content: "", name: "", location: "", mobile: "", agree: false, publish: false };
 const inputClass =
   "w-full bg-slate-100 rounded-lg px-4 py-3 outline-none text-base text-slate-800 focus:ring-2 focus:ring-blue-900/40";
 
@@ -30,6 +32,7 @@ const PROBLEM_TEXT = {
   about: ["Please choose one", "कृपया एक चुनें"],
   rating: ["Please choose 1 to 5 stars", "कृपया 1 से 5 स्टार चुनें"],
   content: ["Please write your feedback", "कृपया अपना फ़ीडबैक लिखें"],
+  location: ["Please write only your city, without numbers", "कृपया केवल अपना शहर लिखें, बिना अंकों के"],
   mobile: ["Enter a valid 10-digit mobile number, or leave this empty", "सही 10 अंकों का मोबाइल नंबर लिखें, या इसे खाली छोड़ दें"],
   agree: ["Please tick this box to send your feedback", "फ़ीडबैक भेजने के लिए इस बॉक्स पर टिक करें"],
 };
@@ -177,6 +180,21 @@ function FeedbackForm({ tx, lang, onSent, onClosed }) {
           <input id="fb-name" autoComplete="name" maxLength={FEEDBACK_MAX.name} className={inputClass} value={values.name} onChange={(e) => set("name", e.target.value)} />
         </div>
         <div>
+          <label htmlFor="fb-location" className={label}>{tx("City", "शहर")} {optional}</label>
+          <input
+            id="fb-location"
+            autoComplete="address-level2"
+            maxLength={FEEDBACK_MAX.location}
+            className={inputClass}
+            value={values.location}
+            onChange={(e) => set("location", e.target.value)}
+            {...describe("location")}
+          />
+          {problem("location") || (
+            <p className="text-sm text-slate-500 mt-1">{tx("Only your city, not your address", "केवल अपना शहर, पता नहीं")}</p>
+          )}
+        </div>
+        <div>
           <label htmlFor="fb-mobile" className={label}>{tx("Mobile number", "मोबाइल नंबर")} {optional}</label>
           <input
             id="fb-mobile"
@@ -206,6 +224,11 @@ function FeedbackForm({ tx, lang, onSent, onClosed }) {
           </div>
         </div>
         {problem("agree")}
+        {/* Never ticked in advance; the form can be sent without it. */}
+        <div className="flex items-start gap-3 text-sm text-slate-700 mt-4">
+          <input id="fb-publish" type="checkbox" className="mt-0.5 h-5 w-5 flex-none" checked={values.publish} onChange={(e) => set("publish", e.target.checked)} />
+          <label htmlFor="fb-publish">{FEEDBACK_PUBLISH_CONSENT[lang]}</label>
+        </div>
       </div>
 
       {sendError && (
@@ -220,7 +243,7 @@ function FeedbackForm({ tx, lang, onSent, onClosed }) {
 }
 
 // A short feedback form anyone can open from a link, without an account. What
-// is sent stays private (Admin > Customer Reviews).
+// is sent goes to Admin > Customer Reviews and is never published by itself.
 function CustomerFeedback() {
   const { language, setLanguage } = useLanguage();
   const { pathname, search } = useLocation();
@@ -318,12 +341,7 @@ function CustomerFeedback() {
           </div>
         ) : (
           <>
-            <p className="text-slate-600 mb-8">
-              {tx(
-                "Good or bad, your honest feedback helps us improve. It stays private: we do not show it on our website.",
-                "अच्छा हो या बुरा, आपकी सच्ची राय से हमें सुधार करने में मदद मिलती है। यह निजी रहता है: हम इसे वेबसाइट पर नहीं दिखाते।",
-              )}
-            </p>
+            <p className="text-slate-600 mb-8">{FEEDBACK_INTRO[lang]}</p>
             <FeedbackForm tx={tx} lang={lang} onSent={setReviewNo} onClosed={() => setStatus("closed")} />
           </>
         ))}
