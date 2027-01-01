@@ -6,6 +6,7 @@ import requirePermission from "../middleware/requirePermission.js";
 import requireCronSecret from "../middleware/requireCronSecret.js";
 import {
   getFormStatus,
+  getPublicCustomerReviews,
   submitCustomerReview,
   listCustomerReviews,
   getCustomerReview,
@@ -24,9 +25,10 @@ router.param("id", validateObjectId);
 // details, so staff who moderate product reviews don't get them by default.
 const guard = [authMiddleware, adminMiddleware, requirePermission("customer-reviews")];
 
-// Public: whether the form is open, and submit (off by default). There is no
-// public route that returns reviews.
+// Public: whether the form is open, submit (off by default), and the approved
+// reviews whose customers agreed to be shown.
 router.get("/form", getFormStatus);
+router.get("/public", getPublicCustomerReviews);
 router.post("/", submitCustomerReview);
 
 // Daily deletion of old data, called by an external scheduler. GET as well as

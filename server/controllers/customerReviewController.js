@@ -5,6 +5,7 @@ import { escapeRegex } from "../utils/escapeRegex.js";
 import { takeSubmissionSlot } from "../utils/customerReviewRate.js";
 import { CONSENT_VERSION } from "../utils/customerReviewConsent.js";
 import { cleanUpCustomerReviews } from "../utils/customerReviewCleanup.js";
+import { shortReviewerName } from "../utils/publicReview.js";
 import { isDryRunRequest } from "../utils/isDryRunRequest.js";
 import {
   LIMITS,
@@ -110,6 +111,43 @@ export const submitCustomerReview = async (req, res) => {
   } catch (error) {
     logError("submit", error);
     return fail(res, 500, "Something went wrong. Please try again.");
+  }
+};
+
+// ============================
+// REVIEWS ON THE WEBSITE (Public)
+// ============================
+// Only with the customer's consent AND approval. The answer is built field by
+// field, so nothing else of the record (mobile, email, order number, review
+// number, history) can ever be sent.
+const PUBLIC_LIMIT = 20;
+
+export const getPublicCustomerReviews = async (req, res) => {
+  try {
+    const found = await CustomerReview.find({
+      status: "approved",
+      publishConsent: true,
+      publishedAt: { $ne: null },
+      removalRequestedAt: null,
+    })
+      .select("name location rating content publicText")
+      .sort({ publishedAt: -1, _id: -1 })
+      .limit(PUBLIC_LIMIT)
+      .lean();
+    const reviews = found
+      .map((r) => ({
+        name: r.name ? shortReviewerName(r.name) : "",
+        location: r.location || "",
+        rating: r.rating,
+        text: r.publicText ?? r.content,
+      }))
+      // The approval already refuses these; checked again because it must never happen.
+      .filter((r) => ![r.name, r.location, r.text].some(containsMobile));
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, reviews });
+  } catch (error) {
+    logError("public list", error);
+    fail(res, 500, "Server Error");
   }
 };
 
@@ -230,7 +268,7 @@ export const updateCustomerReviewStatus = async (req, res) => {
       return fail(res, 400, "Please enter the day the customer asked: not in the future and not before the review was sent");
     }
 
-    const $set = { status, isSeenByAdmin: true };
+    const $set = { status, isSeenByAdmin: true, publishedAt: approving ? new Date() : null };
     if (removalRequestedAt) $set.removalRequestedAt = removalRequestedAt;
     // Rejected to deleted keeps the first date, so the 90 days don't restart.
     if (!STATUSES_NEEDING_REASON.includes(status)) $set.closedAt = null;

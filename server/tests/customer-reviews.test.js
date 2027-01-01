@@ -426,6 +426,89 @@ describe("moderation", () => {
     for (const text of ["", null, "90x100 for Rs 990", "PIN 201012", "01-01-2027, 5 stars", "98765"]) expect(containsMobile(text)).toBe(false);
   });
 
+  describe("on the website", () => {
+    const shown = async () => {
+      const res = await request(app).get(`${URL}/public`);
+      expect(res.status).toBe(200);
+      return res.body.reviews;
+    };
+
+    it("shows a review only with consent and approval, and only the agreed fields", async () => {
+      const r = await make({ name: "Asha Gupta", location: "Ghaziabad", content: "Soft sheet", title: "T", rating: 4, wantsReply: true, mobile: "9876543210", email: "asha@example.com", orderNumber: "MC-77" });
+      await make({ content: "private one", publishConsent: false });
+      expect(await shown()).toEqual([]);
+      await move(r, "pending", "approved");
+      expect((await fresh(r)).publishedAt).toBeInstanceOf(Date);
+      // Exact match: any extra field fails this test.
+      const res = await request(app).get(`${URL}/public`);
+      expect(res.body).toEqual({ success: true, reviews: [{ name: "Asha G.", location: "Ghaziabad", rating: 4, text: "Soft sheet" }] });
+      for (const secret of ["9876543210", "asha@example.com", "MC-77", "Gupta", r.reviewNo, String(r._id)]) expect(res.text).not.toContain(secret);
+    });
+
+    it.each([
+      ["moved back to pending", "pending", {}],
+      ["rejected", "rejected", { reasonCode: "spam" }],
+      ["deleted", "deleted", { reasonCode: "spam" }],
+    ])("disappears at once when %s", async (_label, status, extra) => {
+      const r = await make();
+      await move(r, "pending", "approved");
+      expect(await shown()).toHaveLength(1);
+      expect((await move(r, "approved", status, extra)).status).toBe(200);
+      expect(await shown()).toEqual([]);
+      expect((await fresh(r)).publishedAt).toBeNull();
+    });
+
+    it("disappears at once when the customer asks for removal", async () => {
+      const r = await make();
+      await move(r, "pending", "approved");
+      const requestedOn = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); // today in India
+      expect((await move(r, "approved", "deleted", { reasonCode: "customer_request", requestedOn })).status).toBe(200);
+      expect(await shown()).toEqual([]);
+    });
+
+    it("shows the version with hidden words, never the original", async () => {
+      const r = await make({ content: "Good, ask Ramesh at the shop" });
+      await admin.put(`/${r._id}/redact`, { hide: ["Ramesh"] });
+      await move(r, "pending", "approved");
+      expect((await shown())[0].text).toBe("Good, ask ••• at the shop");
+    });
+
+    // Written straight to the database, past every check of the approval.
+    it.each([
+      ["no consent", { publishConsent: false }],
+      ["not approved", { status: "pending" }],
+      ["never published", { publishedAt: null }],
+      ["removal requested", { removalRequestedAt: new Date() }],
+      ["a mobile number in the text", { content: "call 98765-43210" }],
+    ])("never shows a record with %s, whatever the database says", async (_label, over) => {
+      const r = await make();
+      await CustomerReview.collection.updateOne({ _id: r._id }, { $set: { status: "approved", publishedAt: new Date() } });
+      expect(await shown()).toHaveLength(1);
+      await CustomerReview.collection.updateOne({ _id: r._id }, { $set: over });
+      expect(await shown()).toEqual([]);
+    });
+
+    it("a name that is really a number or an email address is shown as Customer", async () => {
+      const r = await make();
+      for (const name of ["9876543210", "asha@example.com"]) {
+        await CustomerReview.collection.updateOne({ _id: r._id }, { $set: { status: "approved", publishedAt: new Date(), name } });
+        expect((await shown())[0].name).toBe("Customer");
+      }
+    });
+
+    it("still shows approved reviews while the form is closed, newest first, at most 20", async () => {
+      const r = await make();
+      const { _id, ...copy } = await CustomerReview.findById(r._id).select("+requestId").lean();
+      await CustomerReview.collection.insertMany(
+        Array.from({ length: 22 }, (_, i) => ({ ...copy, reviewNo: `CR-${i}`, requestId: `id-${i}`, content: `n${i}`, status: "approved", publishedAt: new Date(2027, 0, i + 1) })),
+      );
+      vi.stubEnv("CUSTOMER_REVIEWS_ENABLED", "false");
+      const list = await shown();
+      expect(list).toHaveLength(20);
+      expect([list[0].text, list[19].text]).toEqual(["n21", "n2"]);
+    });
+  });
+
   it("needs a reason to reject or delete", async () => {
     const r = await make();
     for (const status of ["rejected", "deleted"]) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FaStar, FaQuoteLeft } from "react-icons/fa";
 
-import { getTestimonials } from "../../services/testimonialService";
+import { getPublicCustomerReviews, getTestimonials } from "../../services/testimonialService";
 import { useLanguage } from "../../context/LanguageContext";
 import "./Testimonials.css";
 
@@ -11,6 +11,43 @@ import "./Testimonials.css";
 const SECONDS_PER_CARD = 8;
 const MIN_DURATION_S = 24;
 
+// Longer texts start shortened, so one review cannot stretch the whole row.
+const LONG_TEXT = 220;
+
+function ReviewCard({ item }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const isLong = item.text.length > LONG_TEXT;
+
+  return (
+    <div className="testimonial-card bg-white rounded-2xl shadow-sm p-8">
+      <FaQuoteLeft className="text-3xl text-amber-500 mb-4" />
+
+      <div className="flex gap-1 text-amber-500 mb-4">
+        {[...Array(item.rating)].map((_, i) => (
+          <FaStar key={i} />
+        ))}
+      </div>
+
+      {item.text && (
+        <div className="mb-6">
+          <p className={`text-slate-600 italic break-words ${isLong && !open ? "line-clamp-6" : ""}`}>"{item.text}"</p>
+          {isLong && (
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 text-sm text-blue-900 underline">
+              {open ? t("Show less", "कम दिखाएं") : t("Read more", "और पढ़ें")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <h3 className="font-semibold text-slate-800 break-words">{item.name || t("Customer", "ग्राहक")}</h3>
+      <span className="text-sm text-slate-500 break-words">{item.place}</span>
+    </div>
+  );
+}
+
+// Two sources: reviews customers sent themselves and agreed to show, then the
+// ones added in Admin > Testimonials.
 function Testimonials() {
   const [testimonials, setTestimonials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,8 +55,11 @@ function Testimonials() {
 
   useEffect(() => {
     const loadTestimonials = async () => {
-      const data = await getTestimonials();
-      setTestimonials(data.testimonials);
+      const [own, data] = await Promise.all([getPublicCustomerReviews(), getTestimonials()]);
+      setTestimonials([
+        ...own.map((r, i) => ({ key: `review-${i}`, name: r.name, place: r.location, rating: r.rating, text: r.text })),
+        ...data.testimonials.map((r) => ({ key: r._id, name: r.name, place: r.city, rating: r.rating, text: r.review || "" })),
+      ]);
       setLoading(false);
     };
 
@@ -53,25 +93,7 @@ function Testimonials() {
           style={{ animationDuration: `${durationS}s` }}
         >
           {trackItems.map((item, index) => (
-            <div
-              key={`${item._id}-${index}`}
-              className="testimonial-card bg-white rounded-2xl shadow-sm p-8"
-            >
-              <FaQuoteLeft className="text-3xl text-amber-500 mb-4" />
-
-              <div className="flex gap-1 text-amber-500 mb-4">
-                {[...Array(item.rating)].map((_, i) => (
-                  <FaStar key={i} />
-                ))}
-              </div>
-
-              {item.review && (
-                <p className="text-slate-600 italic mb-6">"{item.review}"</p>
-              )}
-
-              <h3 className="font-semibold text-slate-800">{item.name}</h3>
-              <span className="text-sm text-slate-500">{item.city}</span>
-            </div>
+            <ReviewCard key={`${item.key}-${index}`} item={item} />
           ))}
         </div>
       </div>
