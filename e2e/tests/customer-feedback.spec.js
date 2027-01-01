@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 
 // The short customer feedback form (/review, /hi/review) and its privacy
 // notice. The API is mocked in the browser and every other write is aborted,
-// so nothing reaches a server. The form is closed today because its wording
-// is a draft; tests of the open form replace the version in the page only.
+// so nothing reaches a server. Tests of the closed form put a draft version or
+// a gap into the page only.
 
 const DEV_PORTS = new Set(["5173", "5174", "5175"]);
 const NOTICE = "/policies/review-privacy-notice";
@@ -17,9 +17,13 @@ async function setup(page, { finalWording = true, gap = false, open = true, repl
       state.trackers.push(req.url());
       return route.abort();
     }
-    if (finalWording && url.pathname === "/src/config/customerFeedback.js") {
+    if ((!finalWording || gap) && url.pathname === "/src/config/customerFeedback.js") {
       const response = await route.fetch();
-      let body = (await response.text()).replace('"2026-12-draft"', '"2027-01-v1"');
+      let body = await response.text();
+      if (!finalWording) {
+        expect(body).toContain('FEEDBACK_WORDING_VERSION = "2027-01-v1"');
+        body = body.replace('FEEDBACK_WORDING_VERSION = "2027-01-v1"', 'FEEDBACK_WORDING_VERSION = "2027-01-draft"');
+      }
       if (gap) {
         expect(body).toContain("(sole proprietor: Geetika Mittal)");
         body = body.replace("(sole proprietor: Geetika Mittal)", "(sole proprietor: [to be confirmed])");
@@ -59,7 +63,7 @@ const fill = async (page) => {
 const send = (page) => page.getByRole("button", { name: "Send feedback" }).click();
 
 for (const [name, options] of [
-  ["the draft wording in the code today, even if the server says open", { finalWording: false }],
+  ["a draft wording, even if the server says open", { finalWording: false }],
   ["a final version but unconfirmed detail left in the notice", { gap: true }],
   ["the server switched off", { open: false }],
 ]) {

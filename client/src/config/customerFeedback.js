@@ -1,17 +1,16 @@
 // The short customer feedback form (/review, /hi/review) and its privacy
 // notice. No imports, so node --test and the server tests can load it.
 //
-// DRAFT WORDING: not approved by the owner or a legal adviser yet. While the
-// version below is not a final one such as "2027-01-v1", or any "[...]" gap is
-// left in the notice, neither the form nor the notice is shown to anybody,
-// whatever the server says. This file is public on GitHub: write a detail here
-// only once it is confirmed. The owner has confirmed all details; the legal
-// review is still open (NOTICE_COMPLETE in server/utils/customerReviewConsent.js).
+// Wording approved by the owner on 2027-01-01; no legal adviser has reviewed it
+// yet. While the version below is not a final one such as "2027-01-v1", or any
+// "[...]" gap is left in the notice, neither the form nor the notice is shown
+// to anybody, whatever the server says. This file is public on GitHub: write a
+// detail here only once it is confirmed.
 //
 // The version belongs to the texts in this file. Change it with every change
 // to them, together with CONSENT_VERSION in
 // server/utils/customerReviewConsent.js (a test compares the two).
-export const FEEDBACK_WORDING_VERSION = "2026-12-draft";
+export const FEEDBACK_WORDING_VERSION = "2027-01-v1";
 
 // Any square bracket counts as a gap, so a slightly different marker cannot slip through.
 export const noticeIsComplete = (notice = NOTICE) =>
@@ -70,8 +69,8 @@ export const buildFeedback = (v, { requestId, language, website = "" }) => {
 };
 
 export const FEEDBACK_CONSENT = {
-  en: "I am 18 or older. I agree that Mittal Collections may keep my feedback and use it to improve and to reply to me.",
-  hi: "मेरी उम्र 18 साल या उससे ज़्यादा है। मैं सहमत हूँ कि Mittal Collections मेरा फ़ीडबैक रख सकता है और सुधार करने व मुझे जवाब देने के लिए इसका इस्तेमाल कर सकता है।",
+  en: "I am 18 or older. I agree that Mittal Collections may keep my feedback and use it to improve, to reply to me and to stop spam.",
+  hi: "मेरी उम्र 18 साल या उससे ज़्यादा है। मैं सहमत हूँ कि Mittal Collections मेरा फ़ीडबैक रख सकता है और सुधार करने, मुझे जवाब देने और स्पैम रोकने के लिए इसका इस्तेमाल कर सकता है।",
 };
 
 export const NOTICE_TITLE = { en: "Review Privacy Notice", hi: "रिव्यू गोपनीयता सूचना" };
