@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-// Bulk card on the Blankets page, the comforter size pages and /gifting, and the bulk box on comforter
+// Bulk card on the Bedsheets, Blankets and Comforters pages, their subcategory pages and /gifting, and the bulk box on comforter
 // products (2027-01-01). All API calls are mocked and every non-GET is aborted; the WhatsApp link is
 // only read, never opened.
 test.setTimeout(120_000);
@@ -9,6 +9,8 @@ const PHONE = "9876543210";
 const SITE = "https://www.mittalcollections.com";
 const category = (id, name, nameHi, slug) => ({ _id: id, name, nameHi, slug, description: `${name} text`, descriptionHi: `${nameHi} विवरण`, isActive: true, image: "" });
 const BLANKETS = category("c1", "Blankets", "कंबल", "blankets");
+const BEDSHEETS = category("c3", "Bedsheets", "बेडशीट", "bedsheets");
+const TOWELS = category("c4", "Towels", "तौलिए", "towels");
 const COMFORTERS = category("c2", "Comforters", "कंफर्टर", "comforters");
 const sub = (id, parent, name, nameHi, slug) => ({ _id: id, name, nameHi, slug, category: parent, groupLabel: "Size", displayOrder: 1, isActive: true });
 const SUBS = [
@@ -18,6 +20,10 @@ const SUBS = [
   sub("s4", COMFORTERS, "90 x 50 Inches", "90 x 50 इंच", "90-x-50-inches"),
   sub("s5", COMFORTERS, "Tulip", "ट्यूलिप", "tulip"),
   sub("s6", BLANKETS, "Double Bed Size", "डबल बेड साइज़", "double-bed-size"),
+  sub("s7", BLANKETS, "Quilts (Razai)", "रजाई", "quilts-razai"),
+  sub("s8", BEDSHEETS, "Floral Bedsheets", "फ्लोरल बेडशीट", "floral-bedsheets"),
+  sub("s9", BEDSHEETS, "Winter Flannel Bedsheets", "विंटर फ्लैनल बेडशीट", "winter-flannel-bedsheets"),
+  sub("s10", TOWELS, "Bath Towels", "बाथ टॉवल", "bath-towels"),
 ];
 const item = (cat) => ({
   _id: "p1", name: "Blue Item", nameHi: "नीला आइटम", slug: "blue-item", brand: "Tulip", price: 561, oldPrice: 0, stock: 1, isActive: true, image: "", images: [],
@@ -33,7 +39,7 @@ async function setup(page, { cat = COMFORTERS, lang = "en" } = {}) {
     if (url.pathname === "/api/settings") return json({ settings: { freeShippingThreshold: 499, deliveryFee: 0, codCharge: 50, shippingTiers: [], bundleRules: [], phone: PHONE } });
     if (url.pathname === "/api/products/p1") return json({ product: item(cat) });
     if (url.pathname === "/api/products/gifting") return json({ sections: [{ category: cat, products: [item(cat)] }] });
-    return json({ products: [item(cat)], categories: [BLANKETS, COMFORTERS], subcategories: SUBS, banners: [], articles: [], reviews: [], questions: [], sections: [], coupon: null, totalReviews: 0, averageRating: 0 });
+    return json({ products: [item(cat)], categories: [BLANKETS, COMFORTERS, BEDSHEETS, TOWELS], subcategories: SUBS, banners: [], articles: [], reviews: [], questions: [], sections: [], coupon: null, totalReviews: 0, averageRating: 0 });
   });
   await page.addInitScript((lang) => {
     localStorage.setItem("language", lang);
@@ -62,7 +68,20 @@ const expectCard = async (page, card, photo) => {
   expect(await noSideScroll(page)).toBe(true);
 };
 
+// Category or kind -> [photo, purpose line in the message, heading, Hindi heading]
+const DONATION = [/Folded blanket|तह किया हुआ कंबल/, "distribution / bulk order ke liye blankets", "Need blankets in bulk for donation", "वितरण के लिए कंबल"];
+const QUILT = [/Check pattern quilt|चेक डिज़ाइन की रजाई/, "bulk order ke liye quilts (razai)", "Need quilts in bulk?", "रजाई अधिक मात्रा में चाहिए?"];
+const BEDSHEET = [/Check pattern bedsheet|चेक डिज़ाइन की बेडशीट/, "Mujhe bulk order ke liye bedsheets", "Need bedsheets in bulk?", "बेडशीट अधिक मात्रा में चाहिए?"];
+const COMFORTER = [/both sides|दोनों साइड/, "bulk order ke liye comforters", "Need comforters in bulk?", "कंफर्टर अधिक मात्रा में चाहिए?"];
+const look = (path, cat) => (path.endsWith("quilts-razai") ? QUILT : { blankets: DONATION, bedsheets: BEDSHEET, comforters: COMFORTER }[cat.slug]);
+
 const PAGES = [
+  ["/category/blankets/double-bed-size", BLANKETS, "Blankets - Double Bed Size", "कंबल - डबल बेड साइज़", "bulk_blanket_double_bed_size"],
+  ["/category/blankets/quilts-razai", BLANKETS, "Blankets - Quilts (Razai)", "कंबल - रजाई", "bulk_blanket_quilts_razai"],
+  ["/category/bedsheets", BEDSHEETS, "Bedsheets", "बेडशीट", "bulk_bedsheet_main"],
+  ["/category/bedsheets/floral-bedsheets", BEDSHEETS, "Bedsheets - Floral Bedsheets", "बेडशीट - फ्लोरल बेडशीट", "bulk_bedsheet_floral_bedsheets"],
+  ["/category/bedsheets/winter-flannel-bedsheets", BEDSHEETS, "Bedsheets - Winter Flannel Bedsheets", "बेडशीट - विंटर फ्लैनल बेडशीट", "bulk_bedsheet_winter_flannel_bedsheets"],
+  ["/category/comforters/tulip", COMFORTERS, "Comforters - Tulip", "कंफर्टर - ट्यूलिप", "bulk_comforter_tulip"],
   ["/category/blankets", BLANKETS, "Blankets", "कंबल", "bulk_blanket_category"],
   ["/category/comforters/double-bed-size", COMFORTERS, "Comforters - Double Bed Size", "कंफर्टर - डबल बेड साइज़", "bulk_comforter_double_bed"],
   ["/category/comforters/single-bed-size", COMFORTERS, "Comforters - Single Bed Size", "कंफर्टर - सिंगल बेड साइज़", "bulk_comforter_single_bed"],
@@ -76,9 +95,11 @@ for (const [path, cat, name, nameHi, source] of PAGES)
       const full = lang === "hi" ? `/hi${path}` : path;
       await page.goto(full);
       const card = page.getByTestId("bulk-enquiry");
-      await expectCard(page, card, cat === BLANKETS ? /Folded blanket|तह किया हुआ कंबल/ : /both sides|दोनों साइड/);
+      const [photo, purpose, heading, headingHi] = look(path, cat);
+      await expectCard(page, card, photo);
+      await expect(card).toContainText(lang === "hi" ? headingHi : heading);
       const text = await textOf(card);
-      expect(text).toContain(cat === BLANKETS ? "distribution / bulk order ke liye blankets" : "bulk order ke liye comforters");
+      expect(text).toContain(purpose);
       expect(text).toContain(`Collection: *${lang === "hi" ? nameHi : name}*`);
       expect(text).toContain(`Collection link: ${SITE}${full}\n`);
       expect(await clickSource(page, card)).toEqual([source]);
@@ -114,7 +135,7 @@ for (const lang of ["en", "hi"])
     expect(await clickSource(page, card)).toEqual(["bulk_gifting_page"]);
   });
 
-for (const [path, cat] of [["/category/comforters/tulip", COMFORTERS], ["/category/blankets/double-bed-size", BLANKETS], ["/product/p1/blue-item", BLANKETS]])
+for (const [path, cat] of [["/category/towels", TOWELS], ["/category/towels/bath-towels", TOWELS], ["/product/p1/blue-item", BLANKETS]])
   test(`BC-E4 no bulk box: ${path} in ${cat.slug}`, async ({ page }) => {
     await setup(page, { cat });
     await page.goto(path);
