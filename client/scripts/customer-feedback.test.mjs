@@ -20,19 +20,18 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const good = { about: "comforter", rating: 4, content: "Nice", name: "Asha", mobile: "", agree: true };
 const context = { requestId: "id-1", language: "hi" };
 
-test("the wording version is the server's, and still a draft that keeps everything closed", () => {
+test("the wording version is the server's and final, and a draft version would close everything", () => {
   const server = read("../../server/utils/customerReviewConsent.js").match(/CONSENT_VERSION = "([^"]+)"/)[1];
   assert.equal(FEEDBACK_WORDING_VERSION, server);
-  assert.equal(FEEDBACK_WORDING_VERSION, "2026-12-draft");
-  assert.equal(wordingIsFinal(), false);
+  assert.equal(wordingIsFinal(), true);
+  assert.equal(wordingIsFinal("2026-12-draft"), false);
 });
 
 test("a notice with unconfirmed details can never be final, even with a final version", () => {
   const FINAL = "2027-01-v1";
-  // Every detail is confirmed today; the draft version still keeps the form closed.
+  // Every detail is confirmed today.
   assert.equal(noticeIsComplete(), true);
   assert.equal(wordingIsFinal(FINAL), true);
-  assert.equal(wordingIsFinal(), false);
 
   // One gap in one language is enough, wherever it is and however it is written.
   for (const lang of ["en", "hi"]) {
@@ -100,6 +99,8 @@ test("the notice says the same in both languages, and names the periods the serv
     const text = JSON.stringify(NOTICE[lang]);
     for (const n of [/12 (months|महीने)/, /90 (days|दिन)/, /30 (days|दिन)/]) assert.match(text, n, lang);
     assert.ok(FEEDBACK_CONSENT[lang].includes("18"));
+    for (const word of { en: ["name", "mobile number", "reply", "spam"], hi: ["नाम", "मोबाइल नंबर", "जवाब", "स्पैम"] }[lang])
+      assert.ok(FEEDBACK_CONSENT[lang].includes(word), `${lang} ${word}`);
   }
 });
 
