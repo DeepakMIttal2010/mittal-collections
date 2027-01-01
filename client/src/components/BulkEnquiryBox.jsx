@@ -8,6 +8,8 @@ import BulkCard from "./BulkCard";
 const HEADING = {
   donation: ["Need blankets in bulk for donation or distribution?", "दान या वितरण के लिए कंबल अधिक मात्रा में चाहिए?"],
   gifting: ["Need bedsheets in bulk for gifting?", "गिफ्ट देने के लिए बेडशीट अधिक मात्रा में चाहिए?"],
+  quilt: ["Need quilts in bulk?", "रजाई अधिक मात्रा में चाहिए?"],
+  bedsheet: ["Need bedsheets in bulk?", "बेडशीट अधिक मात्रा में चाहिए?"],
   comforter: ["Need comforters in bulk?", "कंफर्टर अधिक मात्रा में चाहिए?"],
 };
 
