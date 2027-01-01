@@ -46,13 +46,18 @@ const clickSource = async (page) => {
   await box(page).getByRole("link").evaluate((a) => { a.addEventListener("click", (e) => e.preventDefault()); a.click(); });
   return page.evaluate(() => window.__ga.filter((a) => a[1] === "whatsapp_enquiry_click").map((a) => a[2].source));
 };
-// One box, right below the title and (if the category has one) the description, above every filter link and the products.
+// One box above every filter link and the products: right of the title and description from 1024px, below them on smaller screens.
 const expectAtTop = async (page, description) => {
   await expect(box(page)).toHaveCount(1);
   const top = async (locator) => (await locator.first().boundingBox()).y;
-  const y = await top(box(page));
-  expect(y).toBeGreaterThan(await top(page.getByRole("heading", { level: 1 })));
-  if (description) expect(y).toBeGreaterThan(await top(page.locator("p", { hasText: description })));
+  const card = await box(page).boundingBox();
+  const y = card.y;
+  const left = [page.getByRole("heading", { level: 1 }), ...(description ? [page.locator("p", { hasText: description })] : [])];
+  for (const locator of left) {
+    const b = await locator.first().boundingBox();
+    if (page.viewportSize().width >= 1024) expect(card.x).toBeGreaterThanOrEqual(b.x + b.width);
+    else expect(y).toBeGreaterThanOrEqual(b.y + b.height);
+  }
   expect(y).toBeLessThan(await top(page.getByRole("link", { name: /^(All|सभी)$/ })));
   expect(y).toBeLessThan(await top(page.locator('a[href*="/product/g1"]')));
 };
@@ -95,7 +100,7 @@ test("BB-E3 Book Fold category page: one box above the filters and products, mes
 });
 
 for (const [path, text] of [["/category/bedsheets/book-fold-packaging", "Bedsheet description"], ["/category/comforters", "Comforter description"]])
-  test(`BB-E8 no description on ${path}: the box still sits below the title`, async ({ page }) => {
+  test(`BB-E8 no description on ${path}: the box keeps its place`, async ({ page }) => {
     await setup(page, { description: false, product: path.includes("comforters") ? COMFORTER : {} });
     await page.goto(path);
     await expect(box(page)).toBeVisible({ timeout: 60_000 });
@@ -105,15 +110,19 @@ for (const [path, text] of [["/category/bedsheets/book-fold-packaging", "Bedshee
 
 for (const [lang, path, short, long] of [
   ["en", "/category/bedsheets/book-fold-packaging", "WhatsApp us for bulk rate and availability.", TEXT_EN],
+  ["hi", "/hi/category/bedsheets/book-fold-packaging", "बल्क रेट और उपलब्धता के लिए WhatsApp करें।", TEXT_HI],
+  ["en", "/category/comforters", "WhatsApp us for bulk rate and availability.", TEXT_EN],
   ["hi", "/hi/category/comforters", "बल्क रेट और उपलब्धता के लिए WhatsApp करें।", TEXT_HI],
 ])
-  test(`BB-E9 ${path}: small box on a phone, full box on a desktop, button at least 44px`, async ({ page }) => {
+  test(`BB-E9 ${path}: small photo card, short text from 640px, button at least 44px`, async ({ page }) => {
     await setup(page, { lang, product: path.includes("comforters") ? COMFORTER : {} });
     await page.goto(path);
     await expect(box(page)).toBeVisible({ timeout: 60_000 });
-    const phone = page.viewportSize().width < 640;
-    await expect(box(page).getByText(short, { exact: true })).toBeVisible({ visible: phone });
-    await expect(box(page).getByText(long, { exact: true })).toBeVisible({ visible: !phone });
+    await expect(box(page).getByText(short, { exact: true })).toBeVisible({ visible: page.viewportSize().width >= 640 });
+    await expect(box(page).getByText(long, { exact: true })).toHaveCount(0);
+    const photo = box(page).getByRole("img", { name: path.includes("comforters") ? /both sides|दोनों साइड/ : /gift pack|गिफ्ट पैक/ });
+    await expect.poll(() => photo.evaluate((i) => i.naturalWidth), { timeout: 30_000 }).toBe(320);
+    expect(await noSideScroll(page)).toBe(true);
     expect((await box(page).getByRole("link").boundingBox()).height).toBeGreaterThanOrEqual(44);
     // Padding, not height: the heading can wrap to a second line, depending on the font.
     const padding = await box(page).evaluate((e) => {
@@ -121,8 +130,8 @@ for (const [lang, path, short, long] of [
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
       return { top: parseFloat(style.paddingTop) / root, bottom: parseFloat(style.paddingBottom) / root };
     });
-    expect(padding.top).toBeCloseTo(phone ? 0.75 : 1);
-    expect(padding.bottom).toBeCloseTo(phone ? 0.75 : 1);
+    expect(padding.top).toBeCloseTo(0.75);
+    expect(padding.bottom).toBeCloseTo(0.75);
   });
 
 test("BB-E4 Hindi category page links to the Hindi collection", async ({ page }) => {
@@ -138,7 +147,6 @@ test("BB-E6 main Comforters page: comforter box above the filters and products, 
   await page.goto("/category/comforters");
   await expect(box(page)).toHaveCount(1, { timeout: 60_000 });
   await expect(box(page)).toContainText("Need comforters in bulk?");
-  await expect(box(page)).toContainText(TEXT_EN);
   await expectAtTop(page, "Comforter description");
   const text = await textOf(page);
   expect(text).toContain("bulk order ke liye comforters");
@@ -153,7 +161,6 @@ test("BB-E7 Hindi Comforters page", async ({ page }) => {
   await page.goto("/hi/category/comforters");
   await expect(box(page)).toContainText("कंफर्टर अधिक मात्रा में चाहिए?", { timeout: 60_000 });
   await expectAtTop(page, "कंफर्टर विवरण");
-  await expect(box(page)).toContainText(TEXT_HI);
 });
 
 for (const [name, path, opts] of [

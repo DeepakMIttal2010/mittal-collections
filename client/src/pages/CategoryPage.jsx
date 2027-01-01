@@ -850,6 +850,9 @@ function CategoryPage() {
         jsonLd={[buildBreadcrumbJsonLd(breadcrumbItemsForSeo), itemListJsonLd]}
       />
       <Breadcrumbs items={breadcrumbItems} />
+      {/* With a bulk card: title and description on the left, card on the right from 1024px; one column below that. */}
+      <div className={bulkKind ? "lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8 lg:items-start lg:mb-4" : undefined}>
+      <div>
       <h1 className="text-xl font-semibold text-slate-800 mb-4">
         {seoPhrase || (
           <>
@@ -881,10 +884,12 @@ function CategoryPage() {
         </p>
       )}
 
-      {/* Right below the title and description, above the filters and products (owner's choice). shopPhone is
-          set in the same load as the page, so the box does not shift the products afterwards. */}
+      </div>
+
+      {/* Above the filters and products (owner's choice). shopPhone is set in the same load as the page, so
+          the card does not shift the products afterwards. */}
       {bulkKind && (
-        <div className="mb-4 max-w-3xl">
+        <div className="mb-4 max-w-md lg:mb-0">
           <BulkEnquiryBox
             compact
             kind={bulkKind}
@@ -896,6 +901,7 @@ function CategoryPage() {
           />
         </div>
       )}
+      </div>
 
       {/* Was one full-width card per bundle partner and per guide link —
           on a category with 2 of each (e.g. Doormats: Bedsheets + Cushion
