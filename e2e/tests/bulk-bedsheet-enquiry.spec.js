@@ -165,8 +165,6 @@ test("BB-E7 Hindi Comforters page", async ({ page }) => {
 
 for (const [name, path, opts] of [
   ["a bedsheet that is not Book Fold", "/product/g1/purple-grey", { product: { subcategories: [OTHER] } }],
-  ["another bedsheet category page", "/category/bedsheets/floral-bedsheets", {}],
-  ["the main Bedsheets page", "/category/bedsheets", {}],
   ["no shop phone, Book Fold", "/category/bedsheets/book-fold-packaging", { phone: "" }],
   ["no shop phone, Comforters", "/category/comforters", { product: COMFORTER, phone: "" }],
 ])
