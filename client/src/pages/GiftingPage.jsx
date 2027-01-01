@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaWhatsapp } from "react-icons/fa6";
 import { FaFilter, FaTimes } from "react-icons/fa";
 
 import { getGiftingProductsByCategory } from "../services/productService";
 import { getSiteSettings } from "../services/settingsService";
 import { toWhatsAppNumber } from "../utils/whatsapp";
+import { trackWhatsAppEnquiryClick } from "../utils/analytics";
+import { BULK_PHOTOS } from "../data/bulkPhotos";
+import BulkCard from "../components/BulkCard";
 import ProductGrid from "../components/ProductGrid/ProductGrid";
 import ProductGridSkeleton from "../components/ProductGrid/ProductGridSkeleton";
 import PriceRangeSlider from "../components/PriceRangeSlider/PriceRangeSlider";
@@ -37,8 +39,7 @@ const SEO_DESCRIPTION =
 // you start narrowing a listing down.
 const PAGE_SIZE = 8;
 
-const BULK_BOX_CLASS =
-  "flex items-center gap-3 mb-10 p-4 rounded-xl bg-[#e9fbef] border border-[#25D366]/30";
+const BULK_CARD_CLASS = "max-w-md mb-8 lg:mb-0";
 const FETCH_LIMIT = 40;
 
 function getSortOptions(t) {
@@ -274,22 +275,14 @@ function GiftingPage() {
       )}`
     : null;
 
-  const bulkBoxContent = (
-    <>
-      <span className="flex items-center justify-center w-10 h-10 rounded-full bg-[#25D366] text-white shrink-0">
-        <FaWhatsapp className="text-lg" />
-      </span>
-      <span className="text-sm text-slate-700">
-        <span className="font-semibold">
-          {t("Want it in bulk?", "बल्क में चाहिए?")}
-        </span>{" "}
-        {t(
-          "For bulk or corporate gifting orders, contact us on WhatsApp.",
-          "बल्क या कॉर्पोरेट गिफ्टिंग ऑर्डर के लिए, हमें WhatsApp पर संपर्क करें।",
-        )}
-      </span>
-    </>
-  );
+  const bulkCard = {
+    photo: BULK_PHOTOS.gifting,
+    heading: t("Want it in bulk?", "बल्क में चाहिए?"),
+    text: t(
+      "For bulk or corporate gifting orders, contact us on WhatsApp.",
+      "बल्क या कॉर्पोरेट गिफ्टिंग ऑर्डर के लिए, हमें WhatsApp पर संपर्क करें।",
+    ),
+  };
 
   const filterGroups = (
     <>
@@ -427,6 +420,9 @@ function GiftingPage() {
         ]}
       />
 
+      {/* Title and text on the left, bulk card on the right from 1024px; one column below that. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8 lg:items-start lg:mb-8">
+      <div>
       {/* 26px below md: at 30px the longer heading took 3 lines on a 360px
           phone and pushed the first product 72px further down; 26px fits
           2 lines and stays larger than the 24px section headings below.
@@ -442,25 +438,25 @@ function GiftingPage() {
         )}
       </p>
 
+      </div>
+
       {bulkWaLink ? (
-        <a
+        <BulkCard
+          {...bulkCard}
+          data-testid="bulk-gifting"
+          className={BULK_CARD_CLASS}
           href={bulkWaLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${BULK_BOX_CLASS} hover:bg-[#dcf8e6] transition-colors`}
-        >
-          {bulkBoxContent}
-        </a>
+          onClick={() => trackWhatsAppEnquiryClick("bulk_gifting_page")}
+        />
       ) : (
         !settingsLoaded && (
-          // Same markup, invisible and inert: holds the box's exact
-          // height at every width (text wrapping included) until the
-          // real link can render. See settingsLoaded above.
-          <div aria-hidden="true" data-testid="bulk-gifting-placeholder" className={`${BULK_BOX_CLASS} invisible`}>
-            {bulkBoxContent}
-          </div>
+          // Same card, invisible and inert: holds its exact height at every
+          // width (text wrapping included) until the real link can render.
+          // See settingsLoaded above.
+          <BulkCard {...bulkCard} aria-hidden="true" data-testid="bulk-gifting-placeholder" className={`${BULK_CARD_CLASS} invisible`} />
         )
       )}
+      </div>
 
       {loading ? (
         <ProductGridSkeleton />

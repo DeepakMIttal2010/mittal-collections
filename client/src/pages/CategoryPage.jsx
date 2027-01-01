@@ -14,7 +14,7 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import { buildBreadcrumbJsonLd } from "../utils/breadcrumbJsonLd";
 import { getSiteSettings } from "../services/settingsService";
 import BulkEnquiryBox from "../components/BulkEnquiryBox";
-import { bulkKindForCollection } from "../utils/bulkEnquiry";
+import { bulkForCollection } from "../utils/bulkEnquiry";
 import { SITE_URL } from "../utils/siteUrl";
 import { productUrl } from "../utils/productUrl";
 import { truncateAtWordBoundary } from "../utils/truncateMetaDescription";
@@ -230,7 +230,7 @@ function CategoryPage() {
   const [sortBy, setSortBy] = useState("featured");
   const [bundlePartners, setBundlePartners] = useState([]);
   const [shopPhone, setShopPhone] = useState("");
-  const bulkKind = bulkKindForCollection(category?.slug, activeSubcategory?.slug);
+  const [bulkKind, bulkSource] = bulkForCollection(category?.slug, activeSubcategory?.slug);
   // priceRange is [min, max] in rupees, or null for "no price filter
   // applied". isFilterOpen controls the bottom-sheet panel visibility —
   // separate from the selection itself so opening the panel doesn't
@@ -897,7 +897,7 @@ function CategoryPage() {
             name={[category, activeSubcategory].filter(Boolean).map((c) => t(c.name, c.nameHi)).join(" - ")}
             url={`${SITE_URL}${categoryUrlPrefix}/category/${categorySlug}${activeSubcategory ? `/${activeSubcategory.slug}` : ""}`}
             phone={shopPhone}
-            source={bulkKind === "gifting" ? "bulk_bedsheet_category" : "bulk_comforter_category"}
+            source={bulkSource}
           />
         </div>
       )}

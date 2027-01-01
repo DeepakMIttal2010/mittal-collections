@@ -70,7 +70,7 @@ import { getPublicRewardsInfo } from "../services/rewardsService";
 import AutoCompareTable from "../components/AutoCompareTable";
 import BuyingGuides from "../components/BuyingGuides";
 import BulkEnquiryBox from "../components/BulkEnquiryBox";
-import { bulkKindForProduct } from "../utils/bulkEnquiry";
+import { bulkKindForProduct, bulkSourceForProduct } from "../utils/bulkEnquiry";
 import { localizeSize } from "../utils/localizeSize";
 import { useLanguage } from "../context/LanguageContext";
 import { isHindiPath } from "../utils/hindiPath";
@@ -1510,7 +1510,7 @@ function ProductDetails() {
           <BulkEnquiryBox
             kind={bulkKind}
             name={t(product.name, product.nameHi)}
-            source={bulkKind === "gifting" ? "bulk_bedsheet" : "bulk_blanket"}
+            source={bulkSourceForProduct(bulkKind)}
             phone={whatsappPhone}
             url={`${SITE_URL}${productUrl(product, isHindi)}`}
           />
