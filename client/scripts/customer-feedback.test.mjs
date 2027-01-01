@@ -7,6 +7,8 @@ import fs from "node:fs";
 import {
   FEEDBACK_ABOUT,
   FEEDBACK_CONSENT,
+  FEEDBACK_INTRO,
+  FEEDBACK_PUBLISH_CONSENT,
   FEEDBACK_WORDING_VERSION,
   NOTICE,
   buildFeedback,
@@ -17,7 +19,7 @@ import {
 import { REVIEW_NOTICE_PATH, isFeedbackPath } from "../src/utils/languageFromPath.js";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
-const good = { about: "comforter", rating: 4, content: "Nice", name: "Asha", mobile: "", agree: true };
+const good = { about: "comforter", rating: 4, content: "Nice", name: "Asha", location: "", mobile: "", agree: true, publish: false };
 const context = { requestId: "id-1", language: "hi" };
 
 test("the wording version is the server's and final, and a draft version would close everything", () => {
@@ -75,18 +77,23 @@ test("only what is about, stars, words and agreement are needed", () => {
   assert.deepEqual(findProblems(good), []);
   assert.deepEqual(findProblems({ ...good, name: "" }), []);
   assert.deepEqual(
-    findProblems({ about: "", rating: 0, content: "  ", name: "", mobile: "123", agree: false }),
+    findProblems({ about: "", rating: 0, content: "  ", name: "", location: "", mobile: "123", agree: false }),
     ["about", "rating", "content", "mobile", "agree"],
   );
   for (const mobile of ["9876543210", "+91 98765 43210", "09876543210"]) assert.deepEqual(findProblems({ ...good, mobile }), [], mobile);
+  assert.deepEqual(findProblems({ ...good, location: "नई दिल्ली" }), []);
+  for (const location of ["Ghaziabad 201012", "९८७६५४३२१०"]) assert.deepEqual(findProblems({ ...good, location }), ["location"], location);
 });
 
-test("a mobile number means a reply is wanted; permission to publish is never claimed", () => {
+test("a mobile number means a reply is wanted; permission to publish is only the customer's own tick", () => {
   const without = buildFeedback(good, context);
   assert.deepEqual([without.wantsReply, without.mobile, without.publishConsent], [false, "", false]);
   const withNumber = buildFeedback({ ...good, mobile: " 9876543210 " }, context);
   assert.deepEqual([withNumber.wantsReply, withNumber.mobile, withNumber.publishConsent], [true, "9876543210", false]);
   assert.deepEqual([without.type, without.topics, without.language, without.detailsConsent], ["product", ["comforters", "blankets-quilts"], "hi", true]);
+  for (const [publish, sent] of [[true, true], [false, false], [undefined, false], ["true", false]]) {
+    assert.equal(buildFeedback({ ...good, publish }, context).publishConsent, sent, String(publish));
+  }
   for (const key of ["email", "orderNumber"]) assert.equal(key in without, false, key);
 });
 
@@ -99,8 +106,18 @@ test("the notice says the same in both languages, and names the periods the serv
     const text = JSON.stringify(NOTICE[lang]);
     for (const n of [/12 (months|महीने)/, /90 (days|दिन)/, /30 (days|दिन)/]) assert.match(text, n, lang);
     assert.ok(FEEDBACK_CONSENT[lang].includes("18"));
-    for (const word of { en: ["name", "mobile number", "reply", "spam"], hi: ["नाम", "मोबाइल नंबर", "जवाब", "स्पैम"] }[lang])
+    for (const word of { en: ["name", "location", "mobile number", "reply", "spam"], hi: ["नाम", "लोकेशन", "मोबाइल नंबर", "जवाब", "स्पैम"] }[lang])
       assert.ok(FEEDBACK_CONSENT[lang].includes(word), `${lang} ${word}`);
+  }
+});
+
+test("the publish consent names all that may be shown, the approval, and that the mobile number is not", () => {
+  const words = { en: ["review", "star rating", "name", "location", "admin approval", "mobile number will not be shown", "removed"], hi: ["समीक्षा", "स्टार रेटिंग", "नाम", "लोकेशन", "एडमिन की मंज़ूरी", "मोबाइल नंबर नहीं दिखाया जाएगा", "हटाने"] };
+  for (const lang of ["en", "hi"]) {
+    for (const word of words[lang]) assert.ok(FEEDBACK_PUBLISH_CONSENT[lang].includes(word), `${lang} ${word}`);
+    // The old promise must be gone everywhere.
+    assert.doesNotMatch(JSON.stringify([NOTICE[lang], FEEDBACK_INTRO[lang]]), /do not show it on our website|stays private|वेबसाइट पर नहीं दिखाते/, lang);
+    assert.match(JSON.stringify(NOTICE[lang]), lang === "en" ? /never publish your mobile number/ : /मोबाइल नंबर कभी प्रकाशित नहीं करते/);
   }
 });
 

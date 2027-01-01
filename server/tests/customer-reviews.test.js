@@ -30,7 +30,7 @@ import Product from "../models/Product.js";
 import Review from "../models/Review.js";
 import Role from "../models/Role.js";
 import { HOURLY_LIMIT, takeSubmissionSlot } from "../utils/customerReviewRate.js";
-import { hashNetwork, hideText } from "../utils/customerReviewConfig.js";
+import { containsMobile, hashNetwork, hideText } from "../utils/customerReviewConfig.js";
 import { FEEDBACK_ABOUT, buildFeedback, noticeIsComplete } from "../../client/src/config/customerFeedback.js";
 import { createProduct, createUser, signToken } from "./helpers.js";
 
@@ -147,7 +147,7 @@ describe("the website form", () => {
 
   // What the form really sends, so the two sides cannot drift apart.
   it.each(FEEDBACK_ABOUT.map((a) => a.key))("sends feedback about %s that is accepted and stays private", async (about) => {
-    const values = { about, rating: 2, content: "रंग हल्का है", name: "", mobile: "+91 98765 43210", agree: true };
+    const values = { about, rating: 2, content: "रंग हल्का है", name: "", location: "", mobile: "+91 98765 43210", agree: true };
     const sent = { ...buildFeedback(values, { requestId: crypto.randomUUID(), language: "hi" }), consentVersion: consent.version };
     expect((await post(sent)).status).toBe(201);
     expect(await CustomerReview.findOne().lean()).toMatchObject({
@@ -155,9 +155,18 @@ describe("the website form", () => {
     });
   });
 
+  it("stores the city and the permission to publish when the customer ticks it, still pending", async () => {
+    const values = { about: "bedsheet", rating: 5, content: "Good", name: "Asha", location: "गाज़ियाबाद", mobile: "", agree: true, publish: true };
+    const sent = { ...buildFeedback(values, { requestId: crypto.randomUUID(), language: "hi" }), consentVersion: consent.version };
+    expect((await post(sent)).status).toBe(201);
+    const doc = await CustomerReview.findOne().lean();
+    expect(doc).toMatchObject({ location: "गाज़ियाबाद", publishConsent: true, consentVersion: consent.version, status: "pending", publishedAt: null });
+    expect(doc.consentAt).toBeInstanceOf(Date);
+  });
+
   it("is refused when the server already has a newer wording", async () => {
     consent.version = "2099-01-v1";
-    const values = { about: "website", rating: 5, content: "Good", name: "", mobile: "", agree: true };
+    const values = { about: "website", rating: 5, content: "Good", name: "", location: "", mobile: "", agree: true };
     expect((await post(buildFeedback(values, { requestId: crypto.randomUUID(), language: "en" }))).status).toBe(409);
     expect(await CustomerReview.countDocuments()).toBe(0);
   });
@@ -204,6 +213,10 @@ describe("submitting", () => {
     ["long text", { content: "a".repeat(2001) }],
     ["long title", { title: "a".repeat(121) }],
     ["object name", { name: { a: 1 } }],
+    ["object city", { location: { a: 1 } }],
+    ["long city", { location: "a".repeat(61) }],
+    ["city with a number", { location: "Ghaziabad 201012" }],
+    ["city with Hindi digits", { location: "९८७६५४३२१०" }],
     ["bad mobile", { wantsReply: true, mobile: "12345" }],
     ["object mobile", { wantsReply: true, mobile: { $ne: 1 } }],
     ["bad email", { wantsReply: true, email: "nope" }],
@@ -376,6 +389,41 @@ describe("moderation", () => {
     expect(r).toMatchObject({ consentAt: null, consentVersion: "" });
     expect((await move(r, "pending", "approved")).status).toBe(409);
     expect((await fresh(r)).status).toBe("pending");
+  });
+
+  it.each([
+    ["the text", { content: "Call me on 98765 43210" }],
+    ["the title", { title: "+91-98765-43210" }],
+    ["the name", { name: "Asha 9876543210" }],
+    ["the text in Hindi digits", { content: "मेरा नंबर ९८७६५ ४३२१०" }],
+  ])("cannot approve while a mobile number is in %s", async (_label, over) => {
+    const r = await make(over);
+    expect((await move(r, "pending", "approved")).status).toBe(409);
+    expect((await fresh(r)).status).toBe("pending");
+  });
+
+  it("can approve once the number is hidden, and then the number cannot come back", async () => {
+    const r = await make({ content: "Nice sheet, call 98765 43210 for details" });
+    const redact = (hide) => admin.put(`/${r._id}/redact`, { hide });
+    expect((await redact(["98765 43210"])).status).toBe(200);
+    expect((await move(r, "pending", "approved")).status).toBe(200);
+    for (const hide of [[], ["Nice"]]) expect((await redact(hide)).status).toBe(409);
+    expect((await fresh(r)).publicText).toBe("Nice sheet, call ••• for details");
+    expect((await redact(["98765 43210", "Nice"])).status).toBe(200);
+  });
+
+  it("showing the number again at the same moment as the approval can never leave it public", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const r = await make({ content: "Nice sheet, call 9876543210" });
+      await admin.put(`/${r._id}/redact`, { hide: ["9876543210"] });
+      await Promise.all([move(r, "pending", "approved"), admin.put(`/${r._id}/redact`, { hide: [] })]);
+      const now = await fresh(r);
+      expect(now.status === "approved" && containsMobile(now.publicText ?? now.content)).toBe(false);
+    }
+  });
+
+  it("does not mistake prices, sizes, PIN codes or dates for a mobile number", () => {
+    for (const text of ["", null, "90x100 for Rs 990", "PIN 201012", "01-01-2027, 5 stars", "98765"]) expect(containsMobile(text)).toBe(false);
   });
 
   it("needs a reason to reject or delete", async () => {

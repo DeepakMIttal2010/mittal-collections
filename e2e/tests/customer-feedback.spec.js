@@ -21,8 +21,8 @@ async function setup(page, { finalWording = true, gap = false, open = true, repl
       const response = await route.fetch();
       let body = await response.text();
       if (!finalWording) {
-        expect(body).toContain('FEEDBACK_WORDING_VERSION = "2027-01-v1"');
-        body = body.replace('FEEDBACK_WORDING_VERSION = "2027-01-v1"', 'FEEDBACK_WORDING_VERSION = "2027-01-draft"');
+        expect(body).toContain('FEEDBACK_WORDING_VERSION = "2027-01-v2"');
+        body = body.replace('FEEDBACK_WORDING_VERSION = "2027-01-v2"', 'FEEDBACK_WORDING_VERSION = "2027-01-draft"');
       }
       if (gap) {
         expect(body).toContain("(sole proprietor: Geetika Mittal)");
@@ -58,7 +58,7 @@ const fill = async (page) => {
   await page.getByText("Comforter / Blanket").click();
   await page.locator("label", { hasText: "4 stars" }).click();
   await page.getByLabel("Your feedback").fill("Soft and warm");
-  await page.getByRole("checkbox").check();
+  await page.locator("#fb-agree").check();
 };
 const send = (page) => page.getByRole("button", { name: "Send feedback" }).click();
 
@@ -106,9 +106,11 @@ for (const [name, options] of [["draft", { finalWording: false }], ["incomplete"
 test("starts empty, asks for what is missing, then sends only the simple fields", async ({ page }) => {
   const state = await setup(page);
   await page.goto("/review");
-  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  for (const id of ["#fb-agree", "#fb-publish"]) await expect(page.locator(id)).not.toBeChecked();
+  await expect(page.getByText(/is not published automatically/)).toBeVisible();
   await expect(page.locator('main input[type="radio"]:checked')).toHaveCount(0);
-  for (const gone of [/email/i, /order number/i, /publish/i]) await expect(page.locator("main form").getByText(gone)).toHaveCount(0);
+  for (const gone of [/email/i, /order number/i]) await expect(page.locator("main form").getByText(gone)).toHaveCount(0);
 
   await send(page);
   for (const text of ["Please choose one", "Please choose 1 to 5 stars", "Please write your feedback", "Please tick this box"]) {
@@ -126,8 +128,8 @@ test("starts empty, asks for what is missing, then sends only the simple fields"
   const { requestId, ...sent } = state.posts[0];
   expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
   expect(sent).toEqual({
-    website: "", type: "product", topics: ["comforters", "blankets-quilts"], rating: 4, content: "Soft and warm", name: "", mobile: "",
-    wantsReply: false, detailsConsent: true, consentVersion: "2027-01-v1", publishConsent: false, language: "en",
+    website: "", type: "product", topics: ["comforters", "blankets-quilts"], rating: 4, content: "Soft and warm", name: "", location: "", mobile: "",
+    wantsReply: false, detailsConsent: true, consentVersion: "2027-01-v2", publishConsent: false, language: "en",
   });
 });
 
@@ -143,6 +145,25 @@ test("a wrong mobile number is explained; a right one asks for a reply", async (
   await send(page);
   await expect(page.getByText("CR-ABCD2345")).toBeVisible();
   expect(state.posts[0]).toMatchObject({ mobile: "98765 43210", wantsReply: true });
+});
+
+test("permission to publish is sent only when its own box is ticked, and it cannot replace the first one", async ({ page }) => {
+  const state = await setup(page);
+  await page.goto("/review");
+  await fill(page);
+  await page.getByLabel(/^City/).fill("Ghaziabad 201012");
+  await page.locator("#fb-publish").check();
+  await page.locator("#fb-agree").uncheck();
+  await send(page);
+  await expect(page.getByText("Please tick this box")).toBeVisible();
+  await expect(page.getByText("Please write only your city, without numbers")).toBeVisible();
+  expect(state.posts).toHaveLength(0);
+  await page.locator("#fb-agree").check();
+  await page.getByLabel(/^City/).fill("Ghaziabad");
+  await noOverflow(page);
+  await send(page);
+  await expect(page.getByText("CR-ABCD2345")).toBeVisible();
+  expect(state.posts[0]).toMatchObject({ publishConsent: true, detailsConsent: true, location: "Ghaziabad" });
 });
 
 test("a failed send keeps the text, and trying again uses the same id", async ({ page }) => {
@@ -200,11 +221,13 @@ test("Hindi page sends Hindi", async ({ page }) => {
   await page.getByText("बेडशीट", { exact: true }).click();
   await page.locator("label", { hasText: "5 स्टार" }).click();
   await page.getByLabel("अपना फ़ीडबैक लिखें").fill("बहुत अच्छी चादर");
-  await page.getByRole("checkbox").check();
+  await page.getByLabel(/^शहर/).fill("गाज़ियाबाद");
+  await page.locator("#fb-agree").check();
+  await page.locator("#fb-publish").check();
   await noOverflow(page);
   await page.getByRole("button", { name: "फ़ीडबैक भेजें" }).click();
   await expect(page.getByText("CR-ABCD2345")).toBeVisible();
-  expect(state.posts[0]).toMatchObject({ language: "hi", content: "बहुत अच्छी चादर", topics: ["bedsheets"], rating: 5 });
+  expect(state.posts[0]).toMatchObject({ language: "hi", content: "बहुत अच्छी चादर", topics: ["bedsheets"], rating: 5, location: "गाज़ियाबाद", publishConsent: true });
 });
 
 test("a page that cannot reach the server offers to try again", async ({ page }) => {
